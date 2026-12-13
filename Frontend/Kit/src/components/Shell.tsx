@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 
 import { BrandLink } from './BrandLink';
 import { Footer } from './Footer';
-import { IconClose, IconDiscord, IconGitHub, IconLock, IconMenu, IconMoon, IconSun } from './Icons';
+import { IconClose, IconDiscord, IconGitHub, IconMenu, IconMoon, IconSun } from './Icons';
 import { LanguageMenu, LanguageSwitch } from './LanguageSwitch';
 import { useT } from '../i18n';
 import { NavLink } from '../i18n/links';
@@ -37,8 +37,6 @@ export interface ShellLink {
   to: string;
   label: string;
   room: Room;
-  /** A lock in front of it, for the operator's panel. */
-  locked?: boolean;
 }
 
 interface Props {
@@ -56,7 +54,8 @@ interface Props {
   contained?: boolean;
   /**
    * The pages the bar links to, which differ between the sites: the
-   * cloud's own pages, the showcase everywhere, and the operator's panel.
+   * cloud's own pages and the showcase everywhere. The operator's panel is
+   * not one of them: it is for one person, who finds it in the footer.
    * Without, the bar links to none.
    */
   links?: ShellLink[];
@@ -101,7 +100,6 @@ export function Shell({ theme, onToggleTheme, actions, children, fixed, containe
             {/* each link moves into the menu where the bar has no room for it */}
             {links.map((link) => (
               <NavLink key={link.to} to={link.to} className={(state) => `${tab(state)} ${IN_BAR[link.room]}`}>
-                {link.locked && <IconLock className="h-4 w-4" />}
                 {link.label}
               </NavLink>
             ))}
@@ -238,7 +236,6 @@ function Menu({ theme, themeLabel, onToggleTheme, links, discord }: MenuProps) {
             .filter((link) => link.room !== 'always')
             .map((link) => (
               <NavLink key={link.to} to={link.to} className={(state) => `${item(state)} ${IN_MENU[link.room]}`}>
-                {link.locked && <IconLock className="h-4 w-4" />}
                 {link.label}
               </NavLink>
             ))}

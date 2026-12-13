@@ -79,8 +79,8 @@ export function Footer({ flush = false }: {
           </>
         )}
 
-        {/* the header carries this on anything wider than a phone */}
-        <Link to="/admin" className={`${LINK} sm:hidden`}>
+        {/* for the one person who runs the installation, so here rather than in the bar every visitor reads */}
+        <Link to="/admin" className={LINK}>
           {said.admin}
         </Link>
       </div>
