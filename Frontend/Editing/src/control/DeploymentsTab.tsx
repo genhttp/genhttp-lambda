@@ -97,11 +97,11 @@ export function DeploymentsTab() {
                     <Ago at={entry.started} />
                   </span>
 
-                  <span className="w-16 shrink-0 text-right tabular-nums text-slate-500" title={said.duration}>
+                  <span className="hidden w-16 shrink-0 text-right tabular-nums text-slate-500 sm:block" title={said.duration}>
                     {span(entry.seconds, t.shared)}
                   </span>
 
-                  <span className="w-28 shrink-0 text-right">
+                  <span className="shrink-0 text-right sm:w-28">
                     {now ? (
                       <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
