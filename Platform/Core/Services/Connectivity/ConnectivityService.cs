@@ -1,7 +1,6 @@
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Meta;
-using GenHTTP.Lambda.Services.Meta.Model;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -24,19 +23,6 @@ public sealed class ConnectivityService(IDbContextFactory<LambdaDbContext> datab
 
     public async ValueTask<ConnectivityInfo> GetAsync(string privateKey, CancellationToken cancellation = default)
         => ConnectivityInfo.Of(await capabilities.GetAsync(privateKey, CapabilityIds.Connectivity, cancellation));
-
-    public async ValueTask<ConnectivityInfo> RequestAsync(string privateKey, string? purpose, VersionAuthor? author = null, CancellationToken cancellation = default)
-    {
-        if (string.IsNullOrWhiteSpace(purpose))
-        {
-            throw LambdaException.Invalid("Say what the lambda connects to and why - the addresses or services, and what for. The operator decides on that.");
-        }
-
-        return ConnectivityInfo.Of(await capabilities.RequestAsync(privateKey, CapabilityIds.Connectivity, purpose, author, cancellation));
-    }
-
-    public async ValueTask<ConnectivityInfo> WithdrawAsync(string privateKey, CancellationToken cancellation = default)
-        => ConnectivityInfo.Of(await capabilities.WithdrawAsync(privateKey, CapabilityIds.Connectivity, cancellation));
 
     #endregion
 

@@ -19,6 +19,7 @@ repository's `AGENTS.md`, and the reference.
 | Pushing, not polling | `liveUpdates` |
 | The "Made with" line | `backlink` |
 | Connectivity: the browser first, ask with a purpose | `connectivity` |
+| Capabilities: read where each stands, offer to ask, never pretend | `capabilities` |
 | Asynchronous database, workspace and secrets | - |
 | Shared files, linked by their full address | `sharedFiles` |
 | The showcase by reference, only when asked | `showcase` |
@@ -42,6 +43,11 @@ repository's `AGENTS.md`, and the reference.
   connectivity"); renaming one renames every pointer. **A test holds it under
   28 KB (owner)** (`TheGuideFitsIntoOneToolResult`): a new rule makes room for
   itself.
+- **What lambdas may use is generated, not written**: the `capabilities`
+  section's table comes from the installed capabilities - id, summary, what
+  each tier with owners allows - and leaves out one offered in no tier. A
+  built-in capability's section is its `Guide()`, written once, in the
+  capability; a host's capability is read with `read_capability`.
 - **The operator adds rules for agents (owner)** in the panel's **Guide**
   section (`/admin/guide`): one section, a title and Markdown, **last, after
   the platform's own (owner)**. It applies where the guide leaves the agent the

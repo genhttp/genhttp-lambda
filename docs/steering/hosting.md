@@ -1,6 +1,6 @@
 # Addresses, tiers and connectivity
 
-Read whole before changing where or how a lambda answers (addressing, domains, `www.`, unknown hosts, certificates, `ILambdaAddresses`), its tier and limits (`LambdaTier`, `TierPolicies`, `ILimitsService`, the panel's Limits), or whether it may connect (the capability `connectivity`, `ConnectivityGuard`, `request_connectivity`). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+Read whole before changing where or how a lambda answers (addressing, domains, `www.`, unknown hosts, certificates, `ILambdaAddresses`), its tier and limits (`LambdaTier`, `TierPolicies`, `ILimitsService`, the panel's Limits), or whether it may connect (the capability `connectivity`, `ConnectivityGuard`, `request_capability`). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
 
 ## Where the lambdas answer
 
@@ -108,9 +108,10 @@ decided as every capability is - see [capabilities.md](capabilities.md).
 - **Production connects by default (owner)**; the sandbox asks. A decision
   about the lambda comes first either way. Demos never connect; a blocked
   lambda cannot ask or be decided about.
-- **The agent asks, the operator decides**: `request_connectivity` with a
-  required purpose (servers and why); the owner can read, change or withdraw
-  it in the editor; the operator allows or declines in the panel with a note.
+- **The agent asks, the operator decides**: `request_capability
+  'connectivity'` with a required purpose (servers and why); the owner can
+  read, change or withdraw it in the editor - withdrawing is theirs alone; the
+  operator allows or declines in the panel with a note.
 - **Refused as it compiles, not filtered as it runs.** Without it, the
   connecting assemblies are not handed to the compiler (`ReferenceProvider`,
   `Network`); the code guard refuses their names with `LAMBDA0003` and binds

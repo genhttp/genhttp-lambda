@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 
+using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Configuration;
@@ -43,7 +44,7 @@ public sealed class UsageReportTests
 
         await fixture.DeployAsync(online.PrivateKey, Snippet);
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{keeping.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{keeping.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }
@@ -78,7 +79,7 @@ public sealed class UsageReportTests
         // nor where the installation is reached, which names whoever runs it
         Assert.IsFalse(root.TryGetProperty("url", out _));
         Assert.DoesNotContain("lambda.example.com", received.Body);
-        Assert.AreEqual(UsageSurvey.PlatformVersion, root.GetProperty("version").GetString());
+        Assert.AreEqual(PlatformVersion.Current, root.GetProperty("version").GetString());
 
         var system = root.GetProperty("system");
 

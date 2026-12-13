@@ -107,7 +107,7 @@ public sealed class LimitsTests
         }
 
         // a lowered data limit holds from the next connection
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{production.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{production.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }

@@ -93,7 +93,7 @@ public sealed partial class CapabilityRegistry : ICapabilityCatalog
 
     #region Functionality
 
-    public ICapability? Find(string? id) => id != null && _byId.TryGetValue(id.Trim().ToLowerInvariant(), out var found) ? found : null;
+    public ICapability? Find(string? id) => id != null && _byId.TryGetValue(CapabilityIds.Of(id), out var found) ? found : null;
 
     public ICapability Require(string? id)
         => Find(id) ?? throw LambdaException.NotFound($"There is no capability called '{id}'. There is: {string.Join(", ", Installed.Select(c => c.Id))}.");
@@ -103,7 +103,7 @@ public sealed partial class CapabilityRegistry : ICapabilityCatalog
         CapabilityIds.Workspace => DataKinds.WorkspaceOff,
         CapabilityIds.Database => DataKinds.DatabaseOff,
         CapabilityIds.Secrets => DataKinds.SecretsOff,
-        _ => $"The capability '{capability.Id}' ({capability.Info.Name}) of this lambda is switched off. Its owner can switch it on in the editor."
+        _ => $"The capability '{capability.Id}' ({capability.Info.Name}) of this lambda is switched off. Switch it on in the editor, with enable_capability '{capability.Id}' (MCP) or with PUT /api/v1/lambdas/{{privateKey}}/capabilities/{capability.Id}."
     };
 
     #endregion

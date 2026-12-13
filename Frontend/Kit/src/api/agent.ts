@@ -147,7 +147,7 @@ export interface ChangeResult {
   declined?: boolean | null;
   /** It answered a question rather than change anything; summary is the answer. */
   answered?: boolean | null;
-  /** The settings it changed: database, secrets or workspace switched on, analytics, source, connectivity, discarded. */
+  /** The settings it changed: database, secrets or workspace switched on, analytics, source, connectivity, discarded - or a capability the installation adds, by its id, which the pages leave unsaid. */
   settings?: string[] | null;
   /** What the agent said at the end, for the owner. */
   summary?: string | null;

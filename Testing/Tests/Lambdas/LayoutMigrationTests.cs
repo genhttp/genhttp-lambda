@@ -107,7 +107,7 @@ public sealed class LayoutMigrationTests
 
         Assert.IsTrue(File.Exists(await ManifestFileAsync(fixture, lambda, 2)), "moved into the store as the platform started");
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }
@@ -174,7 +174,7 @@ public sealed class LayoutMigrationTests
         Assert.AreEqual("<h1>read as it was</h1>", files.Single(f => f.Name == "resources/web/index.html").Code);
         Assert.AreEqual(Product, files.Single(f => f.Name == "docs/product.md").Code);
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }

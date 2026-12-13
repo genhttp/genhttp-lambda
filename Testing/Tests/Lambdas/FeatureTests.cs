@@ -501,7 +501,7 @@ public sealed class FeatureTests
 
         var feature = await CreateAsync(fixture, lambda.PrivateKey, "Copy");
 
-        using (var _ = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/data/workspace")) { }
+        using (var _ = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/workspace")) { }
 
         using var listing = await fixture.GetAsync($"/api/v1/lambdas/{lambda.PrivateKey}/features/{feature.Key}/workspace");
 

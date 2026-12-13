@@ -32,6 +32,16 @@ public interface ICapabilityRules
     CapabilityRule RuleOf(string capability, LambdaTier tier);
 
     /// <summary>
+    /// Whether any tier lets its lambdas use the capability, or ask for it.
+    /// </summary>
+    /// <remarks>
+    /// One denied in every tier is disabled: left out of what agents are told,
+    /// unless a lambda has it anyway - allowed by the operator, or holding
+    /// data from before.
+    /// </remarks>
+    bool IsOffered(string capability);
+
+    /// <summary>
     /// The rules of every installed capability, in every tier.
     /// </summary>
     IReadOnlyList<TierRules> Rules { get; }

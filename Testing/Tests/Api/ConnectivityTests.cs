@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -72,7 +73,7 @@ public sealed class ConnectivityTests
             var refusal = outcome.Diagnostics.FirstOrDefault(d => d.Id == "LAMBDA0003");
 
             Assert.IsNotNull(refusal, $"{how}: refused for want of connectivity, not for a type that is not there - {string.Join("; ", outcome.Diagnostics.Select(d => $"{d.Id} {d.Message}"))}");
-            Assert.Contains("request_connectivity", refusal.Message, $"{how}: says how to ask for it");
+            Assert.Contains("request_capability 'connectivity'", refusal.Message, $"{how}: says how to ask for it");
             Assert.Contains("from the lambda's page", refusal.Message, $"{how}: and what to do instead");
         }
 
@@ -127,7 +128,7 @@ public sealed class ConnectivityTests
             Assert.AreEqual(HttpStatusCode.Conflict, declined.StatusCode, "declining what nobody asked for is refused");
         }
 
-        using (var empty = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/connectivity", new ConnectivityRequest("   ")))
+        using (var empty = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/connectivity/request", new CapabilityRequest("   ")))
         {
             Assert.AreEqual(HttpStatusCode.BadRequest, empty.StatusCode, "a request says what it is for");
         }
@@ -144,10 +145,13 @@ public sealed class ConnectivityTests
         // asked, and taken back, which leaves the operator nothing to decide
         await AskAsync(fixture, lambda.PrivateKey, "api.example.com");
 
-        using (var withdrawn = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/connectivity"))
+        using (var withdrawn = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/connectivity/request"))
         {
             Assert.AreEqual(HttpStatusCode.OK, withdrawn.StatusCode);
-            Assert.IsNull((await withdrawn.GetContentAsync<ConnectivityResponse>()).Status);
+            var taken = await withdrawn.GetContentAsync<LambdaCapabilityResponse>();
+
+            Assert.IsNull(taken.Status, "nothing is asked any more");
+            Assert.AreEqual("Requestable", taken.State, "and it can be asked for again");
         }
 
         Assert.IsFalse((await ListAsync(fixture)).Requested.Any(e => e.PublicKey == "weather"), "the operator has nothing left to decide");
@@ -156,7 +160,7 @@ public sealed class ConnectivityTests
 
         Assert.AreEqual("Requested", asked.Status);
         Assert.AreEqual("api.open-meteo.com, for the forecast on the front page", asked.Purpose);
-        Assert.IsFalse(asked.Allowed, "asking is not being allowed");
+        Assert.AreEqual("Pending", asked.State, "asking is not being allowed");
 
         var listed = (await ListAsync(fixture)).Requested.Single(e => e.PublicKey == "weather");
 
@@ -257,7 +261,7 @@ public sealed class ConnectivityTests
 
         await fixture.MakeDemoAsync("showroom");
 
-        using (var demoAsked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{demo.PrivateKey}/connectivity", new ConnectivityRequest("anything")))
+        using (var demoAsked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{demo.PrivateKey}/capabilities/connectivity/request", new CapabilityRequest("anything")))
         {
             Assert.AreEqual(HttpStatusCode.Forbidden, demoAsked.StatusCode, "a demo is changed by nobody");
         }
@@ -289,6 +293,7 @@ public sealed class ConnectivityTests
         var asked = await AskAsync(fixture, lambda.PrivateKey, "api.stripe.com, for payments");
 
         Assert.IsNull(asked.Status, "there is nothing to ask for");
+        Assert.AreEqual("Active", asked.State, "the lambda may connect already");
         Assert.IsFalse((await ListAsync(fixture)).Requested.Any(e => e.PublicKey == "shop"));
 
         // out of the tier, it is built again without it
@@ -309,29 +314,44 @@ public sealed class ConnectivityTests
             ["deploy"] = true
         }));
 
-        Assert.Contains("request_connectivity", written.ToJsonString(), "the refusal says how to ask");
+        Assert.Contains("request_capability 'connectivity'", Said(written), "the refusal says how to ask");
 
         var read = Structured(await CallToolAsync(fixture, "read_lambda", new JsonObject { ["privateKey"] = agents.PrivateKey }));
 
-        Assert.IsFalse(read["connectivity"]!["allowed"]!.GetValue<bool>());
-        Assert.Contains("request_connectivity", read["connectivityNote"]!.GetValue<string>(), "and so does the lambda whose code connects");
+        var standing = read["capabilities"]!["connectivity"]!;
 
-        var requested = Structured(await CallToolAsync(fixture, "request_connectivity", new JsonObject
+        Assert.AreEqual("Requestable", standing["state"]!.GetValue<string>(), "a lambda of the sandbox may ask for it");
+        Assert.IsTrue(standing["uses"]!.GetValue<bool>(), "and its newest version connects");
+        Assert.Contains("request_capability 'connectivity'", standing["next"]!.GetValue<string>(), "so it is told how to ask");
+        Assert.IsFalse(string.IsNullOrEmpty(standing["requestHint"]?.GetValue<string>()), "and what to say");
+
+        var requested = Structured(await CallToolAsync(fixture, "request_capability", new JsonObject
         {
             ["privateKey"] = agents.PrivateKey,
+            ["capability"] = "connectivity",
             ["purpose"] = "api.open-meteo.com, for the forecast"
         }));
 
-        Assert.AreEqual("Requested", requested["connectivity"]!["status"]!.GetValue<string>());
+        Assert.AreEqual("Pending", requested["entry"]!["state"]!.GetValue<string>());
+        Assert.AreEqual("api.open-meteo.com, for the forecast", requested["entry"]!["purpose"]!.GetValue<string>());
         Assert.Contains("tell the user", requested["next"]!.GetValue<string>(), "an agent tells its user rather than waits");
 
-        var where = Structured(await CallToolAsync(fixture, "request_connectivity", new JsonObject { ["privateKey"] = agents.PrivateKey }));
+        var where = Structured(await CallToolAsync(fixture, "request_capability", new JsonObject { ["privateKey"] = agents.PrivateKey, ["capability"] = "connectivity" }));
 
-        Assert.AreEqual("Requested", where["connectivity"]!["status"]!.GetValue<string>(), "with only the key, it reads where it stands");
+        Assert.AreEqual("Pending", where["entry"]!["state"]!.GetValue<string>(), "without a purpose, it reads where it stands");
+
+        var withdrawn = await CallToolAsync(fixture, "request_capability", new JsonObject
+        {
+            ["privateKey"] = agents.PrivateKey,
+            ["capability"] = "connectivity",
+            ["withdraw"] = true
+        });
+
+        Assert.AreEqual("Requestable", Structured(withdrawn)["entry"]!["state"]!.GetValue<string>(), "an owner's own agent may take it back");
 
         var guide = Guide.Section(await Guide.ReadAsync(fixture), "connectivity");
 
-        Assert.Contains("request_connectivity", guide);
+        Assert.Contains("request_capability 'connectivity'", guide);
         Assert.Contains("fetch()", guide, "what a browser may fetch is fetched there");
     }
 
@@ -339,13 +359,13 @@ public sealed class ConnectivityTests
 
     #region Helpers
 
-    private static async Task<ConnectivityResponse> AskAsync(LambdaFixture fixture, string privateKey, string purpose)
+    private static async Task<LambdaCapabilityResponse> AskAsync(LambdaFixture fixture, string privateKey, string purpose)
     {
-        using var response = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{privateKey}/connectivity", new ConnectivityRequest(purpose));
+        using var response = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{privateKey}/capabilities/connectivity/request", new CapabilityRequest(purpose));
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, await response.Content.ReadAsStringAsync());
 
-        return await response.GetContentAsync<ConnectivityResponse>();
+        return await response.GetContentAsync<LambdaCapabilityResponse>();
     }
 
     private static async Task<AdminLambdaDetail> DecideAsync(LambdaFixture fixture, string publicKey, ConnectivityDecision decision)
@@ -432,6 +452,11 @@ public sealed class ConnectivityTests
     }
 
     private static JsonObject Structured(JsonObject answer) => (JsonObject)answer["result"]!["structuredContent"]!;
+
+    /// <summary>
+    /// An answer as it reads, its quotes not escaped as JSON escapes them.
+    /// </summary>
+    private static string Said(JsonNode answer) => answer.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
     private static async Task<JsonObject> CallToolAsync(LambdaFixture fixture, string tool, JsonObject arguments)
     {

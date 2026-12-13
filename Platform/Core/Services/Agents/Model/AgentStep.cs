@@ -1,5 +1,7 @@
 using GenHTTP.Api.Content.Documentation;
 
+using GenHTTP.Lambda.Services.Capabilities;
+
 namespace GenHTTP.Lambda.Services.Agents;
 
 /// <remarks>
@@ -47,8 +49,24 @@ public sealed record AgentStep(
     string? Feature = null,
     [Summary("Whether the step was about a feature rather than the lambda itself")]
     bool? Preview = null,
-    [Summary("The kind of data a step of kind `data` switched on: `database`, `secrets` or `workspace`")]
+    [Summary("The capability keeping data a step of kind `data` switched on, by its id: `database`, `secrets`, `workspace` or one of the installation's own")]
     string? Data = null,
     [Summary("The site a step of kind `web` read a page of, by its host name without `www.` - never the rest of the address")]
     string? Site = null
-);
+)
+{
+
+    /// <summary>
+    /// Asking the operator for a capability, as a step: in the words of
+    /// connecting for that one, and as a call of the tool for any other.
+    /// </summary>
+    /// <remarks>
+    /// The pages say what connecting is, and nothing yet about the rest -
+    /// so a request for another capability is not shown as one to connect.
+    /// </remarks>
+    public static AgentStep Requested(string? capability, bool? done = null)
+        => capability is null || CapabilityIds.Of(capability) == CapabilityIds.Connectivity
+            ? new AgentStep(0, "connectivity", Done: done)
+            : new AgentStep(0, "other", Tool: "request_capability", Done: done);
+
+}

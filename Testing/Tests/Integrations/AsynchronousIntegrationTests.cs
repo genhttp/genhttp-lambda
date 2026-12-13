@@ -238,7 +238,7 @@ public sealed class AsynchronousIntegrationTests
 
         foreach (var kind in new[] { "database", "secrets" })
         {
-            using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/{kind}");
+            using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/{kind}");
 
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode, await on.Content.ReadAsStringAsync());
         }
@@ -465,7 +465,7 @@ public sealed class AsynchronousIntegrationTests
 
         foreach (var kind in new[] { "database", "workspace", "secrets" })
         {
-            using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/{kind}");
+            using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/{kind}");
 
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode, await on.Content.ReadAsStringAsync());
         }
@@ -606,7 +606,7 @@ public sealed class AsynchronousIntegrationTests
 
         foreach (var kind in new[] { "workspace", "database" })
         {
-            using var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{privateKey}/data/{kind}");
+            using var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{privateKey}/capabilities/{kind}");
 
             Assert.AreEqual(HttpStatusCode.OK, off.StatusCode, await off.Content.ReadAsStringAsync());
         }

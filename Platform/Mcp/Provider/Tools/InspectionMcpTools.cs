@@ -9,7 +9,7 @@ using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api.Logging;
-using GenHTTP.Lambda.Services.Data;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;
@@ -32,8 +32,8 @@ namespace GenHTTP.Lambda.Mcp;
 /// MCP tools for inspecting a lambda: its status, files, documentation,
 /// history, logs, and recent traffic.
 /// </summary>
-internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog catalog, ILambdaLookup lambdas, ILambdaVersioning versions, IFeatureService features, IDataService data,
-                                         ISecretService secrets, ISourceService sources, ITelemetryService telemetry, ILogService log,
+internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog catalog, ILambdaLookup lambdas, ILambdaVersioning versions, IFeatureService features,
+                                         ICapabilityService capabilities, ISecretService secrets, ISourceService sources, ITelemetryService telemetry, ILogService log,
                                          ILimitsService tiers, LambdaOptions options, ILogger<InspectionMcpTools> logger)
 {
 
@@ -79,7 +79,7 @@ internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog ca
     #region Tools
 
     [Tool("read_lambda", Title = "Read a lambda", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Summary("A lambda's status (online version, newest version, expiry, its tier and what it may use there), its open features, the recent versions with what each was asked for and changed, its data (the database, the workspace and the secrets: whether each is on, what it holds, and which secrets the code reads that have no value yet), and one version - or, with feature, that feature: its documentation (docs/: what the app is and why, the technical decisions), how it is tested (tests/), and its files. The documentation comes first and in full up to 20,000 characters; the files come in full while they fit into 30,000 characters - the C# first, then the resources, then the rest of the code - and by name and length after that, with file to read one - a test script or its data too. Read the documentation and the history before changing what you did not write. Also how a demo is read: pass its key from list_demos.")]
+    [Summary("A lambda's status (online version, newest version, expiry, its tier and what it may use there), its open features, the recent versions with what each was asked for and changed, its capabilities (what it may use beyond its code - Active, Available to switch on, Requestable from the operator, Pending, Denied or Unavailable in its tier - whether the code read uses each, what those keeping data hold, which secrets the code reads that have no value yet, and what to do where they do not fit), and one version - or, with feature, that feature: its documentation (docs/: what the app is and why, the technical decisions), how it is tested (tests/), and its files. The documentation comes first and in full up to 20,000 characters; the files come in full while they fit into 30,000 characters - the C# first, then the resources, then the rest of the code - and by name and length after that, with file to read one - a test script or its data too. Read the documentation and the history before changing what you did not write. Also how a demo is read: pass its key from list_demos.")]
     public ValueTask<object> ReadLambda(IRequest request,
                                         [Summary(McpToolFields.PrivateKeyOrDemo)] string privateKey,
                                         [Summary("Defaults to the newest.")] int? version = null,
@@ -199,9 +199,6 @@ internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog ca
 
         var open = await features.ListAsync(privateKey);
 
-        // read for a feature, the data it works on is its own copy
-        var stores = await data.ListAsync(privateKey, wanted);
-
         // by name only, and which the code waits for
         var kept = await secrets.ListAsync(privateKey, wanted);
 
@@ -240,6 +237,10 @@ internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog ca
             logger.LogInformation("Read lambda {Lambda} version {Version}", lambda.PublicKey, version?.ToString() ?? "(none)");
         }
 
+        // what it may use beyond its code, which of it the code uses, and - read
+        // for a feature - what the feature's copy of the data holds
+        var standings = await capabilities.DescribeAsync(privateKey, wanted, version, feature?.Files);
+
         // whose code is public, which changes what may be written into it
         var published = await sources.GetAsync(privateKey) is { Published: true } source ? source : null;
 
@@ -269,11 +270,6 @@ internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog ca
             tierLabel = lambda.Policy.Label,
             lambda.View,
             limits = Limits(lambda),
-            // whether its code may connect to other servers, which it does not compile without
-            connectivity = McpCodeChecks.Describe(lambda.Connectivity),
-            connectivityNote = lambda.Connectivity?.Allowed != true && CodeGuard.Connects(LambdaSource.Compiled(files))
-                ? "The code connects to other servers, which this lambda may not do: it does not compile. Fetch what browsers may fetch from the page, or ask with request_connectivity - see platform_guide, connectivity."
-                : null,
             lambda.ActiveVersion,
             lambda.LatestVersion,
             online = lambda.ActiveVersion != null,
@@ -285,8 +281,9 @@ internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog ca
             workIn = lambda.ActiveVersion != null && feature == null
                 ? "The lambda is online: make changes in a feature - create_feature, or continue one listed under features."
                 : null,
-            // what the lambda keeps, which no version holds and none brings back
-            data = DescribeData(stores, kept, files),
+            // what it may use beyond its code - the data it keeps, which no
+            // version holds and none brings back, among it
+            capabilities = McpCapabilities.Describe(standings, kept),
             version,
             specification = content?.Specification,
             change = content?.Change,
@@ -356,31 +353,6 @@ internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog ca
             ? "It is based on the newest version: merge_feature merges it once it does what was asked."
             : $"Before it can be merged, bring in what newerVersions changed (read_lambda with version, compare with version {info.Base}), then update_feature with base: {info.Newest}."
     };
-
-    private static Dictionary<string, object> DescribeData(IReadOnlyList<DataStoreInfo> stores, SecretListing kept, IReadOnlyList<VersionFile> files)
-        => stores.ToDictionary(s => s.Kind, s => s.Kind switch
-        {
-            DataKinds.SecretsId => (object)new
-            {
-                s.Enabled,
-                names = kept.Secrets.Select(n => n.Name),
-                missing = kept.Missing.Count > 0 ? kept.Missing : null,
-                note = kept.Missing.Count > 0
-                    ? "The code reads secrets that have no value yet: Secret.ReadAsync throws until the user sets them under Secrets in the editor (Keys and passwords in its simple view), or you store one they gave you with set_secret."
-                    : null
-            },
-            DataKinds.DatabaseId => new
-            {
-                s.Enabled,
-                tables = s.Items,
-                s.UsedBytes,
-                s.QuotaBytes,
-                note = !s.Enabled && files.Any(f => f.IsCode && !f.Binary && DatabaseService.Uses(f.ReadText()))
-                    ? "The code connects to the database, which is switched off: Database.GetConnectionAsync() throws until it is on (enable_data with kind 'database')."
-                    : s.Enabled ? "read_database lists its tables and reads their rows." : null
-            },
-            _ => new { s.Enabled, items = s.Items, s.UsedBytes, s.QuotaBytes }
-        });
 
     /// <summary>
     /// What is written about a version, as read_lambda hands it over: its

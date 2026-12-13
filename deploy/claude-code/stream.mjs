@@ -120,23 +120,26 @@ export function harvest(tool, body) {
 }
 
 /**
- * The settings a tool's answer says were changed for the owner: a kind of
- * data switched on, visits counted, the code published, a request to connect
- * to other servers, a draft discarded. Read off the answers, as everything
+ * The settings a tool's answer says were changed for the owner: a capability
+ * switched on or asked for - by its id - visits counted, the code published,
+ * a draft discarded. Read off the answers, as everything
  * else a change reports is; reading analytics or the source changes nothing.
  */
 export function settingsOf(tool, input, body) {
   if (!body || body.ok !== true) return [];
 
   switch (tool) {
-    case 'enable_data':
-      return ['database', 'secrets', 'workspace'].includes(body.kind) ? [body.kind] : [];
+    case 'enable_capability':
+      return typeof body.capability === 'string' && body.capability !== '' ? [clip(body.capability, 40)] : [];
     case 'analytics':
       return input?.enable === true ? ['analytics'] : [];
     case 'open_source':
       return body.published === true && (input?.license != null || input?.author != null) ? ['source'] : [];
-    case 'request_connectivity':
-      return input?.withdraw === true ? [] : ['connectivity'];
+    // asked for, rather than read where it stands
+    case 'request_capability':
+      return input?.withdraw !== true && typeof input?.purpose === 'string' && input.purpose.trim() !== '' && typeof body.capability === 'string'
+        ? [clip(body.capability, 40)]
+        : [];
     case 'delete_feature':
       return body.deleted ? ['discarded'] : [];
     default:
@@ -196,12 +199,15 @@ export function beginStep(tool, input) {
     case 'upload_file': return { kind: 'upload', path: String(input?.path ?? ''), ...preview };
     case 'delete_file': return { kind: 'delete', path: String(input?.path ?? ''), ...preview };
     case 'list_files': return { kind: 'list', ...preview };
-    // which kind of data it switched on is what the pages name: records, keys
-    // and passwords, or files
-    case 'enable_data': return { kind: 'data', ...(input?.kind ? { data: clip(String(input.kind), 20) } : {}) };
+    // which capability keeping data it switched on is what the pages name:
+    // records, keys and passwords, files - or one the installation adds
+    case 'enable_capability': return { kind: 'data', ...(input?.capability ? { data: clip(String(input.capability), 40) } : {}) };
+    case 'read_capability': return { kind: 'guide' };
     case 'read_database': return { kind: 'records', ...preview };
     case 'list_secrets': return { kind: 'secrets', ...preview };
-    case 'request_connectivity': return { kind: 'connectivity' };
+    // connecting is a step the pages name; asking for anything else is said by the tool
+    case 'request_capability':
+      return String(input?.capability ?? '').trim().toLowerCase() === 'connectivity' ? { kind: 'connectivity' } : { kind: 'other', tool };
     // who visits it, and - asked for - counting them from now on
     case 'analytics': return { kind: 'analytics' };
     case 'open_source': return { kind: 'source' };

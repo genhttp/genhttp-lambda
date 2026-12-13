@@ -85,13 +85,15 @@ export const ALLOW = [
   'mcp__genhttp__check_code', 'mcp__genhttp__deploy', 'mcp__genhttp__read_lambda',
   'mcp__genhttp__read_logs', 'mcp__genhttp__upload_file', 'mcp__genhttp__list_files',
   'mcp__genhttp__delete_file',
-  // it switches the database and secrets on, reads the database to see that
-  // its migrations ran, and says which secrets the code reads; the values are
-  // the owner's to enter, so it has no way to set or remove one
-  'mcp__genhttp__enable_data', 'mcp__genhttp__read_database', 'mcp__genhttp__list_secrets',
-  // it asks for the lambda to connect to other servers where the server has
-  // to make a call; the operator decides, so asking is all it can do
-  'mcp__genhttp__request_connectivity',
+  // it switches on what keeps data - the database, the secrets, whatever the
+  // installation adds - reads the database to see that its migrations ran,
+  // and says which secrets the code reads; the values are the owner's to
+  // enter, so it has no way to set or remove one
+  'mcp__genhttp__enable_capability', 'mcp__genhttp__read_database', 'mcp__genhttp__list_secrets',
+  // it reads what a capability offers, and asks for one where the user wants
+  // it - connecting to other servers, say; the operator decides, so asking is
+  // all it can do, and taking a request back is the owner's
+  'mcp__genhttp__read_capability', 'mcp__genhttp__request_capability',
   // what the owner may do too, asked for: who visits, the code published,
   // the showcase, how the editor opens - and the files they attached
   'mcp__genhttp__analytics', 'mcp__genhttp__open_source', 'mcp__genhttp__showcase', 'mcp__genhttp__update_lambda',

@@ -98,7 +98,7 @@ export function StepText({ step, said }: { step: AgentStep; said: Words }) {
     case 'list':
       return <>{words.list}</>;
     case 'data':
-      return <>{step.data === 'database' || step.data === 'secrets' || step.data === 'workspace' ? words.switchOn[step.data] : words.other('enable_data')}</>;
+      return <>{step.data === 'database' || step.data === 'secrets' || step.data === 'workspace' ? words.switchOn[step.data] : words.other('enable_capability')}</>;
     case 'records':
       return <>{words.records}</>;
     case 'secrets':

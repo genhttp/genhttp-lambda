@@ -70,7 +70,7 @@ export function ConnectivitySection({ access }: { access: Access }) {
 
           {requested.length === 0 ? (
             <div className="mt-3">
-              <AllClear>No pending requests. Owners request access in the editor, or agents via request_connectivity.</AllClear>
+              <AllClear>No pending requests. Owners request access in the editor, or agents via request_capability.</AllClear>
             </div>
           ) : (
             <ul className="mt-3 space-y-3">

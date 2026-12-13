@@ -30,4 +30,10 @@ public static class CapabilityIds
     /// </summary>
     public static bool IsBuiltIn(string id) => BuiltIn.Contains(id);
 
+    /// <summary>
+    /// An id as somebody wrote it, the way it is stored: an agent may well
+    /// write 'Database'.
+    /// </summary>
+    public static string Of(string id) => id.Trim().ToLowerInvariant();
+
 }

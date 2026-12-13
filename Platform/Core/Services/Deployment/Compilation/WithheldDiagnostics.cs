@@ -68,7 +68,8 @@ internal static class WithheldDiagnostics
         var hint = capability.Info.RequestHint is { Length: > 0 } said ? $" Asking, say {Lowered(said)}" : string.Empty;
 
         return $"'{name}' belongs to the capability '{capability.Id}' ({capability.Info.Name}: {Lowered(capability.Info.Summary)}), which this lambda may not use. "
-             + $"Its tier does not allow it, or the operator of the installation declined it. Where the tier lets its owner ask, the operator decides on a request.{hint}"
+             + $"Its tier does not allow it, or the operator of the installation declined it. Where the tier lets its owner ask, the operator decides on a request "
+             + $"(request_capability '{capability.Id}'; read_capability says what it offers).{hint}"
              + " Without it, write the lambda so that it does not need it.";
     }
 

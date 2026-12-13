@@ -50,7 +50,34 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   kept **(owner)**. A capability the host removed degrades gracefully: its
   rows stay in the records and are passed over.
 - **A capability denied in every tier is disabled**: left out of what agents
-  are told.
+  and owners are told - lists, the guide, a refusal naming those there are.
+  Named, it is still read: a lambda may have it from before.
+
+## The doors
+
+- **`enable_capability` and `request_capability` are the doors (owner)**, in
+  MCP and REST alike (`…/capabilities/{id}`, `…/capabilities/{id}/request`):
+  they replaced `enable_data` and `request_connectivity`, with no shims.
+  `read_capability` (`GET /capabilities/{id}`) reads any installed one
+  without a lambda or a grant - an agent reads it before asking.
+- **Where each stands is read, not guessed (owner)**: `read_lambda`,
+  `create_lambda` and `GET …/capabilities` answer with one entry a
+  capability: `Active`, `Available` (granted, switched off), `Requestable`,
+  `Pending`, `Denied`, `Unavailable` (`CapabilityState`). An unavailable one
+  names the tiers that have it, told apart from one no tier offers - which is
+  not listed unless the lambda has it from before. The operator's note, the
+  request hint and what it holds go with it. An entry to an agent says only
+  what applies, a next step only where the code and the standing do not fit.
+- **Switching on needs the grant; switching off does not**: what was kept is
+  the owner's to delete, granted or not. A capability that keeps nothing has
+  nothing to switch.
+- **A run of the installation's agent never switches off or takes a request
+  back** - refused at both doors (`AgentRequests.OwnersOnly`, the tool).
+- **Never pretend (owner)**: agents say what needs the operator's permission
+  and offer to ask, with the user's yes - in the guide, the MCP instructions,
+  the build agent's brief and `AGENTS.md`, worded alike.
+- A request is recorded by the capability's id. What a run waits for names
+  connectivity and keys only, until `/build` speaks of capabilities.
 
 ## Compiling
 

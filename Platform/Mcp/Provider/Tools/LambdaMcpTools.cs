@@ -9,6 +9,7 @@ using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Agents;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Features;
@@ -26,13 +27,13 @@ namespace GenHTTP.Lambda.Mcp;
 /// code, and deploying versions or feature previews.
 /// </summary>
 internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalog, ILambdaLookup lambdas, ILambdaVersioning versions, IFeatureService features, IAgentService agents,
-                                     ILambdaAddresses addresses, ILogService log, LambdaOptions options, ILogger<LambdaMcpTools> logger)
+                                     ICapabilityService capabilities, ILambdaAddresses addresses, ILogService log, LambdaOptions options, ILogger<LambdaMcpTools> logger)
 {
 
     #region Tools
 
     [Tool("create_lambda", Title = "Create a lambda", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Summary("Create a lambda. Returns its public address and a private editor key, the only way back in. It starts with version 1 - an empty starter, or a copy of a demo. Nothing is online until deploy.")]
+    [Summary("Create a lambda. Returns its public address, a private editor key - the only way back in - and its capabilities: what it may use beyond its code, as read_lambda lists them. It starts with version 1 - an empty starter, or a copy of a demo. Nothing is online until deploy.")]
     public ValueTask<object> CreateLambda(IRequest request,
                                           [Summary("Must be true where the installation has terms - on a free shared machine, say, that deployments may be removed and nothing malicious is run (platform_guide, terms): the user accepts them. Ignored where it has none.")] bool acceptTerms,
                                           [Summary("Requested address: lower case letters, digits and dashes. Generated if omitted.")] string? publicKey = null,
@@ -108,6 +109,9 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
         logger.LogInformation("Created lambda {Lambda} template {Template} view {View}", lambda.PublicKey,
                               template ?? "(none)", lambda.View);
 
+        // what it may use beyond its code, before anything is written that would need it
+        var standings = await capabilities.DescribeAsync(lambda.PrivateKey);
+
         return ToolOutcome.Ok(new
         {
             ok = true,
@@ -117,6 +121,7 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
             editorUrl = $"{origin}{PlatformRoutes.EditorOf(lambda.PrivateKey)}",
             gitUrl = $"{origin}{PlatformRoutes.RepositoryOf(lambda.PrivateKey, lambda.PublicKey)}",
             view = lambda.View,
+            capabilities = McpCapabilities.Describe(standings),
             next = "write_code with deploy: true, and fix what needs fixing with change_code and deploy: true - a new lambda needs no feature. Send docs/product.md, docs/decisions.md and tests/README.md with the code - short for a small app (platform_guide, documentationAndTests). Once people use it, make further changes in a feature (create_feature).",
             warning = "The editor key cannot be recovered. Give it to the user."
         });

@@ -1,7 +1,5 @@
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Capabilities;
-using GenHTTP.Lambda.Services.Meta.Model;
-using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
@@ -19,11 +17,17 @@ using Microsoft.Extensions.Logging;
 namespace GenHTTP.Lambda.Services.Data;
 
 /// <summary>
-/// Keeps which kinds of data each lambda has, and measures what they hold.
+/// Keeps which capabilities keeping data each lambda has switched on, and
+/// measures what they hold.
 /// </summary>
+/// <remarks>
+/// The platform's own - the database, the workspace, the secrets - are
+/// measured against what the lambda's tier gives them; a capability of the
+/// host's says what it keeps itself, while it is on.
+/// </remarks>
 public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, ILambdaLookup meta, IWorkspaceService workspace,
                                 IFeatureService features, ISecretVault secrets, IDatabaseVault stores, IDatabaseProvider provider, IDeploymentService deployments,
-                                ICapabilityCatalog capabilities, IAgentJournal journal, ILogger<DataService> logger) : IDataService
+                                ICapabilityCatalog capabilities, ILogger<DataService> logger) : IDataService
 {
 
     #region Functionality
@@ -34,13 +38,15 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
 
         long? featureId = feature != null ? (await features.RequireAsync(privateKey, feature, false, cancellation)).FeatureId : null;
 
-        var switches = await ReadAsync(id, cancellation);
+        var kept = capabilities.Installed.OfType<IStatefulCapability>().ToList();
+
+        var switches = await ReadAsync(id, kept, cancellation);
 
         var stores = new List<DataStoreInfo>();
 
-        foreach (var kind in DataKinds.All)
+        foreach (var capability in kept)
         {
-            stores.Add(await DescribeAsync(id, kind, switches[kind.Id], featureId, cancellation));
+            stores.Add(await DescribeAsync(id, capability, switches[capability.Id], featureId, cancellation));
         }
 
         return stores;
@@ -48,80 +54,71 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
 
     public async ValueTask<DataStoreInfo> GetAsync(string privateKey, string kind, CancellationToken cancellation = default)
     {
-        var wanted = DataKinds.Require(kind);
+        var wanted = Stateful(kind);
 
         var id = await RequireIdAsync(privateKey, cancellation);
 
-        return await DescribeAsync(id, wanted, (await ReadAsync(id, cancellation))[wanted.Id], null, cancellation);
+        return await DescribeAsync(id, wanted, (await ReadAsync(id, [wanted], cancellation))[wanted.Id], null, cancellation);
     }
 
-    public async ValueTask<DataStoreInfo> EnableAsync(string privateKey, string kind, VersionAuthor? author = null, CancellationToken cancellation = default)
+    public async ValueTask<bool> SwitchAsync(long lambdaId, IStatefulCapability capability, bool on, CancellationToken cancellation = default)
     {
-        var wanted = DataKinds.Require(kind);
-
-        var id = await meta.RequireEditableAsync(privateKey, cancellation);
-
-        if (!(await ReadAsync(id, cancellation))[wanted.Id].Enabled)
+        if ((await ReadAsync(lambdaId, [capability], cancellation))[capability.Id].Enabled == on)
         {
-            // there before it is switched on, so the first request finds it
-            await Stateful(wanted).ActivateAsync(new DataScope(id), cancellation);
-
-            // and switched on once it is there, whoever cancels
-            await SwitchAsync(id, wanted, true);
-
-            logger.LogInformation("Enabled {Kind} of lambda #{LambdaId}", wanted.Id, id);
-
-            await journal.RecordAsync(author, new AgentEffect(AgentEffectKind.Enabled, id, Name: wanted.Id), CancellationToken.None);
+            return false;
         }
 
-        return await DescribeAsync(id, wanted, (await ReadAsync(id, CancellationToken.None))[wanted.Id], null, CancellationToken.None);
-    }
+        if (on)
+        {
+            // there before it is switched on, so the first request finds it
+            await capability.ActivateAsync(new DataScope(lambdaId), cancellation);
 
-    public async ValueTask<DataStoreInfo> DisableAsync(string privateKey, string kind, CancellationToken cancellation = default)
-    {
-        var wanted = DataKinds.Require(kind);
+            // and switched on once it is there, whoever cancels
+            await RecordAsync(lambdaId, capability.Id, true);
 
-        var id = await meta.RequireEditableAsync(privateKey, cancellation);
-
-        if ((await ReadAsync(id, cancellation))[wanted.Id].Enabled)
+            logger.LogInformation("Enabled capability {Capability} of lambda #{LambdaId}", capability.Id, lambdaId);
+        }
+        else
         {
             // switched off first, so nothing new arrives while the rest goes -
             // and the rest goes whoever cancels, or it would stay behind unseen
-            await SwitchAsync(id, wanted, false);
+            await RecordAsync(lambdaId, capability.Id, false);
 
             // with the copies of the features: a copy is still the data,
             // and switching it off leaves none of it
-            await Stateful(wanted).DeactivateAsync(id, CancellationToken.None);
+            await capability.DeactivateAsync(lambdaId, CancellationToken.None);
 
-            logger.LogInformation("Disabled and deleted {Kind} of lambda #{LambdaId}", wanted.Id, id);
+            logger.LogInformation("Disabled and deleted capability {Capability} of lambda #{LambdaId}", capability.Id, lambdaId);
         }
 
-        return await DescribeAsync(id, wanted, (await ReadAsync(id, CancellationToken.None))[wanted.Id], null, CancellationToken.None);
+        return true;
     }
 
     #endregion
 
-    #region Kinds
+    #region Measuring
 
     /// <summary>
-    /// What a kind of data holds, in the figures every kind can give.
+    /// What a capability keeping data holds, in the figures every one can give.
     /// </summary>
     /// <param name="featureId">The feature whose copy is meant, or nothing for the lambda's own</param>
-    private async ValueTask<DataStoreInfo> DescribeAsync(long lambdaId, DataKind kind, DataSwitch state, long? featureId, CancellationToken cancellation)
+    private async ValueTask<DataStoreInfo> DescribeAsync(long lambdaId, IStatefulCapability capability, DataSwitch state, long? featureId, CancellationToken cancellation)
     {
-        switch (kind.Id)
+        var id = capability.Id;
+
+        switch (id)
         {
             case DataKinds.WorkspaceId:
                 {
                     var listing = await workspace.ListAsync(lambdaId, featureId, cancellation);
 
-                    return new DataStoreInfo(kind.Id, state.Enabled, kind.Default, state.Changed, listing.Files.Count, listing.UsedBytes, listing.QuotaBytes);
+                    return new DataStoreInfo(id, state.Enabled, capability.EnabledByDefault, state.Changed, listing.Files.Count, listing.UsedBytes, listing.QuotaBytes);
                 }
             case DataKinds.SecretsId:
                 {
                     var count = await secrets.CountAsync(lambdaId, featureId, cancellation);
 
-                    return new DataStoreInfo(kind.Id, state.Enabled, kind.Default, state.Changed, count, 0, 0, SecretVault.MaxSecrets);
+                    return new DataStoreInfo(id, state.Enabled, capability.EnabledByDefault, state.Changed, count, 0, 0, SecretVault.MaxSecrets);
                 }
             case DataKinds.DatabaseId:
                 {
@@ -129,73 +126,45 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
 
                     if (!state.Enabled)
                     {
-                        return new DataStoreInfo(kind.Id, false, kind.Default, state.Changed, 0, 0, room);
+                        return new DataStoreInfo(id, false, capability.EnabledByDefault, state.Changed, 0, 0, room);
                     }
 
                     // what it holds is counted in tables, and its room as the
                     // database takes it
                     var tables = await CountTablesAsync(lambdaId, featureId, cancellation);
 
-                    return new DataStoreInfo(kind.Id, true, kind.Default, state.Changed, tables, await stores.SizeOfAsync(lambdaId, featureId, cancellation), room);
+                    return new DataStoreInfo(id, true, capability.EnabledByDefault, state.Changed, tables, await stores.SizeOfAsync(lambdaId, featureId, cancellation), room);
                 }
             default:
-                return new DataStoreInfo(kind.Id, state.Enabled, kind.Default, state.Changed, 0, 0, 0);
+                {
+                    var usage = state.Enabled ? await UsageOfAsync(capability, new DataScope(lambdaId, featureId), cancellation) : null;
+
+                    return new DataStoreInfo(id, state.Enabled, capability.EnabledByDefault, state.Changed, (int)Math.Min(usage?.Items ?? 0, int.MaxValue),
+                                             usage?.Used ?? 0, 0);
+                }
         }
     }
 
     /// <summary>
-    /// The capability that keeps a kind of data.
+    /// What a capability of the host's says it keeps, or nothing where it
+    /// cannot say.
     /// </summary>
-    private IStatefulCapability Stateful(DataKind kind)
-        => capabilities.Require(kind.Id) as IStatefulCapability
-        ?? throw new InvalidOperationException($"The capability '{kind.Id}' keeps no data.");
-
-    #endregion
-
-    #region Helpers
-
-    private async ValueTask<long> RequireIdAsync(string privateKey, CancellationToken cancellation)
-        => await meta.GetIdAsync(privateKey, cancellation) ?? throw LambdaException.NotFound("This lambda does not exist (or has been deleted).");
-
-    private async ValueTask<IReadOnlyDictionary<string, DataSwitch>> ReadAsync(long lambdaId, CancellationToken cancellation)
-    {
-        await using var database = await databases.CreateDbContextAsync(cancellation);
-
-        return await DataSwitches.ReadAsync(database, lambdaId, cancellation);
-    }
-
     /// <remarks>
-    /// Without a cancellation token: it follows what was begun - a database
-    /// made, data about to be deleted - and is written whoever leaves.
+    /// Asked as the data of a lambda is listed - which is what its owner and
+    /// an agent read before anything else - so a capability that fails to
+    /// count is logged and passed over rather than failing what they read.
     /// </remarks>
-    private async ValueTask SwitchAsync(long lambdaId, DataKind kind, bool enabled)
+    private async ValueTask<CapabilityUsage?> UsageOfAsync(IStatefulCapability capability, DataScope scope, CancellationToken cancellation)
     {
-        await using var database = await databases.CreateDbContextAsync();
-
-        var row = await database.CapabilityActivations.FirstOrDefaultAsync(s => s.LambdaId == lambdaId && s.Capability == kind.Id);
-
-        if (row == null)
+        try
         {
-            database.CapabilityActivations.Add(new CapabilityActivationEntity { LambdaId = lambdaId, Capability = kind.Id, Active = enabled, Changed = DateTime.UtcNow });
+            return await capability.UsageAsync(scope, cancellation);
         }
-        else
+        catch (Exception e) when (e is not OperationCanceledException)
         {
-            row.Active = enabled;
-            row.Changed = DateTime.UtcNow;
-        }
+            logger.LogError(e, "Failed to read the usage of capability {Capability} of lambda #{LambdaId}", capability.Id, scope.LambdaId);
 
-        await database.SaveChangesAsync();
-
-        // a lambda reads whether it has secrets and a database as it uses them
-        secrets.Invalidate(lambdaId);
-        stores.Invalidate(lambdaId);
-
-        // and it prepares its database while it starts - migrating it, most
-        // often - so a database that came or went is started with again, the
-        // previews of its features included, on the next request each gets
-        if (kind.Id == DataKinds.DatabaseId)
-        {
-            deployments.EvictAll(lambdaId);
+            return null;
         }
     }
 
@@ -213,6 +182,64 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
         }
 
         return (await provider.TablesAsync(connection, cancellation)).Count(t => !t.View);
+    }
+
+    #endregion
+
+    #region Helpers
+
+    /// <summary>
+    /// The capability keeping data of the given id.
+    /// </summary>
+    private IStatefulCapability Stateful(string? id)
+        => capabilities.Require(id?.Trim().ToLowerInvariant() ?? "") as IStatefulCapability
+        ?? throw LambdaException.NotFound($"The capability '{id}' keeps no data. These do: {string.Join(", ", capabilities.Installed.OfType<IStatefulCapability>().Select(c => c.Id))}.");
+
+    private async ValueTask<long> RequireIdAsync(string privateKey, CancellationToken cancellation)
+        => await meta.GetIdAsync(privateKey, cancellation) ?? throw LambdaException.NotFound("This lambda does not exist (or has been deleted).");
+
+    private async ValueTask<IReadOnlyDictionary<string, DataSwitch>> ReadAsync(long lambdaId, IReadOnlyList<IStatefulCapability> kept, CancellationToken cancellation)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        return await DataSwitches.ReadAsync(database, lambdaId, kept, cancellation);
+    }
+
+    /// <remarks>
+    /// Without a cancellation token: it follows what was begun - a database
+    /// made, data about to be deleted - and is written whoever leaves.
+    /// </remarks>
+    private async ValueTask RecordAsync(long lambdaId, string capability, bool enabled)
+    {
+        await using var database = await databases.CreateDbContextAsync();
+
+        var row = await database.CapabilityActivations.FirstOrDefaultAsync(s => s.LambdaId == lambdaId && s.Capability == capability);
+
+        if (row == null)
+        {
+            database.CapabilityActivations.Add(new CapabilityActivationEntity { LambdaId = lambdaId, Capability = capability, Active = enabled, Changed = DateTime.UtcNow });
+        }
+        else
+        {
+            row.Active = enabled;
+            row.Changed = DateTime.UtcNow;
+        }
+
+        await database.SaveChangesAsync();
+
+        // a lambda reads whether it has secrets and a database as it uses them
+        secrets.Invalidate(lambdaId);
+        stores.Invalidate(lambdaId);
+
+        // and it prepares its database while it starts - migrating it, most
+        // often - so a database that came or went is started with again, the
+        // previews of its features included, on the next request each gets;
+        // any other capability switched is part of what the lambda is built
+        // with, which rebuilds it as it is resolved next
+        if (capability == DataKinds.DatabaseId)
+        {
+            deployments.EvictAll(lambdaId);
+        }
     }
 
     #endregion

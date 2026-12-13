@@ -1,3 +1,4 @@
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Data;
 
 using Microsoft.EntityFrameworkCore;
@@ -31,15 +32,16 @@ internal static class DataSwitches
     }
 
     /// <summary>
-    /// How the lambda has every kind of data there is.
+    /// How the lambda has each of the given capabilities keeping data.
     /// </summary>
-    public static async ValueTask<IReadOnlyDictionary<string, DataSwitch>> ReadAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation = default)
+    public static async ValueTask<IReadOnlyDictionary<string, DataSwitch>> ReadAsync(LambdaDbContext database, long lambdaId, IReadOnlyList<IStatefulCapability> kept,
+                                                                                    CancellationToken cancellation = default)
     {
         var chosen = await database.CapabilityActivations.AsNoTracking()
                                    .Where(s => s.LambdaId == lambdaId)
                                    .ToDictionaryAsync(s => s.Capability, s => new DataSwitch(s.Active, s.Changed), cancellation);
 
-        return DataKinds.All.ToDictionary(k => k.Id, k => chosen.GetValueOrDefault(k.Id) ?? new DataSwitch(k.Default, null));
+        return kept.ToDictionary(k => k.Id, k => chosen.GetValueOrDefault(k.Id) ?? new DataSwitch(k.EnabledByDefault, null));
     }
 
 }

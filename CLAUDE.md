@@ -343,7 +343,7 @@ the operator.
   front end goes in the version. Keys and passwords go in secrets, nowhere
   else.
 - Every kind of data is switched on before use. An agent may switch one on
-  (`enable_data`); **switching off deletes, so only the owner does it**. Each
+  (`enable_capability`); **switching off deletes, so only the owner does it**. Each
   kind is a section of its own in the editor, all drawn alike (`DataTab`); a
   new kind joins `DataKinds`, the editor's `DATA_KINDS` and that group.
 - Data outlives versions, so **agents find a compromise between compatibility

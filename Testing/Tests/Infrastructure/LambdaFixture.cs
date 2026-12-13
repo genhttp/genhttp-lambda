@@ -113,6 +113,12 @@ internal sealed class LambdaFixture : IAsyncDisposable
     public ICapabilityRules Rules => Platform.Services.GetRequiredService<ICapabilityRules>();
 
     /// <summary>
+    /// What lambdas may use, and what the operator decides of it - for what
+    /// no door offers the operator yet.
+    /// </summary>
+    public ICapabilityService Capabilities => Platform.Services.GetRequiredService<ICapabilityService>();
+
+    /// <summary>
     /// Brings the demos into existence, which the application does in the
     /// background at startup and a test has to ask for so it can wait for it.
     /// </summary>

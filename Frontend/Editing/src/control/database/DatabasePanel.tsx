@@ -112,7 +112,7 @@ export function DatabasePanel({ enabled, readOnly, generation, onChanged }: {
               className="btn-primary !px-4 !py-1.5 text-[13px]"
               onClick={async () => {
                 try {
-                  await api.enableData(control.privateKey, 'database');
+                  await api.enableCapability(control.privateKey, 'database');
                   toast(t.data.kinds.database.switchedOn, 'success');
                   await Promise.all([onChanged(), control.refresh()]);
                 } catch (error) {

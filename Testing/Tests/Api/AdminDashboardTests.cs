@@ -34,7 +34,7 @@ public sealed class AdminDashboardTests
         Assert.AreEqual(0, before.Attention.ConnectivityWaiting);
         Assert.IsNull(before.Attention.ConnectivityWaitingSince);
 
-        using (var asked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{asking.PrivateKey}/connectivity", new ConnectivityRequest("The weather from api.example.org")))
+        using (var asked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{asking.PrivateKey}/capabilities/connectivity/request", new CapabilityRequest("The weather from api.example.org")))
         {
             Assert.AreEqual(HttpStatusCode.OK, asked.StatusCode);
         }
@@ -92,7 +92,7 @@ public sealed class AdminDashboardTests
 
         await fixture.DeployAsync(lambda.PrivateKey);
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }

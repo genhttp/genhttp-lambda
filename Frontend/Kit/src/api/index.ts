@@ -11,6 +11,7 @@
 import { adminCalls } from './admin';
 import { agentCalls } from './agent';
 import { analyticsCalls } from './analytics';
+import { capabilityCalls } from './capabilities';
 import { codeCalls } from './code';
 import { dataCalls } from './data';
 import { featureCalls } from './features';
@@ -30,6 +31,7 @@ export type * from './admin';
 export type * from './agent';
 export type * from './analytics';
 export type * from './branding';
+export type * from './capabilities';
 export type * from './code';
 export type * from './data';
 export type * from './features';
@@ -64,6 +66,7 @@ export const api = join(
   lambdaCalls,
   codeCalls,
   dataCalls,
+  capabilityCalls,
   featureCalls,
   agentCalls,
   analyticsCalls,

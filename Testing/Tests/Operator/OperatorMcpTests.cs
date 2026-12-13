@@ -468,7 +468,7 @@ public sealed class OperatorMcpTests
     {
         var lambda = await fixture.CreateLambdaAsync("weather");
 
-        using (var asked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/connectivity", new ConnectivityRequest("api.weather.example for the forecast")))
+        using (var asked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/connectivity/request", new CapabilityRequest("api.weather.example for the forecast")))
         {
             Assert.AreEqual(HttpStatusCode.OK, asked.StatusCode, await asked.Content.ReadAsStringAsync());
         }

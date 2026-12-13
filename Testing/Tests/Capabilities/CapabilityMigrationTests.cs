@@ -76,27 +76,27 @@ public sealed class CapabilityMigrationTests
         var asked = await ConnectivityAsync(fixture, "key-asked");
 
         Assert.AreEqual("Requested", asked["status"]?.GetValue<string>(), "a request waits as it waited");
-        Assert.IsFalse(asked["allowed"]!.GetValue<bool>(), "and connects nothing until it is allowed, whatever its tier does");
+        Assert.IsFalse(Connects(asked), "and connects nothing until it is allowed, whatever its tier does");
         Assert.AreEqual("the weather service, for the forecast", asked["purpose"]?.GetValue<string>(), "with what its owner said of it");
 
         var allowed = await ConnectivityAsync(fixture, "key-allowed");
 
         Assert.AreEqual("Allowed", allowed["status"]?.GetValue<string>());
-        Assert.IsTrue(allowed["allowed"]!.GetValue<bool>(), "what the operator allowed stays allowed");
+        Assert.IsTrue(Connects(allowed), "what the operator allowed stays allowed");
         Assert.AreEqual("payments", allowed["purpose"]?.GetValue<string>());
         Assert.AreEqual("fine for the shop", allowed["note"]?.GetValue<string>(), "with what the operator said deciding it");
 
         var declined = await ConnectivityAsync(fixture, "key-declined");
 
         Assert.AreEqual("Declined", declined["status"]?.GetValue<string>());
-        Assert.IsFalse(declined["allowed"]!.GetValue<bool>(), "what the operator declined stays declined, in a tier that connects or not");
+        Assert.IsFalse(Connects(declined), "what the operator declined stays declined, in a tier that connects or not");
         Assert.AreEqual("not for scraping", declined["note"]?.GetValue<string>());
 
-        Assert.AreEqual(sandboxConnects, (await ConnectivityAsync(fixture, "key-trying"))["allowed"]!.GetValue<bool>(),
+        Assert.AreEqual(sandboxConnects, Connects(await ConnectivityAsync(fixture, "key-trying")),
                         "a sandbox nothing was decided about connects as its tier did");
-        Assert.AreEqual(productionConnects, (await ConnectivityAsync(fixture, "key-shop"))["allowed"]!.GetValue<bool>(), "and so does production");
-        Assert.AreEqual(systemConnects, (await ConnectivityAsync(fixture, "key-core"))["allowed"]!.GetValue<bool>(), "and the system");
-        Assert.IsFalse((await ConnectivityAsync(fixture, "key-demo"))["allowed"]!.GetValue<bool>(), "a demo never connected");
+        Assert.AreEqual(productionConnects, Connects(await ConnectivityAsync(fixture, "key-shop")), "and so does production");
+        Assert.AreEqual(systemConnects, Connects(await ConnectivityAsync(fixture, "key-core")), "and the system");
+        Assert.IsFalse(Connects(await ConnectivityAsync(fixture, "key-demo")), "a demo never connected");
 
         var queue = await JsonAsync(fixture, "/api/v1/admin/connectivity", asOperator: true);
 
@@ -159,7 +159,10 @@ public sealed class CapabilityMigrationTests
 
     private static string[] Keys(JsonNode listed) => [.. listed.AsArray().Select(l => l!["publicKey"]!.GetValue<string>())];
 
-    private static async Task<JsonNode> ConnectivityAsync(LambdaFixture fixture, string key) => await JsonAsync(fixture, $"/api/v1/lambdas/{key}/connectivity");
+    private static async Task<JsonNode> ConnectivityAsync(LambdaFixture fixture, string key)
+        => (await JsonAsync(fixture, $"/api/v1/lambdas/{key}/capabilities")).AsArray().Single(c => c!["id"]!.GetValue<string>() == "connectivity")!;
+
+    private static bool Connects(JsonNode connectivity) => connectivity["state"]!.GetValue<string>() == "Active";
 
     private static async Task<Dictionary<string, bool>> DataAsync(LambdaFixture fixture, string key)
         => (await JsonAsync(fixture, $"/api/v1/lambdas/{key}/data")).AsArray().ToDictionary(k => k!["kind"]!.GetValue<string>(), k => k!["enabled"]!.GetValue<bool>());

@@ -73,7 +73,7 @@ public sealed class SeveralPlatformsTests
         {
             var key = await several.DeployAsync(name, "notes", code);
 
-            using var enabled = await several.SendAsync(HttpMethod.Put, name, $"/api/v1/lambdas/{key}/data/workspace");
+            using var enabled = await several.SendAsync(HttpMethod.Put, name, $"/api/v1/lambdas/{key}/capabilities/workspace");
 
             Assert.IsTrue(enabled.IsSuccessStatusCode, await enabled.Content.ReadAsStringAsync());
         }
@@ -391,7 +391,7 @@ public sealed class SeveralPlatformsTests
 
         foreach (var kind in new[] { "workspace", "database", "secrets" })
         {
-            using var enabled = await several.SendAsync(HttpMethod.Put, "one", $"/api/v1/lambdas/{key}/data/{kind}");
+            using var enabled = await several.SendAsync(HttpMethod.Put, "one", $"/api/v1/lambdas/{key}/capabilities/{kind}");
 
             Assert.IsTrue(enabled.IsSuccessStatusCode, await enabled.Content.ReadAsStringAsync());
         }

@@ -38,7 +38,7 @@ public sealed class OperationLogTests
 
         await fixture.DeployAsync(lambda.PrivateKey, "return Content.From(Resource.FromString(\"hello\"));");
 
-        using var secrets = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/secrets");
+        using var secrets = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/secrets");
 
         Assert.AreEqual(HttpStatusCode.OK, secrets.StatusCode);
 
@@ -97,7 +97,7 @@ public sealed class OperationLogTests
         Assert.Contains("Created lambda logged-lambda template (none) view Full", logged);
         Assert.Contains("Saved lambda logged-lambda version 2 files 1", logged);
         Assert.Contains("Deployed lambda logged-lambda version 2", logged);
-        Assert.Contains("Enabled secrets of lambda logged-lambda", logged);
+        Assert.Contains("Enabled capability secrets of lambda logged-lambda", logged);
         Assert.Contains("Set secret SHOP_KEY of lambda logged-lambda", logged);
         Assert.Contains("Published source of lambda logged-lambda license MIT", logged);
         Assert.Contains("Wrote workspace file note.txt of lambda logged-lambda size 5", logged);
@@ -130,7 +130,7 @@ public sealed class OperationLogTests
 
         var feature = created["feature"]!["feature"]!.GetValue<string>();
 
-        await CallToolAsync(fixture, "enable_data", new JsonObject { ["privateKey"] = privateKey, ["kind"] = "secrets" });
+        await CallToolAsync(fixture, "enable_capability", new JsonObject { ["privateKey"] = privateKey, ["capability"] = "secrets" });
 
         await CallToolAsync(fixture, "set_secret", new JsonObject { ["privateKey"] = privateKey, ["name"] = "SHOP_KEY", ["value"] = "a-value-nobody-reads" });
 
@@ -146,7 +146,7 @@ public sealed class OperationLogTests
         Assert.Contains("Saved lambda agent-made version 2 files 1", logged);
         Assert.Contains("Deployed lambda agent-made version 2", logged);
         Assert.Contains("Created feature 'Dark mode' of lambda agent-made base 2", logged);
-        Assert.Contains("Enabled secrets of lambda agent-made", logged);
+        Assert.Contains("Enabled capability secrets of lambda agent-made", logged);
         Assert.Contains("Set secret SHOP_KEY of lambda agent-made", logged);
         Assert.Contains("Set secret SANDBOX_KEY of feature 'Dark mode' of lambda agent-made", logged);
         Assert.Contains("Read lambda agent-made version 2", logged);

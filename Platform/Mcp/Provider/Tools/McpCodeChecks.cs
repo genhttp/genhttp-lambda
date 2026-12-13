@@ -1,7 +1,5 @@
 using System.Text.RegularExpressions;
 
-using GenHTTP.Lambda.Data.Entities;
-using GenHTTP.Lambda.Services.Connectivity;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Features;
 using GenHTTP.Lambda.Services.Hosting;
@@ -166,16 +164,6 @@ internal static partial class McpCodeChecks
 
     public static IEnumerable<object> Diagnostics(IReadOnlyList<CompilationDiagnostic> diagnostics)
         => diagnostics.Select(d => new { file = d.File ?? LambdaSource.EntryName, d.Line, d.Column, d.Severity, d.Message });
-
-    /// <summary>
-    /// Whether a lambda may connect, as the tools say it.
-    /// </summary>
-    public static object Describe(ConnectivityInfo? info)
-    {
-        var known = info ?? ConnectivityInfo.None;
-
-        return new { known.Allowed, known.Included, status = CapabilityGrantStatusNames.Name(known.Status), known.Changed, known.Purpose, known.Note };
-    }
 
     /// <summary>
     /// How an agent is told to see how what it put online answers: with

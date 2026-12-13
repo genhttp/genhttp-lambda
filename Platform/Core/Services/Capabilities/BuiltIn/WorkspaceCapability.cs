@@ -1,5 +1,6 @@
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Capabilities;
+using GenHTTP.Lambda.Api.Files;
 using GenHTTP.Lambda.Capabilities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Databases;
@@ -16,7 +17,7 @@ namespace GenHTTP.Lambda.Services.Capabilities;
 /// On unless its owner switched it off, since every lambda always had one. It
 /// shares the room of the lambda's data with its database.
 /// </remarks>
-public sealed class WorkspaceCapability(IWorkspaceVault vault, IDatabaseVault databases) : IStatefulCapability
+public sealed class WorkspaceCapability(IWorkspaceVault vault, IDatabaseVault databases, IFileProvider files) : IStatefulCapability
 {
 
     #region Description
@@ -43,10 +44,9 @@ public sealed class WorkspaceCapability(IWorkspaceVault vault, IDatabaseVault da
 
     public bool EnabledByDefault => true;
 
-    public string Guide(CapabilityGuideContext context)
-        => "A private folder for the files the lambda keeps - uploads, large inputs: `await Workspace.WriteBytesAsync(\"uploads/a.png\", bytes)`, "
-         + "`await Workspace.ReadTextAsync(\"notes.txt\")`, `Workspace.Files(\"uploads\")` to serve them. It shares the room of the lambda's data "
-         + "with its database. See platform_guide, workspace.";
+    public string Guide(CapabilityGuideContext context) => $$"""
+        The lambda's private files, as data: shared by every version, copied for a feature; switched off by the owner, every member throws. Workspace.ReadTextAsync / WriteTextAsync, ReadBytesAsync / WriteBytesAsync, ExistsAsync, DeleteAsync, ListAsync, FoldersAsync, CreateFolderAsync; Files(folder) serves it - Workspace.Files("uploads") for what users uploaded. No Append, no path: nothing else on disk is reachable. From outside: upload_file, list_files, delete_file, or for a large file PUT {{context.Home}}api/v1/lambdas/{privateKey}/files/{path}/content with the file as the body (curl -T), the path's slashes as %2F.{{BuiltInGuides.Added(files, context)}}
+        """;
 
     #endregion
 

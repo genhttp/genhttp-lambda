@@ -197,7 +197,10 @@ with a status and `{ status, error, message }`, where `error` is `Invalid`
 | `GET /lambdas/:privateKey/agent`                      | the agent's change of it - under way, or the last one - and how many are left today |
 | `POST /lambdas/:privateKey/agent/start` / `stop`      | asks the agent for a change, stops it     |
 | `GET /lambdas/:privateKey/data`                       | the kinds of data it keeps, and how full each is |
-| `GET / PUT / DELETE /lambdas/:privateKey/data/:kind`  | one kind (`database`, `workspace`, `secrets`); switches it on; switches it off and deletes what it held |
+| `GET /lambdas/:privateKey/data/:kind`                 | one kind (`database`, `workspace`, `secrets`, or one the installation adds), and how full it is |
+| `GET /lambdas/:privateKey/capabilities`               | where each capability stands for it, see [Capabilities](#capabilities); `…/features/:feature/capabilities` for a draft |
+| `PUT / DELETE /lambdas/:privateKey/capabilities/:id`  | switches one that keeps data on, where it is granted; switches it off and deletes what it held - the owner's, never a run's |
+| `PUT / DELETE /lambdas/:privateKey/capabilities/:id/request` | asks the operator for it (`purpose`); takes the request back or gives it up - the owner's, never a run's |
 | `GET /lambdas/:privateKey/database`                   | its database: tables and views, their columns and rows, how full it is, whether the code connects |
 | `GET /lambdas/:privateKey/database/tables/:table`     | a page of one table's rows, newest first (`offset`, `limit`, `order`, `descending`) |
 | `PATCH / DELETE /lambdas/:privateKey/database/tables/:table/rows` | changes the columns sent of one row (`{ "key": {…}, "values": {…} }`), deletes one (`{ "key": {…} }`) - the owner's, never a run's |
@@ -223,9 +226,9 @@ with a status and `{ status, error, message }`, where `error` is `Invalid`
 | `POST /lambdas/:privateKey/code/semantics`, `completions`, `definition` | what the editor asks the compiler |
 | `GET /keys/:publicKey`                                | whether a key is free, and if not, online |
 | `GET /demos`                                          | the demos, and the keys to read them with |
+| `GET /capabilities`, `GET /capabilities/:id`          | the capabilities some tier offers, with what each tier allows; one, with what it offers and how a lambda uses it (`guide`) |
 | `GET / PUT / DELETE /lambdas/:privateKey/showcase`    | its entry on the showcase: read, list it (title, description, picture as base64), take it off - agents too, since no tool does it |
 | `GET /lambdas/:privateKey/domain`, `PUT / DELETE`     | the domain of a lambda in production or the system tier, whether it is served, and what it resolves to |
-| `GET / PUT / DELETE /lambdas/:privateKey/connectivity`      | whether its code may connect to other servers; asks the operator for it (`purpose`); takes the request back or gives it up, see [Connectivity](#connectivity) |
 | `GET /showcases`, `GET /showcases/:publicKey/image`   | what `/showcase` lists, and a picture |
 | `GET / PUT / DELETE /lambdas/:privateKey/analytics`   | who visits it, by day, over the last `days` (at most what its tier shows); switches counting on; switches it off and deletes what was counted, see [Analytics](#analytics) |
 | `GET / PUT / DELETE /lambdas/:privateKey/source`      | whether its code is published and under which license, the licenses on offer; publishes it or changes the license (`license`, `author`); takes it down |
@@ -454,7 +457,7 @@ belongs to the lambda rather than to a version - every version reads and
 writes the same data, and deploying, rolling back or merging never touches it.
 It goes with the lambda, or when that kind of data is switched off, which
 deletes what it held - the copies features work on included. Each kind is
-switched on before the lambda can use it (`PUT …/data/:kind`, `enable_data`):
+switched on before the lambda can use it (`PUT …/capabilities/:id`, `enable_capability`):
 the workspace is on unless it was switched off, and a lambda whose workspace
 is off is compiled with one that refuses every call and says why; the database
 and the secrets are off until somebody switches them on. An agent may switch a kind on when what it builds
@@ -845,8 +848,8 @@ referenced, so `UseSqlite(connection, contextOwnsConnection: true)` and
 `SqliteException` compile as they did. Where PostgreSQL keeps it, no client
 library is handed to a lambda at all.
 
-- **Off until switched on.** Switching it on (the editor, `PUT …/data/database`,
-  `enable_data`) makes it, empty. Switching it off deletes it, the copies of
+- **Off until switched on.** Switching it on (the editor, `PUT …/capabilities/database`,
+  `enable_capability`) makes it, empty. Switching it off deletes it, the copies of
   the features included. Either way the lambda and its previews are started
   again on their next request, so what they do as they start - migrating - is
   done against what is there now. A lambda created as a copy of a demo that
@@ -1064,6 +1067,28 @@ feature and deleted when it is switched off.
   data is on is the lambda's (`capability_activations`; a capability says
   whether it starts on). Switching one off deletes what it kept, the copies of
   the features included, and only the owner does it.
+- **Read, asked for and switched at doors of their own.** `GET /capabilities`
+  lists those some tier offers, with what each tier allows, and `GET
+  /capabilities/{id}` - `read_capability` - one with what it offers and how a
+  lambda uses it, without a key: read before asking. `GET
+  /lambdas/{privateKey}/capabilities` (`…/features/{feature}/capabilities` for
+  a draft) says where each stands: `Active`; `Available`, granted and switched
+  off; `Requestable`; `Pending`; `Denied`; or `Unavailable`, with the tiers
+  that have it (`offeredIn`) - beside the rule, the decision, the purpose and note, what it
+  holds, and whether the code uses it. One no tier offers is listed only where
+  the lambda has it from before. `read_lambda` and `create_lambda` answer with
+  the same, keyed by id, and say what to do where the code and the standing
+  do not fit. `PUT …/capabilities/{id}` (`enable_capability`) switches one that
+  keeps data on, only where it is granted; `DELETE` switches it off, granted
+  or not. `PUT …/capabilities/{id}/request` with a `purpose`
+  (`request_capability`) asks the operator, as its `requestHint` says; `DELETE`
+  takes the request back, or gives up what was allowed. A run of the
+  installation's agent switches on and asks, never switches off or takes back.
+- **Announced to agents.** `platform_guide` has a table of them - the id, what
+  it is, and for each tier with owners yes, ask or no - which leaves out one
+  that no tier offers; the platform's own have a section each, which is their
+  `Guide`. Agents are told to say what needs the operator's permission and to
+  offer to ask, never to build something that pretends.
 - **Compiled with what it may use, and nothing else.** A lambda is compiled
   with the members, namespaces and assemblies of the capabilities granted to
   it; the rest cannot be named. Code that names one withheld - its member, a
@@ -1144,17 +1169,19 @@ it is allowed.
   lambda to a tier that connects by default does not start it again. Taken
   back, code that connects stops compiling and its requests are answered with
   an error until it changes.
-- **Asked by the owner, decided by the operator.** `PUT /lambdas/{privateKey}/connectivity`
-  with a `purpose` - what it connects to and why - or the `request_connectivity`
-  tool, or the editor's **Connectivity** section (the full view) and a tile on the
+- **Asked by the owner, decided by the operator.** `PUT /lambdas/{privateKey}/capabilities/connectivity/request`
+  with a `purpose` - what it connects to and why - or `request_capability`
+  with `connectivity`, or the editor's **Connectivity** section (the full view) and a tile on the
   simple overview, which appears once the code connects, or a request waits
   or was declined. A purpose is required. Asked again while it waits, the
   purpose is replaced; after a decline, it waits anew. `DELETE` takes the
   request back, or gives up what was allowed. Moving a lambda to a tier that
   connects by default forgets a request that waits. Demos and blocked lambdas cannot
-  ask. The answer, and `connectivity` of every lambda, say `allowed`, `included` (what
-  its tier allows while nothing was decided), `status` (`Requested`, `Allowed`, `Declined`), since when, the
-  purpose and the operator's `note`, which the owner reads in their editor.
+  ask, and a run of the installation's agent never takes a request back. The
+  answer says where it stands, as every capability does (`state`, `status`,
+  since when, the purpose and the operator's `note`, which the owner reads in
+  their editor); `connectivity` of every lambda says `allowed`, `included`
+  (what its tier allows while nothing was decided) and the same.
 - **The panel** lists what waits in its **Connectivity** section, the longest
   waiting first, with the purpose and whether the code connects at all, and
   what was allowed below it (`GET /admin/connectivity`); the count of what waits is
@@ -3321,8 +3348,10 @@ https://genhttp.dev/mcp
 The tools are the shape of the job: `create_lambda`, `update_lambda`, `write_code`, `change_code`,
 `check_code`, `deploy`, `read_lambda`, `read_logs`, the feature tools
 `create_feature`, `update_feature`, `merge_feature` and `delete_feature`, the
-data tools `upload_file`, `list_files`, `delete_file`, `enable_data`,
-`read_database`, `set_secret`, `list_secrets` and `delete_secret`, `open_source`
+data tools `upload_file`, `list_files`, `delete_file`, `read_database`,
+`set_secret`, `list_secrets` and `delete_secret`, the capability tools
+`read_capability`, `enable_capability` and `request_capability` for what a
+lambda uses beyond its code (see [Capabilities](#capabilities)), `open_source`
 for publishing its code - only when its owner asks for it - `analytics` for
 reading who visits a lambda, and switching that on when the user asks, and
 `list_demos` for reading something that already works, `showcase` for
@@ -3333,7 +3362,9 @@ was too large for the agents that tried a tool call (`PUT
 - and `read_attachment` for a file the user sent with a message to the
 installation's agent. The instructions point to `platform_guide` (`possible`)
 for what an app here cannot do, or does only with somebody: an agent says so
-rather than build something that pretends. What
+rather than build something that pretends, and offers to ask for what the
+operator may permit. The server names itself `genhttp-lambda`, with the
+platform's version. What
 only the operator does is not here, so no agent is shown a tool it could not
 use: it is on [the operator's MCP endpoint](#the-operators-mcp-endpoint).
 `platform_guide` is the one to call first. It answers
@@ -3371,11 +3402,11 @@ in a feature, and the front end goes in the version, records in the database
 and uploaded files in the workspace, never the other way round - and an API key
 in the secrets, never in the code. Agents are steered to the database for
 anything they would otherwise keep in a JSON file: switched on with
-`enable_data`, its schema as Evolve migrations in `resources/migrations/`, a `DbContext`
+`enable_capability`, its schema as Evolve migrations in `resources/migrations/`, a `DbContext`
 of Entity Framework Core on a connection per request, awaited - and `read_database`
-to see that it worked. `read_lambda` also lists the open features, says which
-data the lambda has switched on, and names the secrets it keeps and the ones
-its code reads that are missing. An agent is steered to leave the value to the owner,
+to see that it worked. `read_lambda` also lists the open features, says where
+each capability stands - what is switched on and what it holds among it - and
+names the secrets it keeps and the ones its code reads that are missing. An agent is steered to leave the value to the owner,
 who enters it in the editor where the value never passes through the agent;
 `set_secret` is for a value the user handed it, and its answer never repeats
 it. The build agent may switch secrets on and list them, and has no tool to

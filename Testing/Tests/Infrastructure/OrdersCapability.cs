@@ -24,7 +24,8 @@ namespace GenHTTP.Lambda.Tests.Infrastructure;
 /// assemblies of the process - it hands lambdas an assembly it loads itself,
 /// as one loading a plugin would, which the process has not.
 /// </remarks>
-public sealed class OrdersCapability : IStatefulCapability, ICapabilityBuilder
+/// <param name="enabledByDefault">Whether a lambda has it until its owner decides otherwise - a system that keeps something of a lambda's from its first order on, say</param>
+public sealed class OrdersCapability(bool enabledByDefault = true) : IStatefulCapability, ICapabilityBuilder
 {
 
     /// <summary>
@@ -96,7 +97,7 @@ public sealed class OrdersCapability : IStatefulCapability, ICapabilityBuilder
                                                new CapabilityFile("Orders/OrderFormat.cs", FormattingSource)],
                                           "new LocalOrders()");
 
-    public bool EnabledByDefault => true;
+    public bool EnabledByDefault => enabledByDefault;
 
     #endregion
 

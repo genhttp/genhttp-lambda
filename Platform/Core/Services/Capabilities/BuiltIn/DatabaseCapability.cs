@@ -46,10 +46,31 @@ public sealed class DatabaseCapability(IDatabaseVault vault, IDatabaseProvider p
 
     public bool EnabledByDefault => false;
 
-    public string Guide(CapabilityGuideContext context)
-        => "The lambda's own database, for its records: `await Database.GetConnectionAsync()` opens a connection to it, which Entity Framework Core "
-         + "is configured on with `options.UseDatabase(connection)`. Its schema is migrated with Evolve from resources/migrations/. "
-         + "Switched on with enable_capability; see platform_guide, database, and the demo demo-crud.";
+    public string Guide(CapabilityGuideContext context) => $$"""
+        The lambda's own, for its records. enable_capability 'database' makes it empty; switching it on or off restarts the lambda on its next request; while off, Database.GetConnectionAsync() throws. demo-crud shows it all: {{context.Entry}} migrates, Store.cs maps and queries, resources/migrations/ holds the schema. Name no database: the code runs on any.
+
+        The schema is Evolve migrations in resources/migrations/ (V1__Create_tasks.sql, V2__Add_due_date.sql), applied at the top of {{context.Entry}} before anything is served:
+
+        ```csharp
+        await using (var connection = await Database.GetConnectionAsync())
+        {
+            new Evolve(connection) { Locations = [Resources.Root + "migrations"], IsEraseDisabled = true }.Migrate();
+        }
+        ```
+
+        - Never change an applied migration - Evolve refuses to start; a schema change is the next file. A preview migrates its feature's copy first.
+        - A rollback runs older code on a newer schema: prefer additive changes - new tables, columns with a default - over dropping or renaming what an older version reads.
+        - Plain SQL: TEXT, INTEGER, BIGINT, BOOLEAN, DOUBLE PRECISION; keys you make (Guid text), no AUTOINCREMENT or SERIAL; unquoted names.
+
+        Records go through Entity Framework Core: a DbContext of yours mapping those tables on the connection handed in - class Records(DbConnection connection) : DbContext, options.UseDatabase(connection) in OnConfiguring, await using var db = new Records(await Database.GetConnectionAsync()) per request, never in a shared field.
+
+        - Awaited: ToListAsync, FindAsync, SaveChangesAsync, ExecuteUpdateAsync.
+        - Inside a DbContext, Database is the context's own: hand the connection in.
+        - EnsureCreated, Migrate and EF's migrations are refused: a new property needs a migration first.
+        - ExecuteUpdateAsync(s => s.SetProperty(v => v.Votes, v => v.Votes + 1)) counts every request without a lock; add a row that may not exist inside db.Database.BeginTransactionAsync().
+        - A taken unique value fails SaveChangesAsync with a DbUpdateException: if the row is there now, answer 409 (demo-registration). Times as ISO 8601 UTC text through a converter (demo-crud).
+        - Of EF's namespaces only the root, Metadata.Builders, ChangeTracking and Storage.ValueConversion; a connection of your own is refused.{{BuiltInGuides.Added(provider, context)}}
+        """;
 
     #endregion
 

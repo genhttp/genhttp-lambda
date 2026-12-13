@@ -221,7 +221,7 @@ public sealed class DatabaseTests
 
         await ServedAsync(fixture, $"http://{lambda.PublicKey}.localhost/add?text=milk");
 
-        using (var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, off.StatusCode);
         }
@@ -729,7 +729,7 @@ public sealed class DatabaseTests
             Assert.IsTrue(tables.Any(t => t.Name == "tasks"), "the demo has one too, and it is read like any other");
         }
 
-        using (var refused = await fixture.SendAsync(HttpMethod.Delete, "/api/v1/lambdas/demo-crud/data/database"))
+        using (var refused = await fixture.SendAsync(HttpMethod.Delete, "/api/v1/lambdas/demo-crud/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.Forbidden, refused.StatusCode);
         }
@@ -802,9 +802,10 @@ public sealed class DatabaseTests
     {
         var lambda = await fixture.CreateLambdaAsync();
 
-        var enabled = Structured(await CallToolAsync(fixture, "enable_data", new JsonObject { ["privateKey"] = lambda.PrivateKey, ["kind"] = "database" }));
+        var enabled = Structured(await CallToolAsync(fixture, "enable_capability", new JsonObject { ["privateKey"] = lambda.PrivateKey, ["capability"] = "database" }));
 
-        Assert.IsTrue(enabled["enabled"]!.GetValue<bool>());
+        Assert.IsTrue(enabled["entry"]!["on"]!.GetValue<bool>());
+        Assert.AreEqual("Active", enabled["entry"]!["state"]!.GetValue<string>());
         Assert.Contains("Evolve", enabled["next"]!.GetValue<string>(), "and it is told how to use it");
 
         await SaveAsync(fixture, lambda.PrivateKey, Notes, ("resources/migrations/V1__Notes.sql", Migration));
@@ -824,8 +825,11 @@ public sealed class DatabaseTests
 
         var read = Structured(await CallToolAsync(fixture, "read_lambda", new JsonObject { ["privateKey"] = lambda.PrivateKey }));
 
-        Assert.IsTrue(read["data"]!["database"]!["enabled"]!.GetValue<bool>());
-        Assert.AreEqual(2, read["data"]!["database"]!["tables"]!.GetValue<int>());
+        var database = read["capabilities"]!["database"]!;
+
+        Assert.IsTrue(database["on"]!.GetValue<bool>(), "read_lambda says it is on");
+        Assert.AreEqual(2, database["items"]!.GetValue<int>(), "and holds its table and Evolve's");
+        Assert.IsTrue(database["uses"]!.GetValue<bool>(), "which the code uses");
     }
 
     private static async Task DeletingALambdaDeletesItsDatabaseAsync(LambdaFixture fixture)
@@ -884,7 +888,7 @@ public sealed class DatabaseTests
 
     private static async Task EnableAsync(LambdaFixture fixture, string privateKey)
     {
-        using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{privateKey}/data/database");
+        using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{privateKey}/capabilities/database");
 
         Assert.AreEqual(HttpStatusCode.OK, on.StatusCode, await on.Content.ReadAsStringAsync());
     }

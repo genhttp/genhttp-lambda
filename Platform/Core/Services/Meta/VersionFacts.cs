@@ -9,5 +9,7 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// <param name="ResourceFiles">The files it reads and serves while it runs</param>
 /// <param name="ResourceBytes">What those weigh, decoded</param>
 /// <param name="UsesNetwork">Whether its code connects to other servers, which it may only with connectivity</param>
+/// <param name="Capabilities">The ids of the capabilities installed here that its code uses, as far as reading it tells</param>
 public sealed record VersionFacts(int CodeFiles, long CodeBytes, int ResourceFiles, long ResourceBytes, bool ServesResources, bool ServesWorkspace,
-                                  bool UsesWorkspace, bool UsesDatabase, bool UsesNetwork, DocumentationSummary Documentation);
+                                  bool UsesWorkspace, bool UsesDatabase, bool UsesNetwork, DocumentationSummary Documentation,
+                                  IReadOnlySet<string> Capabilities);

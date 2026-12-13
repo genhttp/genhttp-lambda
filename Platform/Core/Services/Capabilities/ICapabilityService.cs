@@ -1,5 +1,6 @@
 using GenHTTP.Lambda.Services.Capabilities.Model;
 using GenHTTP.Lambda.Services.Meta.Model;
+using GenHTTP.Lambda.Services.Deployment.Model;
 
 namespace GenHTTP.Lambda.Services.Capabilities;
 
@@ -29,12 +30,64 @@ public interface ICapabilityService
     /// </summary>
     const int MaxNote = 500;
 
+    #region Offered
+
+    /// <summary>
+    /// The capabilities the installation offers - those some tier lets its
+    /// lambdas use or ask for - with what each tier allows of them.
+    /// </summary>
+    IReadOnlyList<CapabilityDescription> Offered { get; }
+
+    /// <summary>
+    /// One capability, with what it offers and how it is used: read before a
+    /// lambda asks for it, so whoever asks can tell whether it fits.
+    /// </summary>
+    /// <param name="origin">The address it was asked at, for where the installation names none</param>
+    CapabilityDescription Read(string capability, string origin);
+
+    #endregion
+
     #region Owner
 
     /// <summary>
-    /// Where a lambda stands with a capability.
+    /// Where every capability stands for a lambda: whether it may use it,
+    /// what was decided, what it would take otherwise, and what those
+    /// keeping data hold.
+    /// </summary>
+    /// <remarks>
+    /// One no tier offers is left out, unless the lambda has it anyway.
+    /// </remarks>
+    /// <param name="feature">A feature whose copy of the data to measure, rather than the lambda's own</param>
+    /// <param name="version">A version whose code tells which of them it uses - read once a version</param>
+    /// <param name="files">Code that tells instead, read as asked: a feature's, which changes</param>
+    ValueTask<IReadOnlyList<CapabilityStanding>> DescribeAsync(string privateKey, string? feature = null, int? version = null,
+                                                             IReadOnlyList<VersionFile>? files = null, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// What was decided about one capability of a lambda, and whether it may
+    /// use it.
     /// </summary>
     ValueTask<CapabilityGrantInfo> GetAsync(string privateKey, string capability, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// Switches a capability keeping data on, which the lambda may use from
+    /// its next request on. Nothing happens if it is on already, or keeps no
+    /// data - it is used as soon as it is granted then.
+    /// </summary>
+    /// <remarks>
+    /// Refused where the lambda may not use it, saying what it would take.
+    /// </remarks>
+    ValueTask<CapabilityStanding> EnableAsync(string privateKey, string capability, VersionAuthor? author = null, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// Switches a capability keeping data off, deleting everything it held -
+    /// the copies of the lambda's features included.
+    /// </summary>
+    /// <remarks>
+    /// The owner's alone, which the doors hold to. Whether the lambda may use
+    /// it does not matter: what it kept is theirs to delete either way.
+    /// </remarks>
+    ValueTask<CapabilityStanding> DisableAsync(string privateKey, string capability, CancellationToken cancellation = default);
 
     /// <summary>
     /// Asks the operator for a capability the lambda's tier does not allow
@@ -44,14 +97,17 @@ public interface ICapabilityService
     /// Asking for one it already may use changes nothing; asking again
     /// replaces what was said. Refused where its tier denies it.
     /// </remarks>
-    ValueTask<CapabilityGrantInfo> RequestAsync(string privateKey, string capability, string? purpose, VersionAuthor? author = null,
-                                                CancellationToken cancellation = default);
+    ValueTask<CapabilityStanding> RequestAsync(string privateKey, string capability, string? purpose, VersionAuthor? author = null,
+                                               CancellationToken cancellation = default);
 
     /// <summary>
     /// Takes a request back, or gives up what the operator allowed: the
     /// lambda is left with what its tier allows.
     /// </summary>
-    ValueTask<CapabilityGrantInfo> WithdrawAsync(string privateKey, string capability, CancellationToken cancellation = default);
+    /// <remarks>
+    /// The owner's alone, which the doors hold to.
+    /// </remarks>
+    ValueTask<CapabilityStanding> WithdrawAsync(string privateKey, string capability, CancellationToken cancellation = default);
 
     #endregion
 

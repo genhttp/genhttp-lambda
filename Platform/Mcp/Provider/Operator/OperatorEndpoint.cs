@@ -1,5 +1,7 @@
 using GenHTTP.Api.Content;
 
+using GenHTTP.Lambda.Infrastructure;
+
 using GenHTTP.Modules.Mcp;
 
 namespace GenHTTP.Lambda.Mcp;
@@ -21,7 +23,7 @@ internal static class OperatorEndpoint
                                            MonitoringOperatorTools monitoring, SharedFileTools files, BrandingTools? branding)
     {
         var tools = Tools.Create()
-                         .Server("genhttp-lambda-operator", "1.0.0", "GenHTTP Lambda, for the operator")
+                         .Server("genhttp-lambda-operator", PlatformVersion.Current, "GenHTTP Lambda, for the operator")
                          .Instructions(Instructions)
                          .Add(lambdas)
                          .Add(overview)

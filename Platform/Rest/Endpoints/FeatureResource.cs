@@ -15,7 +15,6 @@ using GenHTTP.Lambda.Services.Features;
 using GenHTTP.Lambda.Services.Logging;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Meta.Model;
-using GenHTTP.Lambda.Services.Settings;
 
 using GenHTTP.Modules.IO;
 using GenHTTP.Modules.Reflection;
@@ -319,7 +318,7 @@ public sealed class FeatureResource(IFeatureService features, ILambdaCatalog cat
              """)]
     [return: Summary("Every kind of data, as the feature's copy of it is")]
     public async ValueTask<List<DataStoreResponse>> Data([Summary(ApiDocumentation.PrivateKey)] string privateKey, [Summary(ApiDocumentation.Feature)] string feature)
-        => [.. (await data.ListAsync(privateKey, feature)).Select(DataResource.Describe)];
+        => [.. (await data.ListAsync(privateKey, feature)).Select(DataStoreResponse.Of)];
 
     [ResourceMethod(Method.Post, "lambdas/:privateKey/features/:feature/data/refresh")]
     [Summary("Copies the lambda's data into a feature again")]

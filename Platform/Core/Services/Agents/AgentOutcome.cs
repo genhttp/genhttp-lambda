@@ -2,6 +2,7 @@ using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Agents;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Connectivity;
 using GenHTTP.Lambda.Services.Features;
 using GenHTTP.Lambda.Services.Hosting;
@@ -279,8 +280,10 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
                     settings.Add("source");
                     break;
 
+                // a capability asked for, by its id; one recorded before
+                // requests named theirs could only be for connecting
                 case AgentEffectKind.Requested when own:
-                    settings.Add("connectivity");
+                    settings.Add(effect.Name ?? CapabilityIds.Connectivity);
                     break;
 
                 case AgentEffectKind.Showcased when own:

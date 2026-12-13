@@ -422,7 +422,7 @@ public sealed class AgentTests
         var created = await AgentCalls.ToolAsync(fixture, "create_lambda", new JsonObject { ["acceptTerms"] = true, ["publicKey"] = "guest-book" }, ticket);
         var key = created["privateKey"]!.GetValue<string>();
 
-        await AgentCalls.ToolAsync(fixture, "enable_data", new JsonObject { ["privateKey"] = key, ["kind"] = "database" }, ticket);
+        await AgentCalls.ToolAsync(fixture, "enable_capability", new JsonObject { ["privateKey"] = key, ["capability"] = "database" }, ticket);
         await AgentCalls.ToolAsync(fixture, "write_code", new JsonObject { ["privateKey"] = key, ["files"] = AgentCalls.Code(), ["deploy"] = true }, ticket);
 
         var progress = await AgentCalls.UntilAsync(() => AgentCalls.BuildAsync(fixture, guestBook), b => b.Steps.Count(s => s.Done == true) == 3);

@@ -1,4 +1,3 @@
-using GenHTTP.Lambda.Services.Meta.Model;
 
 namespace GenHTTP.Lambda.Services.Connectivity;
 
@@ -26,25 +25,6 @@ public interface IConnectivityService
     /// Where the connectivity of the lambda behind an editor key stands.
     /// </summary>
     ValueTask<ConnectivityInfo> GetAsync(string privateKey, CancellationToken cancellation = default);
-
-    /// <summary>
-    /// Asks the operator to let the lambda connect to other servers.
-    /// </summary>
-    /// <remarks>
-    /// Asked again while it waits, the purpose is replaced and it keeps its
-    /// place; asked after a decline, it waits again. Nothing is asked for a
-    /// lambda that may already connect - its tier includes it, or it was
-    /// allowed. Refused for a demo and a blocked lambda, like every change.
-    /// </remarks>
-    /// <param name="purpose">What it connects to and why, in the owner's words - required</param>
-    ValueTask<ConnectivityInfo> RequestAsync(string privateKey, string? purpose, VersionAuthor? author = null, CancellationToken cancellation = default);
-
-    /// <summary>
-    /// Takes the request back while it waits, or gives up what was allowed -
-    /// code that connects then no longer compiles. Nothing happens when
-    /// nothing was asked or it was declined.
-    /// </summary>
-    ValueTask<ConnectivityInfo> WithdrawAsync(string privateKey, CancellationToken cancellation = default);
 
     /// <summary>
     /// The operator's decision: allow the lambda to connect, asked for or not,

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Runtime.InteropServices;
 
 using GenHTTP.Lambda.Configuration;
@@ -51,16 +50,6 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
     /// are taken at the same moment.
     /// </summary>
     private readonly SemaphoreSlim _making = new(1, 1);
-
-    #region Get-/Setters
-
-    /// <summary>
-    /// The version of GenHTTP Lambda running, without the build metadata the
-    /// SDK appends to it (the commit it was built from).
-    /// </summary>
-    public static string PlatformVersion { get; } = ReadVersion();
-
-    #endregion
 
     #region Functionality
 
@@ -138,7 +127,7 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
         return new UsageReport(
             UsageReport.CurrentSchema,
             installation,
-            PlatformVersion,
+            PlatformVersion.Current,
             now,
             DescribeSystem(),
             DescribeServer(now),
@@ -506,19 +495,6 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
         }
 
         return total;
-    }
-
-    private static string ReadVersion()
-    {
-        var assembly = typeof(UsageSurvey).Assembly;
-
-        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-                   ?? assembly.GetName().Version?.ToString()
-                   ?? "0.0.0";
-
-        var metadata = version.IndexOf('+');
-
-        return metadata > 0 ? version[..metadata] : version;
     }
 
     #endregion

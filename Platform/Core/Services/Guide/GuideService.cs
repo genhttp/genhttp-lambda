@@ -2,9 +2,6 @@ using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Agents;
-using GenHTTP.Lambda.Api.Databases;
-using GenHTTP.Lambda.Api.Files;
-using GenHTTP.Lambda.Api.Secrets;
 using GenHTTP.Lambda.Services.Branding;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Logging;
@@ -32,16 +29,15 @@ namespace GenHTTP.Lambda.Services.Guide;
 /// not read: a copy of another installation's data would otherwise hand
 /// agents rules nobody here can see or take away.
 /// </remarks>
-public sealed class GuideService(IDbContextFactory<LambdaDbContext> databases, LambdaOptions options, ILimitsService tiers, ICapabilityRules capabilities,
-                                 ILambdaAddresses addresses,
-                                 IBrandingService branding, ISettingsService settings, IDatabaseProvider database, IFileProvider files,
-                                 ISecretProvider secrets, ISharedFiles shared, ILogService log, IAgentProvider? agent = null) : IGuideService
+public sealed class GuideService(IDbContextFactory<LambdaDbContext> databases, LambdaOptions options, ILimitsService tiers, ICapabilityCatalog installed,
+                                 ICapabilityRules capabilities, ILambdaAddresses addresses, IBrandingService branding, ISettingsService settings,
+                                 ISharedFiles shared, ILogService log, IAgentProvider? agent = null) : IGuideService
 {
     private const string TitleKey = "guide.title";
 
     private const string TextKey = "guide.text";
 
-    private readonly GuideDocument _document = new(options, tiers, capabilities, addresses, database, files, secrets, log, agent);
+    private readonly GuideDocument _document = new(options, tiers, installed, capabilities, addresses, log, agent);
 
     /// <summary>
     /// Who is changing the section: one at a time, across the write.

@@ -72,7 +72,7 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
   async function save(name: string, value: string) {
     // what the owner types in the simple view is a request to have secrets
     if (!listing?.enabled && !feature) {
-      await api.enableData(control.privateKey, 'secrets');
+      await api.enableCapability(control.privateKey, 'secrets');
     }
 
     await api.secrets.set(control.privateKey, name, value, feature);
@@ -128,7 +128,7 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
             className="btn-primary !px-4 !py-1.5 text-[13px]"
             onClick={async () => {
               try {
-                await api.enableData(control.privateKey, 'secrets');
+                await api.enableCapability(control.privateKey, 'secrets');
                 toast(t.data.kinds.secrets.switchedOn, 'success');
                 await Promise.all([onChanged(), control.refresh()]);
               } catch (error) {

@@ -119,10 +119,10 @@ export function DataTab({ kind }: {
 
     try {
       if (on) {
-        await api.enableData(control.privateKey, kind);
+        await api.enableCapability(control.privateKey, kind);
         toast(words?.switchedOn ?? said.on, 'success');
       } else {
-        await api.disableData(control.privateKey, kind);
+        await api.disableCapability(control.privateKey, kind);
         toast(words?.switchedOff ?? said.off);
       }
 

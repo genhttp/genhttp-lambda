@@ -364,9 +364,9 @@ public sealed class SecretTests
 
         Assert.AreEqual("hello", await ServedAsync(fixture, $"http://{lambda.PublicKey}.localhost/read"));
 
-        using (var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/data/secrets"))
+        using (var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/secrets"))
         {
-            var store = await off.GetContentAsync<DataStoreResponse>();
+            var store = (await off.GetContentAsync<LambdaCapabilityResponse>()).Data!;
 
             Assert.IsFalse(store.Enabled);
             Assert.AreEqual(0, store.Items);
@@ -416,15 +416,15 @@ public sealed class SecretTests
 
         var refused = await CallToolAsync(fixture, "set_secret", new JsonObject { ["privateKey"] = lambda.PrivateKey, ["name"] = "GREETING", ["value"] = Value });
 
-        Assert.Contains("enable_data", refused.ToJsonString(), "told how to switch them on");
+        Assert.Contains("enable_capability 'secrets'", refused["result"]!["content"]![0]!["text"]!.GetValue<string>(), "told how to switch them on");
 
         var listed = Structured(await CallToolAsync(fixture, "list_secrets", new JsonObject { ["privateKey"] = lambda.PrivateKey }));
 
         Assert.AreEqual("GREETING", listed["missing"]![0]!.GetValue<string>(), "what the code waits for is known before there is anything");
 
-        var enabled = Structured(await CallToolAsync(fixture, "enable_data", new JsonObject { ["privateKey"] = lambda.PrivateKey, ["kind"] = "secrets" }));
+        var enabled = Structured(await CallToolAsync(fixture, "enable_capability", new JsonObject { ["privateKey"] = lambda.PrivateKey, ["capability"] = "secrets" }));
 
-        Assert.IsTrue(enabled["enabled"]!.GetValue<bool>());
+        Assert.IsTrue(enabled["entry"]!["on"]!.GetValue<bool>());
 
         var stored = await CallToolAsync(fixture, "set_secret", new JsonObject { ["privateKey"] = lambda.PrivateKey, ["name"] = "GREETING", ["value"] = Value });
 
@@ -435,7 +435,7 @@ public sealed class SecretTests
 
         var read = Structured(await CallToolAsync(fixture, "read_lambda", new JsonObject { ["privateKey"] = lambda.PrivateKey }));
 
-        Assert.AreEqual("GREETING", read["data"]!["secrets"]!["names"]![0]!.GetValue<string>());
+        Assert.AreEqual("GREETING", read["capabilities"]!["secrets"]!["names"]![0]!.GetValue<string>());
     }
 
     private static async Task TheExportedProjectReadsSecretsFromTheEnvironmentAsync(LambdaFixture fixture)
@@ -486,7 +486,7 @@ public sealed class SecretTests
 
     private static async Task EnableAsync(LambdaFixture fixture, string privateKey)
     {
-        using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{privateKey}/data/secrets");
+        using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{privateKey}/capabilities/secrets");
 
         Assert.AreEqual(HttpStatusCode.OK, on.StatusCode, await on.Content.ReadAsStringAsync());
     }

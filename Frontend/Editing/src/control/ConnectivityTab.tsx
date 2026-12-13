@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { ApiError, api, type Connectivity } from '@genhttp-lambda/kit/api';
+import { ApiError, api } from '@genhttp-lambda/kit/api';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
 import { IconAlert, IconCheck, IconClose, IconGlobe, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
@@ -15,7 +15,7 @@ import { useControl } from './context';
  *
  * The decision is somebody else's, so this page is mostly about saying it
  * well: the owner names the servers and why, and reads the operator's answer
- * here. Their agent asks the same way with request_connectivity, and that request
+ * here. Their agent asks the same way with request_capability, and that request
  * is the one shown here - the owner can change what it says, or take it
  * back.
  */
@@ -44,7 +44,7 @@ export function ConnectivityTab() {
 
   const connects = summary?.connects ?? false;
 
-  async function act(action: () => Promise<Connectivity>, done: string) {
+  async function act(action: () => Promise<unknown>, done: string) {
     setBusy(true);
 
     try {
@@ -62,7 +62,7 @@ export function ConnectivityTab() {
   const ask = (event: React.FormEvent) => {
     event.preventDefault();
 
-    act(() => api.requestConnectivity(privateKey, purpose.trim()), said.asked);
+    act(() => api.requestCapability(privateKey, 'connectivity', purpose.trim()), said.asked);
   };
 
   // the tier as the installation calls it, or by its own name
@@ -135,7 +135,7 @@ export function ConnectivityTab() {
                 <button type="button" onClick={() => setEditing(true)} disabled={busy} className="btn-ghost !px-3 !py-1.5 text-[13px]">
                   {said.edit}
                 </button>
-                <button type="button" onClick={() => act(() => api.withdrawConnectivity(privateKey), said.withdrawn)} disabled={busy}
+                <button type="button" onClick={() => act(() => api.withdrawCapability(privateKey, 'connectivity'), said.withdrawn)} disabled={busy}
                         className="btn-ghost !px-3 !py-1.5 text-[13px]">
                   {busy && <IconSpinner />}
                   {said.withdraw}
@@ -208,7 +208,7 @@ export function ConnectivityTab() {
               type="button"
               onClick={() => {
                 setGivingUp(false);
-                act(() => api.withdrawConnectivity(privateKey), said.givenUp);
+                act(() => api.withdrawCapability(privateKey, 'connectivity'), said.givenUp);
               }}
               className="btn-danger"
             >
@@ -249,7 +249,7 @@ export function AskForServices({ open, onClose }: { open: boolean; onClose: () =
     setBusy(true);
 
     try {
-      await api.requestConnectivity(control.privateKey, purpose.trim());
+      await api.requestCapability(control.privateKey, 'connectivity', purpose.trim());
       await control.refresh();
       onClose();
       toast(said.servicesAsked, 'success');

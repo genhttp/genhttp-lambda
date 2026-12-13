@@ -1,9 +1,6 @@
-using System.Text.RegularExpressions;
-
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Integrations.Sqlite;
 using GenHTTP.Lambda.Services.Capabilities;
-using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Deployment.Compilation;
 
 namespace GenHTTP.Lambda.Services.Deployment.Model;
@@ -79,18 +76,7 @@ public sealed record ExportedCapability(string Id, string? Member, string? TypeN
     /// member named where it means something else of the author's own only
     /// adds what the project would not have needed.
     /// </remarks>
-    public bool IsUsedBy(string code)
-    {
-        // the database as before: by what connects to it, or SQLite named
-        if (Id == CapabilityIds.Database)
-        {
-            return DatabaseService.Uses(code) || code.Contains("Sqlite", StringComparison.Ordinal);
-        }
-
-        // a member named by itself - Workspace, not context.Workspace
-        return (Member != null && Regex.IsMatch(code, $@"(?<![\w.]){Regex.Escape(Member)}\b"))
-            || Namespaces.Any(n => code.Contains(n, StringComparison.Ordinal));
-    }
+    public bool IsUsedBy(string code) => CapabilityUse.Names(Id, Member, Namespaces, code);
 
     #endregion
 

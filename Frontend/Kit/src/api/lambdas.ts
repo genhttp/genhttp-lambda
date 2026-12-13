@@ -371,11 +371,4 @@ export const lambdaCalls = {
     request<DomainState>(`/lambdas/${privateKey}/domain`, { method: 'PUT', body: JSON.stringify({ domain }) }),
 
   removeDomain: (privateKey: string) => request<DomainState>(`/lambdas/${privateKey}/domain`, { method: 'DELETE' }),
-
-  /** Asks the operator to let the lambda connect to other servers, saying what for. */
-  requestConnectivity: (privateKey: string, purpose: string) =>
-    request<Connectivity>(`/lambdas/${privateKey}/connectivity`, { method: 'PUT', body: JSON.stringify({ purpose }) }),
-
-  /** Takes a request back, or gives up what was allowed. */
-  withdrawConnectivity: (privateKey: string) => request<Connectivity>(`/lambdas/${privateKey}/connectivity`, { method: 'DELETE' }),
 };

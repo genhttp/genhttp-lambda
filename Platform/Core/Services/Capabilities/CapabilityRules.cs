@@ -48,6 +48,8 @@ public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases
     public CapabilityRule RuleOf(string capability, LambdaTier tier)
         => Current().TryGetValue(capability, out var rules) && rules.Rules.TryGetValue(tier, out var rule) ? rule : CapabilityRule.Deny;
 
+    public bool IsOffered(string capability) => Enum.GetValues<LambdaTier>().Any(t => RuleOf(capability, t) != CapabilityRule.Deny);
+
     /// <remarks>
     /// What the operator decided about the lambda comes first, either way. A
     /// request that waits grants nothing until it is allowed - in a tier that

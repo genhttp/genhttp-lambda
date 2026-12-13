@@ -142,16 +142,8 @@ const file = (privateKey: string, path: string, feature?: string | null) =>
   `${files(privateKey, feature)}/${encodeURIComponent(path)}`;
 
 export const dataCalls = {
-  /** Every kind of data there is, and how the lambda has it. */
+  /** Every kind of data there is, and how the lambda has it - switched with the capability of each. */
   data: (privateKey: string) => request<DataStore[]>(`/lambdas/${privateKey}/data`),
-
-  /** Switches a kind of data on. */
-  enableData: (privateKey: string, kind: string) =>
-    request<DataStore>(`/lambdas/${privateKey}/data/${encodeURIComponent(kind)}`, { method: 'PUT' }),
-
-  /** Switches a kind of data off, deleting everything it held. */
-  disableData: (privateKey: string, kind: string) =>
-    request<DataStore>(`/lambdas/${privateKey}/data/${encodeURIComponent(kind)}`, { method: 'DELETE' }),
 
   /** The workspace of a lambda - or, given a feature, its copy: the files the code reads and writes. */
   workspace: {

@@ -51,10 +51,13 @@ public sealed class ConnectivityCapability : ICapability
 
     public CapabilityExport Export => CapabilityExport.None;
 
-    public string Guide(CapabilityGuideContext context)
-        => "Whether the code may connect to other servers: HttpClient, sockets, WebSocket and mail clients, DNS, XML from an address. "
-         + "Without it, such code does not compile (LAMBDA0003). A public API that browsers may call is fetched from the page instead. "
-         + "See platform_guide, connectivity.";
+    public string Guide(CapabilityGuideContext context) => """
+        Whether the code may connect to other servers: HttpClient, sockets, WebSocket and mail clients, DNS, XML from an address. Without it, such code does not compile (LAMBDA0003).
+
+        - A public API that browsers may call - open data, weather, maps - is fetched with fetch() from the page: nothing to ask. Only where the server must make the call, request_capability 'connectivity' saying which servers and why, and deploy the code that connects once it is Active.
+        - A lambda fetching whatever address it is handed - a proxy, a scraper - is declined and may be blocked.
+        - Give every outgoing call a timeout.
+        """;
 
     #endregion
 
