@@ -14,7 +14,9 @@ Read whole before changing the front pages, the menu, `/ship`, `/self-hosting`, 
   pages read the rest from `/system` (`operator`) and leave out what is not
   there.
 - **The menu (owner)**: the front page, Build, Ship; the cloud adds
-  Self-hosting, then the Showcase; the community the Showcase; the panel last.
+  Self-hosting, then the Showcase; the community the Showcase. The panel is
+  not in the bar or its menu but in the footer, at every width **(owner)**: it
+  is for the one person who runs the installation, not for its visitors.
   The menu and build box say **app** on every installation **(owner)**.
 - **`/ship` is a guide (owner)**: connecting one's own agent and having it
   publish an app in three steps (the kit's `AgentGuide`), then the site's own

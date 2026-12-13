@@ -36,7 +36,6 @@ export function App() {
     // same words in German or Portuguese take half as much room again
     { to: '/self-hosting', label: t.selfHosting.menu, room: 'md' },
     { to: '/showcase', label: t.shell.showcase, room: 'lg' },
-    { to: '/admin', label: t.shell.admin, room: 'lg', locked: true },
   ];
 
   return (

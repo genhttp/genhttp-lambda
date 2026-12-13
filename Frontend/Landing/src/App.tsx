@@ -28,7 +28,6 @@ export function App() {
     { to: '/build', label: t.shell.build, room: 'xs' },
     { to: '/ship', label: t.shell.ship, room: 'always' },
     { to: '/showcase', label: t.shell.showcase, room: 'md' },
-    { to: '/admin', label: t.shell.admin, room: 'lg', locked: true },
   ];
 
   return (
