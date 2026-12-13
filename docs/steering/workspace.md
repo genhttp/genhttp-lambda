@@ -42,6 +42,14 @@ question, a setting or a change.
   looked at (a browser keeps six connections to a site for all its tabs).
 - Before anything is asked it is the prerendered page that creates a website;
   the sidebar appears once the browser knows an app.
+- **An answer is the markdown the model wrote, rendered** - links, lists,
+  emphasis, code, tables (`Frontend/Kit/src/workspace/answer.ts`, markdown-it
+  set up for a conversation): no raw HTML; a link only to the web or to mail,
+  in a tab of its own; a picture a link to it, never fetched; a heading a line
+  in bold; only an address written out is a link, never a file name. Loaded
+  by `Reply` when an answer is first shown - never in the front page's bundle
+  - plain text until then. An answer is kept up to 8,000 characters, in the
+  runner (`LONGEST_ANSWER`) and the platform (`AgentFollower`) alike.
 - **What it shares with the editor's Change section is the kit's**
   (`Frontend/Kit/src/agent/`, listed in [editor.md](editor.md)): following a run,
   the go-online switch, the box itself (`agent/Composer`) and how a change ended - said

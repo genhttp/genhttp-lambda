@@ -22,3 +22,15 @@ banner or prompt.
   one attempt a day with a time limit, one warning when it fails.
 - The cloud sends none. The collector is the lambda `telemetry` on genhttp.dev;
   keep its front page, `docs/telemetry.md` and the code saying the same.
+
+## Development sends none
+
+**(owner)** An installation started for development - by hand, by an agent, to
+look at a page, take screenshots or try a runner - is started with
+`LAMBDA_USAGE_REPORTS=false`, every time. Starting one is fine; reporting is
+not: the first report goes out right after start, and every scratch data
+directory is an installation of its own to the collector, counted as though
+somebody ran it. The same holds for a container (`docker run -e
+LAMBDA_USAGE_REPORTS=false`) and a compose file used for trying things out.
+The tests send none (the fixture is composed like the cloud), so this is about
+what is started outside them.

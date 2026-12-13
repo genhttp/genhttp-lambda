@@ -177,6 +177,6 @@ export function renderMarkdown(source: string, place: MarkdownPlace): string {
     .replace(/<li>(<p>)?\[( |x|X)\]\s/g, (_, paragraph: string | undefined, mark: string) =>
       `<li class="task">${paragraph ?? ''}<input type="checkbox" disabled${mark === ' ' ? '' : ' checked'}> `)
     // a wide table scrolls on its own rather than widening the page
-    .replace(/<table>/g, '<div class="table"><table>')
+    .replace(/<table>/g, '<div class="table-frame"><table>')
     .replace(/<\/table>/g, '</table></div>');
 }

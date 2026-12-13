@@ -42,6 +42,13 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
     /// <summary>The most a file the agent hands back may take.</summary>
     public const int LongestFile = 10 * 1024 * 1024;
 
+    /// <summary>The longest closing message of a run that is kept: the agent's answer, as the owner reads it.</summary>
+    /// <remarks>
+    /// As long as the runner passes on (<c>LONGEST_ANSWER</c>): an answer with a table of figures
+    /// or a few sources fits, and the agent is told to be brief rather than cut short.
+    /// </remarks>
+    private const int LongestAnswer = 8000;
+
     /// <summary>How long past its limit - or a day, without one - a run nothing is heard of is given up as lost.</summary>
     private static readonly TimeSpan Overdue = TimeSpan.FromMinutes(15);
 
@@ -388,7 +395,7 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
                     // keeps the ending it was given
                     run.Ending = run.State == AgentRunState.Ended ? run.Ending ?? ended.Ending : ended.Ending;
                     run.State = AgentRunState.Ended;
-                    run.Message = Clip(ended.Message?.Trim(), 4000);
+                    run.Message = Clip(ended.Message?.Trim(), LongestAnswer);
                     run.Detail = Clip(ended.Detail?.Trim(), 1000);
                     run.Ended ??= at;
                     run.Position = 0;
