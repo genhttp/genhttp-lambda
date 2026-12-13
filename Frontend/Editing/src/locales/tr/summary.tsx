@@ -31,7 +31,6 @@ export const summary: EditorMessages['summary'] = {
   noDescription: 'Açıklama yok',
   version: (version) => `Sürüm ${version}`,
   notOnline: 'henüz yayında değil',
-  wanted: 'İstek',
   noVersions: 'Henüz sürüm yok.',
   inProgress: 'Üzerinde çalışılanlar',
   allFeatures: 'Tüm taslaklar',

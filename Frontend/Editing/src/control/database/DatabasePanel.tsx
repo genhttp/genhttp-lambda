@@ -5,25 +5,28 @@ import { ApiError, api, type DatabaseInfo, type DatabaseTable } from '@genhttp-l
 import { IconAlert, IconDatabase, IconRefresh, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { bytes } from '@genhttp-lambda/kit/ui/format';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useEditorT } from '../../i18n';
 import { useControl } from '../context';
 import { HowTo } from './HowTo';
-import { TableList } from './TableList';
+import { TablePicker } from './TablePicker';
 import { TableView } from './TableView';
 
 /**
  * The database of a lambda - or, opened on a draft, of its test data - as its
  * tables and what is in them.
  *
- * Read only, and said so: what is in a database is written by the lambda, and
- * a change to it is a change to the app, asked of the agent or made in the
- * code. So this is a place to look - which tables there are, what they hold,
- * one record in full - and it never offers to edit a cell.
+ * A place to look first - which tables there are, what they hold, one record
+ * in full. What is in a database is written by the lambda, and how it keeps
+ * it is the app's, changed by a version; but a record that is wrong is its
+ * owner's to correct, so a row opened whole can be changed or deleted - one
+ * at a time, never a cell in passing.
  *
- * The tables sit beside the rows of the one that is open, as the files of the
- * workspace sit beside the file that is open. The newest rows come first, a
- * page at a time, and a column heading sorts by it. A row opens whole, since a
- * row of ten columns does not fit a phone and a long text does not fit a cell.
+ * The table that is open has the width, and the others are a list above it
+ * that says how much each holds: a table of ten columns needs the room more
+ * than the names of the others do. The newest rows come first, a page at a
+ * time, and a column heading sorts by it. A row opens whole, since a row of
+ * ten columns does not fit a phone and a long text does not fit a cell.
  *
  * The simple view gets the same thing in its own words: records, table by
  * table - without the types of the columns, the views, or the history Evolve
@@ -77,9 +80,7 @@ export function DatabasePanel({ enabled, readOnly, generation, onChanged }: {
 
   if (!info) {
     return (
-      <div className="flex items-center gap-2 text-sm text-slate-500">
-        <IconSpinner /> {t.files.reading}
-      </div>
+      <Loading>{t.files.reading}</Loading>
     );
   }
 
@@ -146,57 +147,51 @@ export function DatabasePanel({ enabled, readOnly, generation, onChanged }: {
     await read();
   };
 
+  const refresh = (
+    <button type="button" onClick={reload} disabled={reading} className="btn-ghost !px-3 !py-1.5 text-[13px]" title={said.reload}>
+      {reading ? <IconSpinner /> : <IconRefresh className="h-3.5 w-3.5" />}
+      <span className="hidden sm:inline">{said.reload}</span>
+    </button>
+  );
+
   return (
-    <div className="space-y-5">
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
-        {simple ? (
-          // the title of the section names them; what is left to say is what they are
-          <p className="min-w-0 max-w-2xl flex-1 text-[13px] text-slate-600 dark:text-slate-400">{plain.databaseText}</p>
-        ) : (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="flex items-center gap-2 text-sm font-medium">
-              <IconDatabase className="h-4 w-4 text-slate-400" />
-              {feature ? said.copyContents : said.contents}
-            </h2>
-            <span className="text-xs text-slate-500">{said.readOnly}</span>
-          </div>
-        )}
-        <button type="button" onClick={reload} disabled={reading} className="btn-ghost !px-3 !py-1.5 text-[13px]" title={said.reload}>
-          {reading ? <IconSpinner /> : <IconRefresh className="h-3.5 w-3.5" />}
-          {said.reload}
-        </button>
-      </div>
+    <div className="space-y-4">
+      {simple ? (
+        // the title of the section names them; what is left to say is what they are
+        <p className="max-w-2xl text-[13px] text-slate-600 dark:text-slate-400">{plain.databaseText}</p>
+      ) : (
+        <p className="flex items-center gap-2 text-xs text-slate-500">
+          <IconDatabase className="h-3.5 w-3.5 text-slate-400" />
+          {feature ? said.copyContents : said.contents} · {readOnly ? t.data.demo : said.written}
+        </p>
+      )}
 
       {tables.length === 0 ? (
-        simple ? (
-          <p className="surface p-6 text-center text-sm text-slate-500">{plain.noRecords}</p>
-        ) : (
-          <div className="surface flex flex-col items-center px-6 py-10 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-500/10 text-accent-500 dark:text-accent-400">
-              <IconDatabase className="h-6 w-6" />
-            </span>
-            <h3 className="mt-4 font-medium">{said.empty}</h3>
-            <p className="mt-1 max-w-md text-[13px] text-slate-500">{said.emptyText}</p>
-          </div>
-        )
-      ) : (
-        <div className="grid gap-5 lg:grid-cols-[15rem,minmax(0,1fr)]">
-          <nav aria-label={simple ? plain.database : said.contents}>
-            <TableList tables={tables} current={current?.name ?? null} simple={simple} onPick={pick} />
-          </nav>
-
-          {current ? (
-            <TableView
-              key={`${feature ?? ''}/${current.name}`}
-              control={control}
-              table={current}
-              simple={simple}
-              refresh={asked + generation}
-            />
+        <>
+          <div className="flex justify-end">{refresh}</div>
+          {simple ? (
+            <p className="surface p-6 text-center text-sm text-slate-500">{plain.noRecords}</p>
           ) : (
-            <div className="surface flex min-h-[16rem] items-center justify-center p-6 text-sm text-slate-500">{said.pick}</div>
+            <div className="surface flex flex-col items-center px-6 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-500/10 text-accent-500 dark:text-accent-400">
+                <IconDatabase className="h-6 w-6" />
+              </span>
+              <h3 className="mt-4 font-medium">{said.empty}</h3>
+              <p className="mt-1 max-w-md text-[13px] text-slate-500">{said.emptyText}</p>
+            </div>
           )}
-        </div>
+        </>
+      ) : current && (
+        <TableView
+          key={`${feature ?? ''}/${current.name}`}
+          control={control}
+          table={current}
+          simple={simple}
+          editable={!readOnly}
+          refresh={asked + generation}
+          picker={<TablePicker tables={tables} current={current.name} simple={simple} onPick={pick} />}
+          tools={refresh}
+        />
       )}
 
       {!simple && (

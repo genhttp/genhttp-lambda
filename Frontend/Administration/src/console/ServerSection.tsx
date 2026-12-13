@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 
-import { refusedToken, api, type Activity, type Telemetry, type TelemetrySample } from '@genhttp-lambda/kit/api';
+import { refusedToken, api, type Telemetry, type TelemetrySample } from '@genhttp-lambda/kit/api';
 import { Chart, type Series } from '@genhttp-lambda/kit/components/Chart';
-import { IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { Pills, Section } from '@genhttp-lambda/kit/ui/ui';
 import { CHART_COLORS, type ChartColor } from '@genhttp-lambda/kit/ui/palette';
-import { lambdaPage, type Access } from './context';
+import type { Access } from './context';
 import { Tile, Tiles, bytes, count, duration } from './parts';
 
 const WINDOWS = [
@@ -39,7 +38,6 @@ export function ServerSection({ access }: { access: Access }) {
   const { token, deny, dark } = access;
 
   const [data, setData] = useState<Telemetry | null>(null);
-  const [activity, setActivity] = useState<Activity | null>(null);
   const [minutes, setMinutes] = useState(readWindow);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,7 +52,6 @@ export function ServerSection({ access }: { access: Access }) {
   const load = useCallback(async () => {
     try {
       setData(await api.telemetry(minutes, token));
-      setActivity(await api.activity(token).catch(() => null));
       setError(null);
     } catch (problem) {
       if (refusedToken(problem)) {
@@ -88,9 +85,7 @@ export function ServerSection({ access }: { access: Access }) {
         {error !== null ? (
           <p className="text-sm text-red-500">{error}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <IconSpinner /> Loading server metrics…
-          </div>
+          <Loading>Loading server metrics…</Loading>
         )}
       </Section>
     );
@@ -155,7 +150,11 @@ export function ServerSection({ access }: { access: Access }) {
             value={count(latest.acceptedConnections)}
             title="Every inbound connection since the container started, counted by the kernel. Unlike the graph below, this one includes the health check's own connections over loopback."
           />
-          <Tile label="File descriptors" value={count(latest.fileDescriptors)} />
+          <Tile
+            label="File descriptors"
+            value={count(latest.fileDescriptors)}
+            title="Every descriptor the process holds, as the kernel lists them: the sockets and pipes, the files of the data directory it has open - and each assembly it loaded, which is most of them when the server is quiet."
+          />
           <Tile
             label="io_uring rings"
             value={count(latest.ringDescriptors)}
@@ -277,62 +276,6 @@ export function ServerSection({ access }: { access: Access }) {
         />
       </div>
 
-      {activity !== null && activity.lambdas.length > 0 && (
-        <figure className="surface mt-6">
-          <figcaption className="border-b border-slate-200 px-4 py-3 dark:border-ink-800">
-            <h2 className="text-sm font-medium">Lambdas</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              In-memory counters per lambda since the last server restart, sorted by request volume.
-            </p>
-          </figcaption>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs text-slate-500">
-                <tr className="border-b border-slate-200 dark:border-ink-800">
-                  <th className="px-4 py-2 font-medium">Key</th>
-                  <th className="px-4 py-2 text-right font-medium">Requests</th>
-                  <th className="px-4 py-2 text-right font-medium">Errors</th>
-                  <th className="px-4 py-2 text-right font-medium">Sockets</th>
-                  <th className="px-4 py-2 text-right font-medium">Avg</th>
-                  <th className="px-4 py-2 text-right font-medium">Slowest</th>
-                  <th className="px-4 py-2 text-right font-medium" title="Counting only responses that declared a length">
-                    Sent
-                  </th>
-                  <th className="px-4 py-2 text-right font-medium">Last seen</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activity.lambdas.map((entry) => (
-                  <tr key={entry.publicKey} className="border-b border-slate-200 last:border-0 dark:border-ink-800">
-                    <td className="px-4 py-2">
-                      <Link to={lambdaPage(entry.publicKey)} className="font-mono text-accent-600 hover:underline dark:text-accent-400">
-                        {entry.publicKey}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{count(entry.requests)}</td>
-                    <td className={`px-4 py-2 text-right tabular-nums ${entry.failed > 0 ? 'text-red-500' : 'text-slate-500'}`}>
-                      {count(entry.failed)}
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums text-slate-500">
-                      {count(entry.upgrades)}
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{entry.averageMillis.toFixed(1)} ms</td>
-                    <td className="px-4 py-2 text-right tabular-nums text-slate-500">{entry.slowestMillis.toFixed(0)} ms</td>
-                    {/* zero means the responses never declared a length, which
-                        is not the same as having sent nothing */}
-                    <td className="px-4 py-2 text-right tabular-nums text-slate-500">
-                      {entry.bytesOut > 0 ? bytes(entry.bytesOut) : '—'}
-                    </td>
-                    <td className="px-4 py-2 text-right text-slate-500">{entry.lastSeen ? ago(entry.lastSeen) : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </figure>
-      )}
-
       <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
         <Fact label="Engine" value={server.engine} />
         <Fact label="GenHTTP" value={server.version} />
@@ -362,17 +305,6 @@ function Fact({ label, value }: { label: string; value: string }) {
       <dd className="truncate font-mono text-xs">{value}</dd>
     </div>
   );
-}
-
-/** How long ago, in the coarsest unit that still says something. */
-function ago(iso: string): string {
-  const seconds = Math.max(0, (Date.now() - new Date(iso.endsWith('Z') ? iso : `${iso}Z`).getTime()) / 1000);
-
-  if (seconds < 60) return 'just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-
-  return `${Math.floor(seconds / 86400)}d ago`;
 }
 
 const time = (iso: string) =>

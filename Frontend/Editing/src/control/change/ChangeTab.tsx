@@ -1,14 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { isActive } from '@genhttp-lambda/kit/api';
 import { useAgentChoice } from '@genhttp-lambda/kit/components/AgentChoice';
-import { IconAlert, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
+import { IconAlert } from '@genhttp-lambda/kit/components/Icons';
 import { Section } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useEditorT } from '../../i18n';
 import { useControl } from '../context';
 import { ChangeBox } from './ChangeBox';
-import { HowItWorks } from './HowItWorks';
 import { JobCard } from './JobCard';
 import { OwnAgent } from './OwnAgent';
 import { useDraft } from './useDraft';
@@ -19,7 +20,9 @@ import { useDraft } from './useDraft';
  * Built like a conversation with somebody who does the work while you watch:
  * what you asked for at the top, what it is doing underneath as it does it,
  * and how it ended with what to do next - look at the difference, open it,
- * or put the version before back. Then the box again, for the next thing.
+ * or put the version before back. Under it the box, as on /build: the next
+ * thing can be written while the last is worked on, and the button stops
+ * what is under way.
  *
  * The change itself is followed by the frame (control/agent.ts), so this only
  * draws it: leaving the section does not stop anything, and coming back finds
@@ -73,6 +76,21 @@ export function ChangeTab() {
     window.requestAnimationFrame(() => composer.current?.focus());
   }, [suggested, setPrompt, setParams]);
 
+  /*
+   * Stopping is asked first - a change stopped is lost - and the button says
+   * it is stopping until the change says it has stopped: a container is
+   * killed a moment after it is asked to be.
+   */
+  const [asking, setAsking] = useState(false);
+  const [halting, setHalting] = useState(false);
+  const [stopError, setStopError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!running) {
+      setHalting(false);
+    }
+  }, [running]);
+
   // looking at the section is looking at how the last change ended
   const { seen } = agent;
 
@@ -88,9 +106,7 @@ export function ChangeTab() {
             <IconAlert className="h-4 w-4" /> {agent.failure}
           </p>
         ) : (
-          <div className="flex items-center gap-2 py-10 text-sm text-slate-500">
-            <IconSpinner /> {said.reading}
-          </div>
+          <Loading className="py-10">{said.reading}</Loading>
         )}
       </Section>
     );
@@ -123,28 +139,62 @@ export function ChangeTab() {
 
   return (
     <Section title={heading} hint={said.hint}>
-      <div className="max-w-3xl space-y-6">
+      <div className="max-w-4xl space-y-6">
         {job && <JobCard control={control} job={job} choice={choice} onAgain={() => prefill(job.prompt)} />}
 
-        {!running && (
-          <ChangeBox
-            key={target ?? 'new'}
-            control={control}
-            state={state}
-            prompt={prompt}
-            onPrompt={setPrompt}
-            field={composer}
-            next={job != null}
-            target={target}
-            answering={job?.result?.asked ? job : null}
-            choice={choice}
-          />
-        )}
+        <ChangeBox
+          key={target ?? 'new'}
+          control={control}
+          state={state}
+          prompt={prompt}
+          onPrompt={setPrompt}
+          field={composer}
+          next={job != null}
+          target={target}
+          answering={job?.result?.asked ? job : null}
+          choice={choice}
+          running={running}
+          stopping={halting}
+          onStop={state.offer.cancels === false ? undefined : () => setAsking(true)}
+        />
 
-        {!job && <HowItWorks />}
+        {stopError && <p className="-mt-3 text-sm text-red-500">{stopError}</p>}
 
         <OwnAgent control={control} />
       </div>
+
+      <Dialog
+        title={said.stopTitle}
+        open={asking}
+        onClose={() => setAsking(false)}
+        footer={
+          <>
+            <button type="button" onClick={() => setAsking(false)} className="btn-ghost">
+              {said.keepGoing}
+            </button>
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={async () => {
+                setAsking(false);
+                setHalting(true);
+
+                const refused = await agent.stop();
+
+                setStopError(refused);
+
+                if (refused) {
+                  setHalting(false);
+                }
+              }}
+            >
+              {said.stopIt}
+            </button>
+          </>
+        }
+      >
+        <p className="text-slate-600 dark:text-slate-400">{said.stopText}</p>
+      </Dialog>
     </Section>
   );
 }

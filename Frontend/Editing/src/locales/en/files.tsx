@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 type Node = ReactNode;
 
 /**
- * Browsing files: the workspace in its own section, and a version's pages
- * and the files beside them under Documentation and Tests.
+ * Browsing files: the code of a version, the workspace in its own section,
+ * and a version's pages and the files beside them under Documentation and
+ * Tests.
  */
 export const files = {
   version: 'Version',
@@ -41,4 +42,8 @@ export const files = {
   missing: (name: string) => `No file named ${name} exists in this version.`,
   saved: 'saved',
   notText: 'Binary file. Download it to inspect its contents.',
+  /** The switch over a page of Markdown: as it reads, or as it is written. */
+  pageView: 'Show the page',
+  preview: 'Preview',
+  source: 'Markdown',
 };

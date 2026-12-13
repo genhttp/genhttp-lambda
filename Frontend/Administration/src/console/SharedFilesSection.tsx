@@ -240,15 +240,6 @@ export function SharedFilesSection({ access }: { access: Access }) {
               scripts are disallowed for same-origin security.
             </p>
           </Card>
-
-          <Card title="API & MCP access">
-            <p className="text-[13px] text-slate-600 dark:text-slate-400">
-              Upload files programmatically with your admin token via{' '}
-              <code className="font-mono text-[12px]">PUT /api/v1/admin/shared/&#123;name&#125;</code> or{' '}
-              <code className="font-mono text-[12px]">write_shared_file</code> on{' '}
-              <code className="font-mono text-[12px]">/admin/mcp</code>.
-            </p>
-          </Card>
         </div>
       )}
 

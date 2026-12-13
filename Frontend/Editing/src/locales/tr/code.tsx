@@ -4,6 +4,7 @@ export const code: EditorMessages['code'] = {
   title: 'Kod',
   version: (version) => `sürüm ${version}`,
   edited: ', düzenlendi',
+  reading: 'Dosyalar okunuyor…',
   loadFailed: 'Bu sürüm yüklenemedi.',
   compiles: 'Sorunsuz derleniyor.',
   notYet: 'Henüz derlenmiyor.',

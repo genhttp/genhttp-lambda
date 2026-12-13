@@ -10,8 +10,8 @@ const LONGEST = 2000;
 
 /**
  * What every box a message to the agent is typed into does, whatever it
- * looks like - the workspace's chat box (`workspace/Composer`) and the
- * editor's Change section each draw their own around it:
+ * looks like - the one the kit draws (`agent/Composer`), on /build and in the
+ * editor's Change section:
  *
  * - it grows with what is typed, up to a point, and scrolls after that;
  * - the keys send: Enter as in every chat people know, Shift + Enter for a

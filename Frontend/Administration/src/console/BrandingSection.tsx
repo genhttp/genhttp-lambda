@@ -521,15 +521,6 @@ export function BrandingSection({ access }: { access: Access }) {
               <Link to="/admin/guide" className="text-accent-600 hover:underline dark:text-accent-400">Guide</Link>.
             </p>
           </Card>
-
-          <Card title="API & MCP access">
-            <p className="text-[13px] text-slate-600 dark:text-slate-400">
-              Manage branding programmatically with your admin token via <code className="font-mono text-[12px]">/api/v1/admin/branding</code>{' '}
-              (<code className="font-mono text-[12px]">/logo</code>, <code className="font-mono text-[12px]">/colors</code>,{' '}
-              <code className="font-mono text-[12px]">/fonts</code>) or <code className="font-mono text-[12px]">customize_installation</code> on{' '}
-              <code className="font-mono text-[12px]">/admin/mcp</code>.
-            </p>
-          </Card>
         </form>
       )}
 

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { ApiError, api, refusedToken, type AdminListing, type AdminQuery, type LambdaOverview } from '@genhttp-lambda/kit/api';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
-import { IconClose, IconExternal, IconSearch, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconArrowDown, IconArrowUp, IconClose, IconExternal, IconSearch, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Ago, Empty, Menu, Section, StatusBadge, TierBadge, menuItem, menuRule } from '@genhttp-lambda/kit/ui/ui';
 import { lambdaPage, type Access } from './context';
@@ -45,6 +45,8 @@ const SORTS = [
   { value: 'oldest', label: 'Oldest first' },
   { value: 'changed', label: 'Recently updated' },
   { value: 'visited', label: 'Recently visited' },
+  { value: 'requests', label: 'Most requests' },
+  { value: 'errors', label: 'Most errors' },
   { value: 'key', label: 'By key' },
 ];
 
@@ -204,6 +206,8 @@ export function LambdasSection({ access }: { access: Access }) {
             className="field py-1.5 pl-9"
           />
         </label>
+        {/* the headings of the table order it too; this has every order, the last
+            update among them, and is the one way on a phone */}
         <Select label="Order" value={read('sort')} options={SORTS} onChange={(v) => narrow('sort', v)} className="!w-auto" />
       </div>
 
@@ -277,15 +281,18 @@ export function LambdasSection({ access }: { access: Access }) {
             {/* a table where there is room for its columns, a list of rows on a phone */}
             <table className="hidden w-full whitespace-nowrap text-left text-sm md:table">
               <thead className="text-xs text-slate-500">
+                {/* a column that orders the list is a button: the busiest, the most
+                    broken, the last visited first - the newest first, or the oldest
+                    on a second press */}
                 <tr className="border-b border-grey-300 dark:border-ink-800">
-                  <th className="px-4 py-2 font-medium">Lambda</th>
+                  <Heading sort="key" current={read('sort')} onSort={(v) => narrow('sort', v)} className="px-4">Lambda</Heading>
                   <th className="px-3 py-2 font-medium">State</th>
                   <th className="px-3 py-2 font-medium">Tier</th>
                   <th className="px-3 py-2 font-medium">Uses</th>
-                  <th className="px-3 py-2 text-right font-medium" title="Since last server restart">Requests</th>
-                  <th className="px-3 py-2 text-right font-medium" title="Server errors since last server restart">Errors</th>
-                  <th className="px-3 py-2 font-medium" title="Recorded at most hourly">Visited</th>
-                  <th className="px-3 py-2 font-medium">Created</th>
+                  <Heading sort="requests" current={read('sort')} onSort={(v) => narrow('sort', v)} right title="Since last server restart">Requests</Heading>
+                  <Heading sort="errors" current={read('sort')} onSort={(v) => narrow('sort', v)} right title="Server errors since last server restart">Errors</Heading>
+                  <Heading sort="visited" current={read('sort')} onSort={(v) => narrow('sort', v)} title="Recorded at most hourly">Visited</Heading>
+                  <Heading sort={['', 'oldest']} current={read('sort')} onSort={(v) => narrow('sort', v)}>Created</Heading>
                   <th className="px-2 py-2"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -419,5 +426,44 @@ function Chip({ children, onClear }: { children: string; onClear: () => void }) 
         <IconClose className="h-3 w-3" />
       </button>
     </span>
+  );
+}
+
+/**
+ * A heading of the table that orders it: pressed, the list comes in its
+ * order, which an arrow beside it then shows. One with two orders - the
+ * newest and the oldest first - takes the other on a second press.
+ */
+function Heading({ sort, current, onSort, right = false, title, className = 'px-3', children }: {
+  /** The order it asks for, or the two it goes between. */
+  sort: string | [string, string];
+  current: string;
+  onSort: (sort: string) => void;
+  right?: boolean;
+  title?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [first, second] = Array.isArray(sort) ? sort : [sort, null];
+  const active = current === first || (second !== null && current === second);
+  const next = active && second !== null ? (current === first ? second : first) : first;
+  // the newest, the most requests, the last visited: what is first is at the top, an arrow down
+  const up = (second !== null && current === second) || (first === 'key' && active);
+
+  return (
+    <th className={`${className} py-2 font-medium ${right ? 'text-right' : ''}`} aria-sort={active ? (up ? 'ascending' : 'descending') : undefined} title={title}>
+      <button
+        type="button"
+        onClick={() => onSort(next)}
+        className={`inline-flex items-center gap-1 hover:text-ink-900 dark:hover:text-slate-200 ${active ? 'text-ink-900 dark:text-slate-100' : ''}`}
+      >
+        {children}
+        {active ? (
+          up ? <IconArrowUp className="h-3 w-3" /> : <IconArrowDown className="h-3 w-3" />
+        ) : (
+          <IconArrowDown className="h-3 w-3 opacity-0" aria-hidden="true" />
+        )}
+      </button>
+    </th>
   );
 }

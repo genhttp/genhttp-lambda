@@ -26,20 +26,6 @@ export const change: EditorMessages['change'] = {
   noneLeft: (time) => `Daglimiet bereikt. Vanaf ${time} kun je weer nieuwe aanvragen sturen.`,
   ideas: ['Verbeter de weergave op mobiel', 'Voeg een dark mode toe', 'Verfijn het ontwerp'],
   fixLog: 'Los de fouten in de logs op',
-  how: [
-    {
-      title: 'Bekijkt de huidige opzet',
-      text: 'Bekijkt je code en eerdere wijzigingsnotities zodat bestaande functies blijven werken.',
-    },
-    {
-      title: 'Test in een concept',
-      text: 'Werkt in een apart voorbeeld, zodat bezoekers van je live app niets merken.',
-    },
-    {
-      title: 'Veilig online zetten',
-      text: 'Zet werkende wijzigingen online of bewaart een concept ter controle, waarbij je met één klik terug kunt naar de vorige versie.',
-    },
-  ],
   asked: 'Jouw verzoek',
   goesOnline: 'gaat online als het klaar is',
   review: 'opgeslagen als concept om te bekijken',

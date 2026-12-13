@@ -68,8 +68,19 @@ public sealed class OperatorOverview(ICensusService census, IAddressBlocks block
         );
     }
 
-    public IReadOnlyList<ListedLambda> EnrichListing(IReadOnlyList<LambdaOverview> lambdas)
-        => Enrich(lambdas, telemetry.DescribeLambdas());
+    public async ValueTask<ListedLambdaPage> ListAsync(LambdaQuery query, int skip, int take, CancellationToken cancellation = default)
+    {
+        var activity = telemetry.DescribeLambdas();
+
+        var page = query.Order switch
+        {
+            LambdaOrder.Requests => await catalog.ListRankedAsync(query, activity.ToDictionary(a => a.PublicKey, a => a.Requests, StringComparer.Ordinal), skip, take, cancellation),
+            LambdaOrder.Errors => await catalog.ListRankedAsync(query, activity.ToDictionary(a => a.PublicKey, a => a.Failed, StringComparer.Ordinal), skip, take, cancellation),
+            _ => await catalog.ListAsync(query, skip, take, cancellation)
+        };
+
+        return new ListedLambdaPage(Enrich(page.Lambdas, activity), page.Matched, page.Total, page.Deployed);
+    }
 
     private static List<ListedLambda> Enrich(IReadOnlyList<LambdaOverview> lambdas, IReadOnlyList<LambdaActivity> activity)
     {

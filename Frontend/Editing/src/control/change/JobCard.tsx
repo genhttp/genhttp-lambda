@@ -1,10 +1,6 @@
-import { useEffect, useState } from 'react';
-
 import { isActive, type ChangeJob } from '@genhttp-lambda/kit/api';
 import { FileList, RunFiles, RunHeader, RunProgress } from '@genhttp-lambda/kit/components/AgentRun';
 import { useChoiceLabel, type AgentChoiceState } from '@genhttp-lambda/kit/components/AgentChoice';
-import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
-import { IconSpinner, IconStop } from '@genhttp-lambda/kit/components/Icons';
 import { useT } from '@genhttp-lambda/kit/i18n';
 import { span } from '@genhttp-lambda/kit/ui/format';
 import { useShared } from '@genhttp-lambda/kit/ui/words';
@@ -24,18 +20,8 @@ export function JobCard({ control, job, choice, onAgain }: { control: Control; j
   const offer = control.agent.state?.offer;
   const ran = ranOn(offer, job.options ?? { ...(job.model ? { model: job.model } : {}), ...(job.effort ? { effort: job.effort } : {}) });
   const given = job.feature ? control.features.find((f) => f.key === job.feature) : undefined;
-  const [stopping, setStopping] = useState(false);
-  const [halting, setHalting] = useState(false);
-  const [stopError, setStopError] = useState<string | null>(null);
 
-  // a container is killed a moment after it is asked to be, so the button
-  // says it is stopping until the change says it has stopped
-  useEffect(() => {
-    if (!running) {
-      setHalting(false);
-    }
-  }, [running]);
-
+  // stopping it is the box's, under the card: the button that sent it stops it
   return (
     <article className="surface" aria-busy={running}>
       <RunHeader
@@ -48,14 +34,6 @@ export function JobCard({ control, job, choice, onAgain }: { control: Control; j
             {ran && ` · ${ran}`}
             {!running && job.seconds > 0 && ` · ${said.took(span(job.seconds, shared))}`}
           </>
-        }
-        action={
-          running && offer?.cancels !== false && (
-            <button type="button" onClick={() => setStopping(true)} disabled={halting} className="btn-danger !px-3 !py-1.5 text-[13px]">
-              {halting ? <IconSpinner className="h-3.5 w-3.5" /> : <IconStop className="h-3.5 w-3.5" />}
-              {halting ? said.stopping : said.stop}
-            </button>
-          )
         }
       />
 
@@ -71,40 +49,6 @@ export function JobCard({ control, job, choice, onAgain }: { control: Control; j
 
       {job.steps.some((step) => !control.simple || step.kind === 'say') && <Timeline job={job} running={running} simple={control.simple} />}
 
-      <Dialog
-        title={said.stopTitle}
-        open={stopping}
-        onClose={() => setStopping(false)}
-        footer={
-          <>
-            <button type="button" onClick={() => setStopping(false)} className="btn-ghost">
-              {said.keepGoing}
-            </button>
-            <button
-              type="button"
-              className="btn-danger"
-              onClick={async () => {
-                setStopping(false);
-                setHalting(true);
-
-                const refused = await control.agent.stop();
-
-                setStopError(refused);
-
-                if (refused) {
-                  setHalting(false);
-                }
-              }}
-            >
-              {said.stopIt}
-            </button>
-          </>
-        }
-      >
-        <p className="text-slate-600 dark:text-slate-400">{said.stopText}</p>
-      </Dialog>
-
-      {stopError && <p className="border-t border-slate-200 px-4 py-2 text-sm text-red-500 dark:border-ink-800">{stopError}</p>}
     </article>
   );
 }

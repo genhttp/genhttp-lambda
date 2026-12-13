@@ -131,6 +131,8 @@ internal static class YieldingIntegrations
 
         public string Quote(string name) => inner.Quote(name);
 
+        public string Bind(string parameter, DatabaseColumnInfo column) => inner.Bind(parameter, column);
+
         public IntegrationInfo Describe() => inner.Describe();
 
         public string? Guide(GuideContext context) => inner.Guide(context);

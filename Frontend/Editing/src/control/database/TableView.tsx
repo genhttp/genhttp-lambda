@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { ApiError, api, type DatabaseRows, type DatabaseTable } from '@genhttp-lambda/kit/api';
 import { IconArrowDown, IconArrowUp, IconChevronLeft, IconChevronRight, IconKey, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
@@ -21,16 +21,21 @@ interface Sorting {
 const NEWEST: Sorting = { order: null, descending: true };
 
 /** The rows of one table, a page at a time, with its columns and a way to open a row whole. */
-export function TableView({ control, table, simple, refresh }: {
+export function TableView({ control, table, simple, editable, refresh, picker, tools }: {
   control: Control;
   table: DatabaseTable;
   simple: boolean;
+  /** Whether its owner may change the lambda's records, which a demo's they may not. */
+  editable: boolean;
   /** Counts the reasons to read again. */
   refresh: number;
+  /** Where another table is picked, which names this one. */
+  picker: ReactNode;
+  /** What else the header offers, at its end. */
+  tools?: ReactNode;
 }) {
   const t = useEditorT();
   const said = t.data.database;
-  const plain = t.data.simple;
 
   const [page, setPage] = useState<DatabaseRows | null>(null);
   const [offset, setOffset] = useState(0);
@@ -39,6 +44,8 @@ export function TableView({ control, table, simple, refresh }: {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [structure, setStructure] = useState(false);
+  /** Counts the rows changed here, so the page is read again. */
+  const [changes, setChanges] = useState(0);
 
   const feature = control.feature?.info.key;
 
@@ -61,7 +68,7 @@ export function TableView({ control, table, simple, refresh }: {
     return () => {
       alive = false;
     };
-  }, [control.privateKey, feature, table.name, offset, sorting, refresh, said]);
+  }, [control.privateKey, feature, table.name, offset, sorting, refresh, changes, said]);
 
   // a heading sorts by its column, then the other way, then back to newest first
   const sortBy = (column: string) => {
@@ -76,11 +83,15 @@ export function TableView({ control, table, simple, refresh }: {
 
   return (
     <section className="min-w-0 space-y-3" aria-busy={busy}>
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h3 className={`min-w-0 truncate text-[15px] font-medium ${simple ? '' : 'font-mono'}`}>{table.name}</h3>
-        <span className="text-[13px] tabular-nums text-slate-500">{simple ? plain.records(total) : said.rows(total)}</span>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {picker}
         {busy && <IconSpinner className="h-3.5 w-3.5 text-slate-400" />}
         <span className="ml-auto flex items-center gap-2">
+          {sorting.order !== null && (
+            <button type="button" onClick={() => { setOffset(0); setSorting(NEWEST); }} className="text-xs text-accent-500 hover:underline">
+              {said.newestFirst}
+            </button>
+          )}
           {!simple && (
             <button
               type="button"
@@ -95,11 +106,7 @@ export function TableView({ control, table, simple, refresh }: {
               {said.columns} · {columns.length}
             </button>
           )}
-          {sorting.order !== null && (
-            <button type="button" onClick={() => { setOffset(0); setSorting(NEWEST); }} className="text-xs text-accent-500 hover:underline">
-              {said.newestFirst}
-            </button>
-          )}
+          {tools}
         </span>
       </header>
 
@@ -201,7 +208,19 @@ export function TableView({ control, table, simple, refresh }: {
       )}
 
       {open !== null && shown[open] && (
-        <RowDialog table={table.name} number={offset + open + 1} columns={columns} row={shown[open]} simple={simple} onClose={() => setOpen(null)} />
+        <RowDialog
+          control={control}
+          table={table.name}
+          number={offset + open + 1}
+          columns={columns}
+          row={shown[open]}
+          simple={simple}
+          // a row of a table is found by its key; a view and the history of
+          // the migrations are not the owner's to change
+          editable={editable && table.kind === 'table' && !table.migrations && columns.some((column) => column.primaryKey)}
+          onChanged={() => setChanges((was) => was + 1)}
+          onClose={() => setOpen(null)}
+        />
       )}
     </section>
   );

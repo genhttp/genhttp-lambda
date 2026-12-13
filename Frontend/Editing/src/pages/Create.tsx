@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { aroundKey } from '@genhttp-lambda/kit/address';
 import { ApiError, api, type KeyStatus, type Platform, type Starter } from '@genhttp-lambda/kit/api';
 import { IconExternal, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { useT } from '../i18n';
 import { useLocalize } from '@genhttp-lambda/kit/i18n/links';
@@ -138,9 +139,7 @@ export function Create() {
           <p className="mt-2.5 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">{said.whatText}</p>
 
           {platform === null ? (
-            <div className="surface mt-8 flex items-center gap-2 px-5 py-4 text-sm text-slate-500">
-              <IconSpinner /> {t.common.loading}
-            </div>
+            <Loading className="surface mt-8 px-5 py-4">{t.common.loading}</Loading>
           ) : (
             <>
               <section className="mt-8 grid gap-3 sm:grid-cols-2">

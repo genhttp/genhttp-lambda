@@ -25,20 +25,6 @@ export const change: EditorMessages['change'] = {
   noneLeft: (time) => `Batas harian tercapai. Anda dapat mengirim permintaan lagi mulai pukul ${time}.`,
   ideas: ['Perbaiki tampilan di ponsel', 'Tambahkan dark mode', 'Sempurnakan tampilan visualnya'],
   fixLog: 'Perbaiki error di log',
-  how: [
-    {
-      title: 'Membaca konteks saat ini',
-      text: 'Meninjau kode dan catatan perubahan sebelumnya agar fitur yang sudah ada tetap berfungsi.',
-    },
-    {
-      title: 'Menguji di draf',
-      text: 'Bekerja di salinan pratinjau terpisah agar pengunjung tidak terganggu.',
-    },
-    {
-      title: 'Menerbitkan dengan aman',
-      text: 'Menjadikan perubahan yang sudah berfungsi online atau menyimpannya sebagai draf untuk ditinjau, dan dapat dikembalikan ke versi sebelumnya dengan satu klik.',
-    },
-  ],
   asked: 'Permintaan Anda',
   goesOnline: 'langsung online setelah selesai',
   review: 'disimpan sebagai draf untuk ditinjau',

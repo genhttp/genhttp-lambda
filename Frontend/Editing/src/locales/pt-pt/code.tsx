@@ -4,6 +4,7 @@ export const code: EditorMessages['code'] = {
   title: 'Código',
   version: (version) => `versão ${version}`,
   edited: ', editada',
+  reading: 'A ler os ficheiros…',
   loadFailed: 'Não foi possível carregar esta versão.',
   compiles: 'Compila sem erros.',
   notYet: 'Ainda não compila.',

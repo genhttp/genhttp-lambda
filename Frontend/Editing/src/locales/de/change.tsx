@@ -25,20 +25,6 @@ export const change: EditorMessages['change'] = {
   noneLeft: (time) => `Tageslimit erreicht. Weitere Anfragen sind ab ${time} möglich.`,
   ideas: ['Darstellung auf dem Handy verbessern', 'Einen Dark Mode einbauen', 'Das Design verfeinern'],
   fixLog: 'Die Fehler im Log beheben',
-  how: [
-    {
-      title: 'Liest den aktuellen Stand',
-      text: 'Prüft Ihren Code und frühere Änderungsbeschreibungen, damit bestehende Funktionen erhalten bleiben.',
-    },
-    {
-      title: 'Testet im Entwurf',
-      text: 'Arbeitet in einer separaten Vorschau-Kopie, sodass Besucher der App nicht gestört werden.',
-    },
-    {
-      title: 'Veröffentlicht sicher',
-      text: 'Stellt funktionierende Änderungen online oder speichert einen Entwurf zur Prüfung – mit einem Klick zurück zur vorherigen Version.',
-    },
-  ],
   asked: 'Ihre Anfrage',
   goesOnline: 'geht nach Abschluss online',
   review: 'als Entwurf zur Prüfung gespeichert',

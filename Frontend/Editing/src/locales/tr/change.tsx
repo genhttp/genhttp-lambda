@@ -25,20 +25,6 @@ export const change: EditorMessages['change'] = {
   noneLeft: (time) => `Günlük sınıra ulaşıldı. ${time} itibarıyla yeni istekler gönderebilirsiniz.`,
   ideas: ['Mobil düzeni iyileştir', 'Karanlık mod ekle', 'Görsel tasarımı güzelleştir'],
   fixLog: 'Logdaki hataları düzelt',
-  how: [
-    {
-      title: 'Mevcut yapıyı inceler',
-      text: 'Mevcut özelliklerin çalışmaya devam etmesi için kodunuzu ve geçmiş değişiklik notlarını inceler.',
-    },
-    {
-      title: 'Taslakta dener',
-      text: 'Yayındaki ziyaretçilerin etkilenmemesi için ayrı bir önizleme kopyasında çalışır.',
-    },
-    {
-      title: 'Güvenle yayına alır',
-      text: 'Çalışan değişiklikleri yayına alır veya incelemeniz için taslak olarak kaydeder; tek tıkla geri dönülebilir.',
-    },
-  ],
   asked: 'İsteğiniz',
   goesOnline: 'bitince yayına girer',
   review: 'incelemeniz için taslak olarak kaydedildi',

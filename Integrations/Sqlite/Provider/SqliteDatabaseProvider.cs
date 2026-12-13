@@ -400,6 +400,13 @@ internal sealed class SqliteDatabaseProvider(string dataDirectory, ILogger<Sqlit
 
     public string Quote(string name) => $"\"{name.Replace("\"", "\"\"")}\"";
 
+    /// <remarks>
+    /// SQLite converts a value to the affinity of its column as it stores and
+    /// compares it, and its declared types are whatever a migration wrote - so
+    /// a cast to one would convert by the wrong rules.
+    /// </remarks>
+    public string Bind(string parameter, DatabaseColumnInfo column) => parameter;
+
     #endregion
 
     #region Keeping it in shape

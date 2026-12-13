@@ -35,4 +35,7 @@ export const files: EditorMessages['files'] = {
   missing: (name) => `Bu sürümde ${name} adlı bir dosya yok.`,
   saved: 'kaydedildi',
   notText: 'İkili dosya. İçeriğini incelemek için indirin.',
+  pageView: 'Sayfayı göster',
+  preview: 'Önizleme',
+  source: 'Markdown',
 };

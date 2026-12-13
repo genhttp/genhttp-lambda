@@ -4,16 +4,19 @@ import { useSearchParams } from 'react-router-dom';
 import { ApiError, api, isActive, isDemo, type LambdaFile } from '@genhttp-lambda/kit/api';
 import { CodeEditor } from '../components/CodeEditor';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
-import { IconAlert, IconBeaker, IconBook, IconChevronDown, IconPencil, IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconAlert, IconBeaker, IconBook, IconChevronDown, IconCode, IconPencil, IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { Markdown } from '../components/Markdown';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { useEditorT } from '../i18n';
 import { ChangeList } from './Changes';
 import { useControl } from './context';
-import { Tree, Viewer, sizeOf } from './FileBrowser';
+import { DownloadButton, FileLayout, FilePane, PageToggle, Tree, Viewer, sizeOf, type PageView } from './FileBrowser';
+import { download } from '@genhttp-lambda/kit/bytes';
+import { bytes } from '@genhttp-lambda/kit/ui/format';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { Section, pill } from '@genhttp-lambda/kit/ui/ui';
 import { useBeforeUnload } from './useBeforeUnload';
-import { AREAS, DECISIONS, PRODUCT, TESTING, othersOf, pagesOf, titleOf, within, type Area } from './written';
+import { AREAS, DECISIONS, PRODUCT, TESTING, isPage, othersOf, pagesOf, within, type Area } from './written';
 
 /** A page being written: which file, what it was when writing began, and what it is now. */
 interface Writing {
@@ -28,12 +31,15 @@ interface Writing {
  * disk (a folder of its code, docs/ or tests/, with markdown pages and files
  * beside them) and should behave the same way on the screen.
  *
- * Written by agents, read here: the pages are rendered to be read, each one
- * a pill under the title, with the files beside them - pictures, scripts,
- * test data - behind one more. Each version has its own, so the version is
- * picked like the files of one, and a page says when that version changed
- * it and can show how. Opened on a draft, it is the draft's, compared with
- * the version the draft began from.
+ * Written by agents, read here. In the full view they are browsed as the
+ * code and the workspace are, a tree of the folder beside the file picked
+ * (see FileBrowser.tsx), with its first page picked and rendered to be read:
+ * the scripts and the test data are files like the pages, and a page every
+ * version is meant to have and this one lacks is in the tree, struck
+ * through. Each version has its own, so the version is picked like the
+ * files of one, and a page says when that version changed it and can show
+ * how. Opened on a draft, it is the draft's, compared with the version the
+ * draft began from.
  *
  * Changing a page is possible in the full view, on the newest version or in
  * a draft, and changes that page and nothing else: a version never changes,
@@ -78,7 +84,7 @@ export function ContextTab({ area, onDirty }: {
   const [failure, setFailure] = useState<string | null>(null);
 
   const [writing, setWriting] = useState<Writing | null>(null);
-  const [shown, setShown] = useState<'write' | 'preview'>('write');
+  const [writingShown, setWritingShown] = useState<'write' | 'preview'>('write');
   const [comparing, setComparing] = useState(false);
 
   const [asking, setAsking] = useState(false);
@@ -165,12 +171,22 @@ export function ContextTab({ area, onDirty }: {
 
   const others = simple ? [] : othersOf(all, area);
 
-  const chosenFile = params.get('file');
-  const chosenPage = params.get('page');
+  // the file picked, within the folder - asked for as a page by a link from before the tree
+  const chosen = params.get('file') ?? params.get('page');
 
-  const browsing = !simple && chosenFile != null && others.length > 0;
-  const current = slots.find((slot) => slot.name === `${folder}${chosenPage}`) ?? slots[0];
-  const selectedFile = browsing ? (others.find((f) => f.name === `${folder}${chosenFile}`) ?? others[0]) : null;
+  // the simple view reads its one page; the full view the file picked, or the first page
+  const current = slots.find((slot) => slot.name === `${folder}${chosen}`) ?? slots[0];
+  const asked = chosen != null ? `${folder}${chosen}` : null;
+  const picked = !simple && asked != null && (all.some((f) => f.name === asked) || AREAS[area].pages.includes(asked)) ? asked : current.name;
+  const pickedFile = all.find((f) => f.name === picked) ?? null;
+  const pickedPage = pickedFile != null && isPage(pickedFile);
+
+  const [shown, setShownPage] = useState<PageView>('preview');
+
+  // the pages every version is meant to have, where this one has not
+  const absent = useMemo(() => AREAS[area].pages.filter((name) => !all.some((f) => f.name === name)).map((name) => within(name, area)), [all, area]);
+  const pinned = useMemo(() => AREAS[area].pages.map((name) => within(name, area)), [area]);
+  const entries = useMemo(() => all.map((f) => ({ path: within(f.name, area), size: sizeOf(f) })), [all, area]);
 
   const agent = !demo && (control.agent.state?.available ?? false);
   const working = isActive(control.agent.state?.job);
@@ -199,7 +215,7 @@ export function ContextTab({ area, onDirty }: {
 
   function write(name: string, text: string) {
     setWriting({ name, original: text, text });
-    setShown('write');
+    setWritingShown('write');
   }
 
   function stop() {
@@ -283,7 +299,7 @@ export function ContextTab({ area, onDirty }: {
         toast(deploy ? said.savedOnline(saved.version) : said.savedVersion(saved.version), 'success');
       }
 
-      go(params.get('page') ? { page: params.get('page')!, version: String(saved.version) } : { version: String(saved.version) });
+      go(chosen ? { file: chosen, version: String(saved.version) } : { version: String(saved.version) });
     } catch (error) {
       toast(error instanceof ApiError ? error.message : said.saveFailed, 'error');
     } finally {
@@ -292,12 +308,6 @@ export function ContextTab({ area, onDirty }: {
   }
 
   const title = area === 'docs' ? (simple ? said.docs.titleSimple : said.docs.title) : said.tests.title;
-
-  const label = (name: string, file: LambdaFile | null) =>
-    name === PRODUCT ? said.docs.pages.product
-      : name === DECISIONS ? said.docs.pages.decisions
-        : name === TESTING ? said.tests.pages.testing
-          : (file && titleOf(file)) || within(name, area);
 
   const changed = (name: string, file: LambdaFile | null) =>
     before != null && (before.find((f) => f.name === name)?.code ?? null) !== (file?.code ?? null);
@@ -320,10 +330,10 @@ export function ContextTab({ area, onDirty }: {
             </button>
           </>
         ) : (
-          editable && !browsing && current?.file && (
+          editable && pickedPage && (
             <button
               type="button"
-              onClick={() => write(current.name, current.file!.code)}
+              onClick={() => write(pickedFile!.name, pickedFile!.code)}
               disabled={!newest}
               title={newest ? undefined : said.olderVersion}
               className="btn-ghost !px-3 !py-1.5 text-[13px]"
@@ -336,44 +346,14 @@ export function ContextTab({ area, onDirty }: {
       }
       pills={!simple && (
         <>
-          {/* nothing written at all is said once, below, rather than once per page */}
-          {!empty && slots.map(({ name, file }) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={!browsing && current?.name === name}
-              onClick={() => go({ page: within(name, area) })}
-              className={`${pill(!browsing && current?.name === name)} ${file ? '' : 'opacity-60'}`}
-              title={file ? name : said.missingPill}
-            >
-              {label(name, file)}
-              {!file && <span className="text-[11px] uppercase tracking-wide text-slate-400">{said.none}</span>}
-              {file && changed(name, file) && (
-                <span className="h-1.5 w-1.5 rounded-full bg-accent-500 dark:bg-accent-400" title={feature ? said.changedInDraft : said.changedIn(wanted ?? 0)} />
-              )}
-            </button>
-          ))}
-
-          {others.length > 0 && (
-            <button
-              type="button"
-              aria-pressed={browsing}
-              onClick={() => go({ file: within(others[0].name, area) })}
-              className={pill(browsing)}
-            >
-              {said.files}
-              <span className="tabular-nums text-slate-400">{others.length}</span>
-            </button>
-          )}
-
           {!feature && versions.length > 0 && wanted != null && (
-            <label className={`${pill(false)} relative cursor-pointer pr-7 sm:ml-auto`}>
+            <label className={`${pill(false)} relative cursor-pointer pr-7`}>
               <span className="sr-only">{t.files.version}</span>
               <span>{t.files.shown(wanted, wanted === lambda.activeVersion, wanted === lambda.latestVersion)}</span>
               <IconChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5" />
               <select
                 value={wanted}
-                onChange={(event) => go({ ...(chosenPage ? { page: chosenPage } : {}), version: event.target.value })}
+                onChange={(event) => go({ ...(chosen ? { file: chosen } : {}), version: event.target.value })}
                 className="absolute inset-0 cursor-pointer opacity-0"
               >
                 {versions.map((v) => (
@@ -394,9 +374,9 @@ export function ContextTab({ area, onDirty }: {
       {failure ? (
         <p className="text-sm text-red-500">{failure}</p>
       ) : files === null ? (
-        <div className="flex items-center gap-2 py-10 text-sm text-slate-500"><IconSpinner /> {said.reading}</div>
+        <Loading className="py-10">{said.reading}</Loading>
       ) : writing ? (
-        <Writer files={all} writing={writing} shown={shown} onShown={setShown}
+        <Writer files={all} writing={writing} shown={writingShown} onShown={setWritingShown}
                 onChange={(text) => setWriting({ ...writing, text })} onSave={save} />
       ) : empty ? (
         <Empty
@@ -407,68 +387,106 @@ export function ContextTab({ area, onDirty }: {
           onAsk={() => control.askAgent(feature?.key, simple ? said.docs.describePrompt : words.writePrompt)}
           onWrite={() => write(area === 'docs' ? PRODUCT : TESTING, area === 'docs' ? said.skeleton.product : said.skeleton.testing)}
         />
-      ) : browsing ? (
-        <div className="grid gap-5 lg:grid-cols-[17rem,1fr]">
-          <nav aria-label={said.files} className="lg:max-h-[40rem] lg:overflow-y-auto">
+      ) : simple ? (
+        current.file ? (
+          <article>
+            <Markdown source={current.file.code} name={current.name} files={all} theme={control.theme} />
+            {area === 'docs' && <Correction agent={agent && !working} onAsk={() => control.askAgent(undefined, said.docs.correctPrompt)} />}
+          </article>
+        ) : (
+          <Missing name={current.name} agent={agent && !working} editable={false}
+                   onAsk={() => control.askAgent(feature?.key, missingPrompt(current.name))} onWrite={() => undefined} />
+        )
+      ) : (
+        <FileLayout
+          label={said.files}
+          nav={
             <Tree
-              entries={others.map((f) => ({ path: within(f.name, area), size: sizeOf(f) }))}
-              selected={selectedFile ? within(selectedFile.name, area) : null}
+              entries={entries}
+              selected={within(picked, area)}
               onSelect={(path) => go({ file: path })}
               empty={said.noFiles}
+              pinned={pinned}
+              absent={absent}
+              absentLabel={said.missingPill}
             />
-            {editable && selectedFile && (
-              <button type="button" onClick={() => control.edit(feature ? undefined : wanted ?? undefined, selectedFile.name)}
-                      className="mt-4 px-1 text-[13px] text-accent-500 hover:underline">
-                {said.editInCode}
-              </button>
-            )}
-          </nav>
-          <Viewer selection={selectedFile ? { group: 'code', path: selectedFile.name } : null} files={all} listing={null} />
-        </div>
-      ) : current?.file ? (
-        <article>
-          {/* the simple view does not name versions, and has the history for what changed */}
-          {!simple && changed(current.name, current.file) && (
-            <p className="-mt-1 mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500">
-              <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent-500 dark:bg-accent-400" />
-                {feature ? said.changedInDraft : said.changedIn(wanted ?? 0)}
-              </span>
-              {!simple && (
-                <button type="button" onClick={() => setComparing((was) => !was)} className="text-accent-500 hover:underline" aria-expanded={comparing}>
-                  {comparing ? said.hideChanges : said.showChanges}
+          }
+        >
+          {pickedFile && pickedPage ? (
+            <FilePane
+              name={pickedFile.name}
+              meta={bytes(sizeOf(pickedFile))}
+              tools={
+                <>
+                  <PageToggle shown={shown} onShown={setShownPage} />
+                  <DownloadButton name={pickedFile.name} onClick={() => download(pickedFile.name.split('/').pop()!, new TextEncoder().encode(pickedFile.code))} />
+                </>
+              }
+            >
+              {changed(pickedFile.name, pickedFile) && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-4 py-2 text-[13px] text-slate-500 dark:border-ink-800">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-1.5 w-1.5 rounded-full bg-accent-500 dark:bg-accent-400" />
+                    {feature ? said.changedInDraft : said.changedIn(wanted ?? 0)}
+                  </span>
+                  <button type="button" onClick={() => setComparing((was) => !was)} className="text-accent-500 hover:underline" aria-expanded={comparing}>
+                    {comparing ? said.hideChanges : said.showChanges}
+                  </button>
+                </div>
+              )}
+
+              {comparing && (
+                <div className="border-b border-slate-200 p-4 dark:border-ink-800">
+                  <ChangeList
+                    before={(before ?? []).filter((f) => f.name === pickedFile.name)}
+                    after={[pickedFile]}
+                    theme={control.theme}
+                    empty={said.noChanges}
+                  />
+                </div>
+              )}
+
+              {shown === 'preview' ? (
+                <div className="p-5 sm:p-6">
+                  <Markdown source={pickedFile.code} name={pickedFile.name} files={all} theme={control.theme}
+                            onOpen={(name) => name.startsWith(folder) && go({ file: within(name, area) })} />
+                </div>
+              ) : (
+                <div className="h-[34rem] min-h-0">
+                  <CodeEditor path={`context:${pickedFile.name}`} value={pickedFile.code} language="markdown" theme={control.theme} diagnostics={[]} readOnly wrap />
+                </div>
+              )}
+            </FilePane>
+          ) : pickedFile ? (
+            <Viewer
+              selection={{ group: 'code', path: pickedFile.name }}
+              files={all}
+              listing={null}
+              tools={editable && (
+                <button
+                  type="button"
+                  onClick={() => control.edit(feature ? undefined : wanted ?? undefined, pickedFile.name)}
+                  className="rounded-full p-1 text-slate-400 hover:bg-accent-500/10 hover:text-accent-500"
+                  title={said.editInCode}
+                  aria-label={said.editInCode}
+                >
+                  <IconCode className="h-3.5 w-3.5" />
                 </button>
               )}
-            </p>
-          )}
-
-          {comparing && !simple && (
-            <div className="mb-8 max-w-4xl">
-              <ChangeList
-                before={(before ?? []).filter((f) => f.name === current.name)}
-                after={[current.file]}
-                theme={control.theme}
-                empty={said.noChanges}
+            />
+          ) : (
+            <div className="surface p-5">
+              <Missing
+                name={picked}
+                agent={agent && !working}
+                editable={editable && newest}
+                onAsk={() => control.askAgent(feature?.key, missingPrompt(picked))}
+                onWrite={() => write(picked, skeletonOf(picked))}
               />
             </div>
           )}
-
-          <Markdown source={current.file.code} name={current.name} files={all} theme={control.theme}
-                    onOpen={(name) => go(name.startsWith(folder) ? { page: within(name, area) } : {})} />
-
-          {simple && area === 'docs' && (
-            <Correction agent={agent && !working} onAsk={() => control.askAgent(undefined, said.docs.correctPrompt)} />
-          )}
-        </article>
-      ) : current ? (
-        <Missing
-          name={current.name}
-          agent={agent && !working}
-          editable={editable && newest}
-          onAsk={() => control.askAgent(feature?.key, missingPrompt(current.name))}
-          onWrite={() => write(current.name, skeletonOf(current.name))}
-        />
-      ) : null}
+        </FileLayout>
+      )}
 
       <Dialog
         title={said.saveTitle}

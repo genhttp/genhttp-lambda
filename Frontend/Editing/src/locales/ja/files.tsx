@@ -34,4 +34,7 @@ export const files: EditorMessages['files'] = {
   missing: (name) => `このバージョンには${name}というファイルがありません。`,
   saved: '最終保存',
   notText: 'バイナリファイルです。中身を確認するにはダウンロードしてください。',
+  pageView: 'ページを表示',
+  preview: 'プレビュー',
+  source: 'Markdown',
 };

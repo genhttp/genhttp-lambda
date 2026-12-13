@@ -35,4 +35,7 @@ export const files: EditorMessages['files'] = {
   missing: (name) => `Aucun fichier nommé ${name} n’existe dans cette version.`,
   saved: 'enregistré',
   notText: 'Fichier binaire. Téléchargez-le pour consulter son contenu.',
+  pageView: 'Afficher la page',
+  preview: 'Aperçu',
+  source: 'Markdown',
 };

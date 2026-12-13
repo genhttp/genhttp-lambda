@@ -6,6 +6,7 @@ import { useEditorT } from '../i18n';
 import { useControl } from './context';
 import { ending, origin, span, stamp } from '@genhttp-lambda/kit/ui/format';
 import { AgentMark, Ago, Empty, Section } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /**
  * When each version was online, and what took it down.
@@ -55,40 +56,52 @@ export function DeploymentsTab() {
       {failure ? (
         <p className="text-sm text-red-500">{failure}</p>
       ) : history === null ? (
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <IconSpinner /> {said.reading}
-        </div>
+        <Loading>{said.reading}</Loading>
       ) : history.length === 0 ? (
         <Empty>{said.none}</Empty>
       ) : (
         <>
           <Timeline history={history} />
 
-          <ol className="mt-6 divide-y divide-slate-200 border-y border-slate-200 dark:divide-ink-800 dark:border-ink-800">
+          {/* what each column is: the number is the version that was online -
+              a deployment has no number of its own */}
+          <div aria-hidden="true" className="mt-6 hidden items-center gap-3 pb-2 text-xs text-slate-500 sm:flex">
+            <span className="w-12 shrink-0">{said.columns.version}</span>
+            <span className="min-w-0 flex-1">{said.columns.change}</span>
+            <span className="w-24 shrink-0 text-right">{said.columns.deployed}</span>
+            <span className="w-16 shrink-0 text-right">{said.columns.online}</span>
+            <span className="w-28 shrink-0 text-right">{said.columns.state}</span>
+            <span className="w-7 shrink-0" />
+          </div>
+
+          <ol className="mt-6 divide-y divide-slate-200 border-y border-slate-200 dark:divide-ink-800 dark:border-ink-800 sm:mt-0">
             {history.map((entry, index) => {
               const now = !entry.ended;
 
               return (
                 <li key={`${entry.started}-${index}`} className="flex items-center gap-3 py-3 text-[13px]">
-                  <span className="w-8 shrink-0 tabular-nums text-slate-500">{entry.version}</span>
-
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px]" title={change(entry.version) ?? undefined}>
-                      {change(entry.version) ?? <span className="text-slate-400">{said.noDescription}</span>}
+                  <span className="w-12 shrink-0" title={said.versionTitle(entry.version)}>
+                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-xs tabular-nums text-slate-600 dark:bg-ink-850 dark:text-slate-300">
+                      {said.version(entry.version)}
                     </span>
                   </span>
 
-                  <AgentMark origin={entry.origin} />
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
+                    <span className="block min-w-0 truncate text-[15px]" title={change(entry.version) ?? undefined}>
+                      {change(entry.version) ?? <span className="text-slate-400">{said.noDescription}</span>}
+                    </span>
+                    <AgentMark origin={entry.origin} />
+                  </span>
 
                   <span className="hidden w-24 shrink-0 text-right text-slate-500 sm:block" title={said.deployed(stamp(entry.started), origin(entry.origin, t.shared))}>
                     <Ago at={entry.started} />
                   </span>
 
-                  <span className="w-16 shrink-0 text-right tabular-nums text-slate-500" title={said.duration}>
+                  <span className="hidden w-16 shrink-0 text-right tabular-nums text-slate-500 sm:block" title={said.duration}>
                     {span(entry.seconds, t.shared)}
                   </span>
 
-                  <span className="w-28 shrink-0 text-right">
+                  <span className="shrink-0 text-right sm:w-28">
                     {now ? (
                       <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />

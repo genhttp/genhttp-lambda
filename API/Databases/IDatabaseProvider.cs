@@ -174,6 +174,22 @@ public interface IDatabaseProvider : IIntegration
     /// </summary>
     string Quote(string name);
 
+    /// <summary>
+    /// A parameter as a statement of the platform's puts it where a value of
+    /// the column goes - in what is set and in what a row is found by.
+    /// </summary>
+    /// <remarks>
+    /// The platform binds what its owner typed as text, and a number or a
+    /// truth as it was read. A database that converts a value to the type
+    /// of its column by itself takes the parameter as it is; one that refuses
+    /// text for a number, a time or an identifier casts it to the type the
+    /// column was read with (<see cref="ColumnsAsync"/>), which is the
+    /// database's own and never what somebody sent.
+    /// </remarks>
+    /// <param name="parameter">The name of the parameter, as the statement spells it (<c>@value0</c>)</param>
+    /// <param name="column">The column the value is for, as <see cref="ColumnsAsync"/> described it</param>
+    string Bind(string parameter, DatabaseColumnInfo column);
+
     #endregion
 
     #region Keeping it in shape

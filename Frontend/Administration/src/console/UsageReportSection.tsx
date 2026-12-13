@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { api, refusedToken, type UsageReportStatus } from '@genhttp-lambda/kit/api';
-import { IconExternal, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconExternal } from '@genhttp-lambda/kit/components/Icons';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { Ago, Section } from '@genhttp-lambda/kit/ui/ui';
 import type { Access } from './context';
 
@@ -36,9 +37,7 @@ export function UsageReportSection({ access }: { access: Access }) {
         error !== null ? (
           <p className="text-sm text-red-500">{error}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <IconSpinner /> Loading usage report status…
-          </div>
+          <Loading>Loading usage report status…</Loading>
         )
       ) : (
         <div className="space-y-3">

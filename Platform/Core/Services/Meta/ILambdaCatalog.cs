@@ -37,7 +37,25 @@ public interface ILambdaCatalog
     /// <summary>
     /// One page of the lambdas on the installation, narrowed and ordered as asked.
     /// </summary>
+    /// <remarks>
+    /// An order by what is counted in memory (<see cref="LambdaOrder.Requests"/>,
+    /// <see cref="LambdaOrder.Errors"/>) is not the catalog's to know: it lists
+    /// those the newest first, and <see cref="ListRankedAsync"/> is given the counts.
+    /// </remarks>
     ValueTask<LambdaPage> ListAsync(LambdaQuery query, int skip = 0, int take = int.MaxValue, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// One page of the lambdas on the installation, narrowed as asked and
+    /// ordered by a rank the caller holds - by public key, the highest first,
+    /// a lambda without one as zero, the newest first among equals.
+    /// </summary>
+    /// <remarks>
+    /// For what the platform counts in memory rather than keeps: the matched
+    /// lambdas are ranked by their keys and only the page is read in full, so
+    /// the page is still cut from everything the filters left.
+    /// </remarks>
+    ValueTask<LambdaPage> ListRankedAsync(LambdaQuery query, IReadOnlyDictionary<string, long> ranks, int skip = 0, int take = int.MaxValue,
+                                          CancellationToken cancellation = default);
 
     /// <summary>
     /// Which of the platform's features a lambda uses, for the operator's page of it.

@@ -24,6 +24,17 @@ export const versions: EditorMessages['versions'] = {
   feature: 'Vanaf hier een concept maken',
   featureTitle:
     'Test wijzigingen op een kopie van deze versie zonder invloed op wat er online staat',
+  asked: 'Wat er gevraagd is',
+  compare: (previous) => `Vergelijk met versie ${previous}`,
+  allVersions: 'Alle versies',
+  versionLabel: (version, online) => `Versie ${version}${online ? ', online' : ''}`,
+  fromLabel: 'Vergelijk versie',
+  toLabel: 'Met versie',
+  swap: 'Wissel de twee versies om',
+  filesChanged: (files) => (files === 1 ? '1 bestand gewijzigd' : `${files} bestanden gewijzigd`),
+  changedFiles: 'Gewijzigde bestanden',
+  sameVersion: 'Aan beide kanten dezelfde versie. Kies een andere om mee te vergelijken.',
+  noDifference: 'De twee versies hebben dezelfde bestanden.',
   binary: 'Binair bestand kan niet regel voor regel worden vergeleken.',
   tooLarge: 'Bestand is te groot om regel voor regel te vergelijken.',
 };

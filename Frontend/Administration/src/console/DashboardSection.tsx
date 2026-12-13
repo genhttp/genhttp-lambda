@@ -239,6 +239,29 @@ function needs(overview: AdminOverview, storage: AdminStorage | null): ReactNode
     );
   }
 
+  // what was made comes before what is about to go: new lambdas are what an
+  // operator looks at, and the expiring ones go by themselves unless used
+  if (lambdas.createdDay > 0) {
+    // named, as the failing ones are: which they are is what decides whether to look
+    const today = overview.newest.filter((lambda) => Date.now() - new Date(lambda.created).getTime() < 24 * 3600_000);
+
+    info.push(
+      <Notice key="new" tone="info" title={`${plural(lambdas.createdDay, 'lambda', 'lambdas')} created today`} to={lambdasWhere({ created: '1' })} action="View">
+        {today.length > 0 && (
+          <>
+            {today.slice(0, 5).map((lambda, i) => (
+              <span key={lambda.publicKey}>
+                {i > 0 && ', '}
+                <Link to={lambdaPage(lambda.publicKey)} className="font-mono text-accent-600 hover:underline dark:text-accent-400">{lambda.publicKey}</Link>
+              </span>
+            ))}
+            {lambdas.createdDay > Math.min(today.length, 5) && <> and {count(lambdas.createdDay - Math.min(today.length, 5))} more</>}
+          </>
+        )}
+      </Notice>,
+    );
+  }
+
   if (lambdas.expiring > 0) {
     info.push(
       <Notice key="expiring" tone="info" title={`${plural(lambdas.expiring, 'inactive lambda expires', 'inactive lambdas expire')} this week`} to={lambdasWhere({ state: 'expiring' })} action="View">
@@ -247,12 +270,6 @@ function needs(overview: AdminOverview, storage: AdminStorage | null): ReactNode
           lambdas.removed > 0 && `${plural(lambdas.removed, 'is', 'are')} deleted`,
         ].filter(Boolean).join(', ')} within 7 days unless active.
       </Notice>,
-    );
-  }
-
-  if (lambdas.createdDay > 0) {
-    info.push(
-      <Notice key="new" tone="info" title={`${plural(lambdas.createdDay, 'lambda', 'lambdas')} created today`} to={lambdasWhere({ created: '1' })} action="View" />,
     );
   }
 

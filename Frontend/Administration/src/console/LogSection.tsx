@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 
 import { refusedToken, api, type LogCaller, type LogEntry, type PreviousRun } from '@genhttp-lambda/kit/api';
 import { download } from '@genhttp-lambda/kit/bytes';
-import { IconPlay, IconStop, IconDownload, IconTrash, IconSpinner, IconLayers, IconGlobe } from '@genhttp-lambda/kit/components/Icons';
+import { IconPlay, IconStop, IconDownload, IconTrash, IconLayers, IconGlobe } from '@genhttp-lambda/kit/components/Icons';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { Pills, Section } from '@genhttp-lambda/kit/ui/ui';
 
 import { CallersTable } from './CallersTable';
@@ -508,9 +509,7 @@ export function LogSection({ access }: { access: Access }) {
         className="surface mt-3 h-[60vh] overflow-auto font-mono text-xs leading-relaxed"
       >
         {!ready ? (
-          <div className="flex items-center gap-2 p-4 text-sm text-slate-500">
-            <IconSpinner /> Loading logs…
-          </div>
+          <Loading className="p-4">Loading logs…</Loading>
         ) : shown.length === 0 ? (
           <div className="p-4 text-sm text-slate-500">
             {lines.length === 0

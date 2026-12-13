@@ -24,6 +24,20 @@ export const versions = {
   docs: 'Read documentation',
   feature: 'Create draft from here',
   featureTitle: 'Test changes on a copy of this version without affecting what’s online',
+  /** Over what was asked for a version, in the words of whoever asked. */
+  asked: 'What was asked',
+  /** Opens the comparison of a version with the one before it. */
+  compare: (previous: number) => `Compare with version ${previous}`,
+  /** The comparison of two versions. */
+  allVersions: 'All versions',
+  versionLabel: (version: number, online: boolean) => `Version ${version}${online ? ', online' : ''}`,
+  fromLabel: 'Compare version',
+  toLabel: 'With version',
+  swap: 'Swap the two versions',
+  filesChanged: (files: number) => (files === 1 ? '1 file changed' : `${files} files changed`),
+  changedFiles: 'Changed files',
+  sameVersion: 'The same version on both sides. Pick another one to compare it with.',
+  noDifference: 'The two versions have the same files.',
   binary: 'Binary file cannot be compared line by line.',
   tooLarge: 'File is too large to diff line by line.',
 };

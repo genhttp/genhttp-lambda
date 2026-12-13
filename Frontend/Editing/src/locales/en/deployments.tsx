@@ -7,6 +7,17 @@ export const deployments = {
   reading: 'Loading deployment history…',
   none: 'No deployments yet.',
   noDescription: 'No description',
+  /** The version that was online, as a short label in a row; a deployment has no number of its own. */
+  version: (version: number) => `v${version}`,
+  versionTitle: (version: number) => `Version ${version}`,
+  /** The headings over the list. */
+  columns: {
+    version: 'Version',
+    change: 'Change',
+    deployed: 'Deployed',
+    online: 'Online for',
+    state: 'Status',
+  },
   deployed: (when: string, by: string) => `Deployed ${when} by ${by}`,
   duration: 'Time online',
   online: 'online',

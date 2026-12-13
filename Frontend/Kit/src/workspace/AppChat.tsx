@@ -16,7 +16,7 @@ import { useOrigin } from '../site';
 import { Switch } from '../ui/ui';
 import { AppHeader } from './AppHeader';
 import { Attention } from './Attention';
-import { Composer } from './Composer';
+import { Composer } from '../agent/Composer';
 import { Notice } from './Notice';
 import { Asked, BuildAnswer, ChangeAnswer, type AppHand, type Following } from './Turns';
 import { activeState, describe, forget, keepTurn, remember, saidIn, touch, type KnownApp, type Turn } from './store';
@@ -555,7 +555,7 @@ export function AppChat({
               disabled={blocked || gone}
               field={field}
               attachments={agent?.offer.attachments ? attachments : null}
-              footer={
+              controls={
                 <>
                   <span className="flex items-center gap-2" title={online ? said.goOnlineOn : said.goOnlineOff}>
                     <Switch on={online} labelledBy="workspace-online" onToggle={toggleOnline} />
@@ -563,15 +563,14 @@ export function AppChat({
                   </span>
 
                   <AgentChoice choice={choice} />
-
-                  {agent?.available && (
-                    <span className={`ml-auto tabular-nums ${spent ? 'text-amber-600 dark:text-amber-400' : ''}`}>
-                      {spent
-                        ? said.noneLeft(reset)
-                        : said.left(agent.left, agent.perDay)}
-                    </span>
-                  )}
                 </>
+              }
+              aside={
+                agent?.available && (
+                  <span className={`tabular-nums text-xs ${spent ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                    {spent ? said.noneLeft(reset) : said.left(agent.left, agent.perDay)}
+                  </span>
+                )
               }
             />
           )}

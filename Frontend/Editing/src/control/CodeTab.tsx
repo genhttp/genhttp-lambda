@@ -6,18 +6,20 @@ import { decode, download } from '@genhttp-lambda/kit/bytes';
 import { CodeEditor } from '../components/CodeEditor';
 import { Diagnostics } from '../components/Diagnostics';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
-import { IconAlert, IconChevronDown, IconDownload, IconLayers, IconPlay, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconAlert, IconChevronDown, IconLayers, IconPlay, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { useEditorT } from '../i18n';
 import { languageFor } from '../grammars';
 import { CloneMenu } from './CloneMenu';
 import { useControl, type DataKind } from './context';
-import { sizeOf } from './FileBrowser';
+import { DownloadButton, FileLayout, FilePane, PageToggle, Picture, isMarkdown, sizeOf, type PageView } from './FileBrowser';
 import { FileGroup } from './FileGroup';
 import { ENTRY, areFilesDirty, imageType } from './fileRules';
 import { bytes, servesResources } from '@genhttp-lambda/kit/ui/format';
 import { Exposure } from './SummaryTab';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { Section, pill } from '@genhttp-lambda/kit/ui/ui';
+import { Markdown } from '../components/Markdown';
 import { useBeforeUnload } from './useBeforeUnload';
 import { isCompiled, isResource } from './written';
 
@@ -69,6 +71,12 @@ export function CodeTab({ onDirty }: { onDirty: (dirty: boolean) => void }) {
   const [built, setBuilt] = useState<'idle' | 'clean'>('idle');
   const [busy, setBusy] = useState<Busy>(null);
   const [reveal, setReveal] = useState<{ line: number; column: number; nonce: number }>();
+
+  /** What was read last: the version or the draft whose files are open - nothing until the first are in. */
+  const [ready, setReady] = useState<string | null>(null);
+
+  /** How a page of Markdown is shown here, where it is written: as written, unless asked to show it as it reads. */
+  const [page, setPage] = useState<PageView>('source');
 
   /** Whether the save dialog is open, and whether it deploys afterwards. */
   const [saving, setSaving] = useState<'save' | 'deploy' | null>(null);
@@ -133,6 +141,7 @@ export function CodeTab({ onDirty }: { onDirty: (dirty: boolean) => void }) {
         if (alive) {
           adopt(content.files);
           setLoaded(requested);
+          setReady(`version:${requested}`);
           setDiagnostics([]);
           setBuilt('idle');
         }
@@ -167,6 +176,7 @@ export function CodeTab({ onDirty }: { onDirty: (dirty: boolean) => void }) {
       }
 
       adopt(content.files);
+      setReady(`feature:${key}`);
       setHeld(content.feature.revision);
       setDiagnostics([]);
       setBuilt('idle');
@@ -422,6 +432,7 @@ export function CodeTab({ onDirty }: { onDirty: (dirty: boolean) => void }) {
 
   const binary = current?.encoding === 'base64';
   const image = binary ? imageType(active) : null;
+  const markdown = !binary && isMarkdown(active);
 
   return (
     <Section
@@ -513,64 +524,70 @@ export function CodeTab({ onDirty }: { onDirty: (dirty: boolean) => void }) {
       {!feature && requested == null ? (
         <p className="mx-4 text-sm text-slate-500 md:mx-0">{said.noVersion}</p>
       ) : (
-        <div className="mx-4 flex min-h-0 flex-1 flex-col gap-4 md:mx-0 lg:flex-row">
-          {/* on a phone the files sit above the editor, so they scroll on their own rather than push it out of reach */}
-          <nav aria-label={said.label} className="flex max-h-96 shrink-0 flex-col gap-5 overflow-y-auto lg:max-h-none lg:w-72">
-            <FileGroup
-              group="code"
-              title={said.codeGroup}
-              exposure={<Exposure open={false} why={said.codeWhy} />}
-              files={code}
-              active={active}
-              faulty={faulty}
-              editable={editable}
-              onSelect={setActive}
-              onChange={setFiles}
-              all={files}
-            />
+        /* until the first files are in, what would be an empty snippet says it is being read;
+           a version picked later keeps the one before on the screen until it is there */
+        ready === null ? (
+          <Loading className="mx-4 py-10 md:mx-0">{said.reading}</Loading>
+        ) : (
+        <div className="mx-4 flex min-h-0 flex-1 flex-col md:mx-0">
+          <FileLayout
+            label={said.label}
+            nav={
+              <>
+                <FileGroup
+                  group="code"
+                  title={said.codeGroup}
+                  exposure={<Exposure open={false} why={said.codeWhy} />}
+                  files={code}
+                  active={active}
+                  faulty={faulty}
+                  editable={editable}
+                  onSelect={setActive}
+                  onChange={setFiles}
+                  all={files}
+                />
 
-            <FileGroup
-              group="resources"
-              title={said.resources}
-              exposure={<Exposure open={serves} why={serves ? said.resourcesPublic : said.resourcesPrivate} />}
-              files={resources}
-              active={active}
-              faulty={faulty}
-              editable={editable}
-              onSelect={setActive}
-              onChange={setFiles}
-              all={files}
-            />
+                <FileGroup
+                  group="resources"
+                  title={said.resources}
+                  exposure={<Exposure open={serves} why={serves ? said.resourcesPublic : said.resourcesPrivate} />}
+                  files={resources}
+                  active={active}
+                  faulty={faulty}
+                  editable={editable}
+                  onSelect={setActive}
+                  onChange={setFiles}
+                  all={files}
+                />
 
-            <div className="space-y-2 border-t border-slate-200 pt-3 text-[12.5px] leading-relaxed text-slate-500 dark:border-ink-800">
-              {allowance != null && <p>{said.usage(bytes(total), bytes(allowance))}</p>}
-              <p className="flex items-start gap-2">
-                <IconLayers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                <span>
-                  {said.scope(opening('database'), opening('workspace'), opening('secrets'))}
-                </span>
-              </p>
-            </div>
-          </nav>
-
-          <div className="flex min-h-[24rem] min-w-0 flex-1 flex-col">
-            <div className="surface flex min-h-0 flex-1 flex-col">
-              <header className="flex items-center gap-3 border-b border-slate-200 px-3 py-2 dark:border-ink-800">
-                <span className="min-w-0 truncate font-mono text-[13px]" title={active}>{active}</span>
-                {current && <span className="text-xs text-slate-400">{bytes(sizeOf(current))}</span>}
-                {current && (
-                  <button
-                    type="button"
-                    onClick={() => download(active.split('/').pop()!, binary ? new Uint8Array(decode(current.code)) : new TextEncoder().encode(current.code))}
-                    className="ml-auto rounded-full p-1 text-slate-400 hover:bg-accent-500/10 hover:text-accent-500"
-                    title={said.download}
-                    aria-label={said.download}
-                  >
-                    <IconDownload className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </header>
-
+                <div className="space-y-2 border-t border-slate-200 pt-3 text-[12.5px] leading-relaxed text-slate-500 dark:border-ink-800">
+                  {allowance != null && <p>{said.usage(bytes(total), bytes(allowance))}</p>}
+                  <p className="flex items-start gap-2">
+                    <IconLayers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <span>
+                      {said.scope(opening('database'), opening('workspace'), opening('secrets'))}
+                    </span>
+                  </p>
+                </div>
+              </>
+            }
+          >
+            <FilePane
+              grow
+              name={active}
+              meta={current && bytes(sizeOf(current))}
+              tools={
+                current && (
+                  <>
+                    {markdown && <PageToggle shown={page} onShown={setPage} />}
+                    <DownloadButton
+                      name={active}
+                      onClick={() => download(active.split('/').pop()!, binary ? new Uint8Array(decode(current.code)) : new TextEncoder().encode(current.code))}
+                    />
+                  </>
+                )
+              }
+            >
               <div className="relative min-h-0 flex-1">
                 {/* one editor for every file, so switching swaps what it shows
                     rather than building it again - which is what made it jump */}
@@ -587,19 +604,26 @@ export function CodeTab({ onDirty }: { onDirty: (dirty: boolean) => void }) {
                   onDefinition={goToDefinition}
                 />
 
+                {/* a page as it reads, over the editor rather than instead of it, so
+                    going back to writing finds the cursor where it was */}
+                {markdown && page === 'preview' && (
+                  <div className="absolute inset-0 overflow-y-auto bg-white p-5 dark:bg-ink-900">
+                    <Markdown source={text} name={active} files={files} theme={control.theme}
+                              onOpen={(name) => files.some((file) => file.name === name) && setActive(name)} />
+                  </div>
+                )}
+
                 {binary && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white px-6 text-center dark:bg-ink-900">
                     {image ? (
-                      <div className="flex max-h-full items-center justify-center bg-[repeating-conic-gradient(#8881_0%_25%,transparent_0%_50%)] bg-[length:16px_16px] p-6">
-                        <img src={`data:${image};base64,${current.code}`} alt={active} className="max-h-[24rem] max-w-full" />
-                      </div>
+                      <Picture type={image} base64={current.code} name={active} className="max-h-[24rem]" />
                     ) : (
                       <p className="text-sm text-slate-500">{said.binary(bytes(sizeOf(current)))}</p>
                     )}
                   </div>
                 )}
               </div>
-            </div>
+            </FilePane>
 
             {showDiagnostics && (
               <div className="max-h-52 shrink-0 overflow-y-auto border-x border-b border-slate-200 dark:border-ink-800">
@@ -616,8 +640,9 @@ export function CodeTab({ onDirty }: { onDirty: (dirty: boolean) => void }) {
                 />
               </div>
             )}
-          </div>
+          </FileLayout>
         </div>
+        )
       )}
 
       <Dialog

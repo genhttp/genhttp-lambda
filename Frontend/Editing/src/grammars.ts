@@ -37,6 +37,7 @@ const GRAMMARS: Record<string, string> = {
   txt: 'plaintext',
   md: 'markdown',
   sh: 'shell',
+  sql: 'sql',
 };
 
 export function languageFor(name: string): string {

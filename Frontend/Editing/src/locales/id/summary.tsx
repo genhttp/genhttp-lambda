@@ -31,7 +31,6 @@ export const summary: EditorMessages['summary'] = {
   noDescription: 'Tanpa deskripsi',
   version: (version) => `Versi ${version}`,
   notOnline: 'belum online',
-  wanted: 'Permintaan',
   noVersions: 'Belum ada versi.',
   inProgress: 'Sedang dikerjakan',
   allFeatures: 'Semua draf',

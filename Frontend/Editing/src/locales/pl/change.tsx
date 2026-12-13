@@ -26,20 +26,6 @@ export const change: EditorMessages['change'] = {
   noneLeft: (time) => `Osiągnięto limit dzienny. Kolejne zapytania będzie można wysłać od ${time}.`,
   ideas: ['Popraw układ na telefonach', 'Dodaj tryb ciemny', 'Dopracuj wygląd'],
   fixLog: 'Napraw błędy z logu',
-  how: [
-    {
-      title: 'Czyta bieżący kontekst',
-      text: 'Analizuje kod i notatki z poprzednich zmian, aby istniejące funkcje nadal działały.',
-    },
-    {
-      title: 'Testuje w szkicu',
-      text: 'Pracuje w osobnej kopii podglądu, nie zakłócając działania aplikacji dla odwiedzających.',
-    },
-    {
-      title: 'Bezpiecznie udostępnia',
-      text: 'Udostępnia działające zmiany albo zapisuje szkic do sprawdzenia, z możliwością cofnięcia jednym kliknięciem.',
-    },
-  ],
   asked: 'Twoja prośba',
   goesOnline: 'trafi online po zakończeniu',
   review: 'zapisano jako szkic do sprawdzenia',

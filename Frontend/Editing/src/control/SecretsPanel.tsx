@@ -9,6 +9,7 @@ import { Snippet } from '../components/Snippet';
 import { useEditorT } from '../i18n';
 import { useControl } from './context';
 import { Ago } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /** What a secret may be called: the name of an environment variable, which is where an exported lambda reads it. */
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
@@ -64,9 +65,7 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
 
   if (!listing) {
     return (
-      <div className="flex items-center gap-2 text-sm text-slate-500">
-        <IconSpinner /> {t.files.reading}
-      </div>
+      <Loading>{t.files.reading}</Loading>
     );
   }
 

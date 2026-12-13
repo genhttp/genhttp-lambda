@@ -98,7 +98,9 @@ public static class LambdaQueryParser
             "changed" => LambdaOrder.Changed,
             "visited" => LambdaOrder.Visited,
             "key" => LambdaOrder.Key,
-            _ => throw LambdaException.Invalid($"There is no order '{value}'. There are: newest, oldest, changed, visited, key.")
+            "requests" => LambdaOrder.Requests,
+            "errors" => LambdaOrder.Errors,
+            _ => throw LambdaException.Invalid($"There is no order '{value}'. There are: newest, oldest, changed, visited, key, requests, errors.")
         };
     }
 

@@ -83,11 +83,14 @@ export interface DatabaseInfo {
 }
 
 /**
- * A value in a row: a number, text or nothing - an integer beyond what a
- * JavaScript number holds exactly as text, a long text cut short with its
- * length, bytes by their length.
+ * A value in a row: a number, a truth, text or nothing - an integer beyond
+ * what a JavaScript number holds exactly as text, a long text cut short with
+ * its length, bytes by their length.
  */
-export type DatabaseValue = null | number | string | { text: string; length: number } | { blob: number };
+export type DatabaseValue = null | number | boolean | string | { text: string; length: number } | { blob: number };
+
+/** A value as a row is changed with, or found by: what was read, or a text as typed. */
+export type RowValue = null | number | boolean | string;
 
 /** A page of the rows of a table. */
 export interface DatabaseRows {
@@ -176,8 +179,9 @@ export const dataCalls = {
   },
 
   /**
-   * The database of a lambda - or, given a feature, of its copy. Read only:
-   * what is in it is written by the lambda.
+   * The database of a lambda - or, given a feature, of its copy. What is in
+   * it is written by the lambda; its owner corrects or deletes one row at a
+   * time, found by its primary key as it was read.
    */
   database: {
     get: (privateKey: string, feature?: string | null) =>
@@ -192,6 +196,12 @@ export const dataCalls = {
 
       return request<DatabaseRows>(`${scope(privateKey, feature)}/database/tables/${encodeURIComponent(table)}?${query}`);
     },
+    /** Sets the columns given of the row the key finds: text as typed, which the database reads as the column's type. */
+    changeRow: (privateKey: string, table: string, row: { key: Record<string, RowValue>; values: Record<string, RowValue> }, feature?: string | null) =>
+      request<void>(`${scope(privateKey, feature)}/database/tables/${encodeURIComponent(table)}/rows`, { method: 'PATCH', body: JSON.stringify(row) }),
+    /** Deletes the row the key finds. */
+    deleteRow: (privateKey: string, table: string, key: Record<string, RowValue>, feature?: string | null) =>
+      request<void>(`${scope(privateKey, feature)}/database/tables/${encodeURIComponent(table)}/rows`, { method: 'DELETE', body: JSON.stringify({ key }) }),
   },
 
   /**

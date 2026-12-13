@@ -24,7 +24,12 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
 
     #region Functionality
 
-    public async ValueTask<LambdaPage> ListAsync(LambdaQuery query, int skip, int take, CancellationToken cancellation = default)
+    /// <param name="ranks">
+    /// An order the caller holds, by public key, the highest first - what is
+    /// counted in memory, which the database cannot order by.
+    /// </param>
+    public async ValueTask<LambdaPage> ListAsync(LambdaQuery query, int skip, int take, IReadOnlyDictionary<string, long>? ranks = null,
+                                                 CancellationToken cancellation = default)
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
@@ -47,9 +52,11 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
 
         var matched = await narrowed.CountAsync(cancellation);
 
-        var lambdas = await Order(narrowed, query.Order).Skip(skip)
-                                                        .Take(take)
-                                                        .ToListAsync(cancellation);
+        var lambdas = ranks != null
+            ? await RankedAsync(narrowed, ranks, skip, take, cancellation)
+            : await Order(narrowed, query.Order).Skip(skip)
+                                                .Take(take)
+                                                .ToListAsync(cancellation);
 
         var ids = lambdas.Select(l => l.Id).ToList();
 
@@ -232,6 +239,28 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
             default:
                 return query;
         }
+    }
+
+    /// <summary>
+    /// The page of the matched lambdas in the caller's order: the keys of all
+    /// of them, the newest first, ranked in memory - a sort that keeps the
+    /// order among equals - and then the page's lambdas read in full.
+    /// </summary>
+    private static async ValueTask<List<LambdaEntity>> RankedAsync(IQueryable<LambdaEntity> matched, IReadOnlyDictionary<string, long> ranks,
+                                                                   int skip, int take, CancellationToken cancellation)
+    {
+        var keys = await Order(matched, LambdaOrder.Newest).Select(l => l.PublicKey)
+                                                           .ToListAsync(cancellation);
+
+        var page = keys.OrderByDescending(key => ranks.GetValueOrDefault(key))
+                       .Skip(skip)
+                       .Take(take)
+                       .ToList();
+
+        var read = await matched.Where(l => page.Contains(l.PublicKey))
+                                .ToDictionaryAsync(l => l.PublicKey, cancellation);
+
+        return [.. page.Where(read.ContainsKey).Select(key => read[key])];
     }
 
     private static IQueryable<LambdaEntity> Order(IQueryable<LambdaEntity> query, LambdaOrder order) => order switch

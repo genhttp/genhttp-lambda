@@ -1,7 +1,8 @@
 /**
  * Who visits a lambda and how it answers them: its analytics, written down
- * and kept for days, and its traffic, counted in memory since the server
- * started.
+ * and kept for days. Its traffic, counted in memory since the server
+ * started, comes with the lambda (its overview's figures) and on the
+ * panel's page of it; the REST API keeps a route of its own for it.
  */
 
 import { request } from './client';
@@ -118,8 +119,6 @@ export interface LambdaActivity {
 }
 
 export const analyticsCalls = {
-  traffic: (privateKey: string) => request<LambdaTraffic>(`/lambdas/${privateKey}/traffic`),
-
   analytics: (privateKey: string, days?: number) =>
     request<LambdaAnalytics>(`/lambdas/${privateKey}/analytics${days ? `?days=${days}` : ''}`),
 

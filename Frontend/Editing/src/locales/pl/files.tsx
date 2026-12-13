@@ -35,4 +35,7 @@ export const files: EditorMessages['files'] = {
   missing: (name) => `W tej wersji nie ma pliku o nazwie ${name}.`,
   saved: 'zapisano',
   notText: 'Plik binarny. Pobierz go, aby sprawdzić jego zawartość.',
+  pageView: 'Pokaż stronę',
+  preview: 'Podgląd',
+  source: 'Markdown',
 };

@@ -17,7 +17,6 @@ export const frame = {
     versions: 'Versions',
     history: 'History',
     deployments: 'Deployments',
-    stats: 'Stats',
     /** Who visits the lambda - from where, to which pages, on what - once its owner switched it on. */
     analytics: 'Analytics',
     logs: 'Logs',

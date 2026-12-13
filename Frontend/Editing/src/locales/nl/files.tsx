@@ -35,4 +35,7 @@ export const files: EditorMessages['files'] = {
   missing: (name) => `Deze versie bevat geen bestand met de naam ${name}.`,
   saved: 'opgeslagen',
   notText: 'Binair bestand. Download het om de inhoud te bekijken.',
+  pageView: 'Toon de pagina',
+  preview: 'Voorbeeld',
+  source: 'Markdown',
 };

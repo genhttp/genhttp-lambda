@@ -1,15 +1,13 @@
 import { useState, type RefObject } from 'react';
 
-import { AttachedFiles } from '@genhttp-lambda/kit/agent/AttachedFiles';
+import { Composer } from '@genhttp-lambda/kit/agent/Composer';
 import { useAllowanceReset } from '@genhttp-lambda/kit/agent/useAllowanceReset';
-import { usePromptComposer } from '@genhttp-lambda/kit/agent/usePromptComposer';
 import { useRememberedOnline } from '@genhttp-lambda/kit/agent/useRememberedOnline';
 import type { AgentState, ChangeJob } from '@genhttp-lambda/kit/api';
 import { AgentChoice, type AgentChoiceState } from '@genhttp-lambda/kit/components/AgentChoice';
-import { IconAlert, IconDraft, IconPaperclip, IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconAlert, IconDraft } from '@genhttp-lambda/kit/components/Icons';
 import { useAttachments } from '@genhttp-lambda/kit/components/useAttachments';
 import { useLanguage, useT } from '@genhttp-lambda/kit/i18n';
-import { bytes } from '@genhttp-lambda/kit/ui/format';
 import { Switch } from '@genhttp-lambda/kit/ui/ui';
 import { useEditorT } from '../../i18n';
 import type { Control } from '../context';
@@ -18,10 +16,11 @@ import type { Control } from '../context';
  * The box a change is asked for in: what to change, in which draft, whether
  * it goes online once it works, and on what the agent makes it.
  *
- * A form rather than a chat - Enter is a new line, and Ctrl or ⌘ + Enter
- * sends, as the hint beside the button says. Growing with what is typed and
- * taking files pasted, dropped or picked is what every box for the agent does
- * (the kit's agent/usePromptComposer); this is how the editor draws it.
+ * The kit's box (agent/Composer), the one /build asks in, drawn square as
+ * the editor's panes are: Enter sends, the paper clip, the switch and the
+ * options are in the bar under the words, and while the agent works the
+ * button stops it - so a change is asked for the same way an app is. Which
+ * draft it goes into is the editor's own, above the box.
  */
 export function ChangeBox({
   control,
@@ -33,6 +32,9 @@ export function ChangeBox({
   target,
   answering,
   choice,
+  running,
+  stopping,
+  onStop,
 }: {
   control: Control;
   state: AgentState;
@@ -46,6 +48,11 @@ export function ChangeBox({
   /** The change whose question the next message answers, where the last one asked. */
   answering: ChangeJob | null;
   choice: AgentChoiceState;
+  /** Whether a change is under way, which the button stops rather than sending another. */
+  running: boolean;
+  stopping: boolean;
+  /** Asks whether to stop the change under way; nothing where the agent cannot be stopped. */
+  onStop?: () => void;
 }) {
   const t = useEditorT();
   const kit = useT();
@@ -73,7 +80,7 @@ export function ChangeBox({
   const ready = wanted.length >= 3 && !sending && !spent && room && choice.ready && !attachments.uploading;
 
   async function send() {
-    if (!ready) {
+    if (!ready || running) {
       return;
     }
 
@@ -101,22 +108,11 @@ export function ChangeBox({
     }
   }
 
-  const composer = usePromptComposer({
-    value: prompt,
-    attachments,
-    onSend: () => void send(),
-    sendsWith: 'mod-enter',
-    disabled: sending,
-    tallest: 320,
-    field,
-  });
-
-  const { policy } = composer;
-
   const problems = (control.summary?.recentProblems.length ?? 0) > 0;
   const ideas = problems ? [said.fixLog, ...said.ideas] : said.ideas;
 
-  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  // what going online means is said where the switch is, rather than under every box
+  const onlineMeans = control.simple ? (online ? plain.askOnline : plain.askDraft) : online ? said.goOnlineOn : said.goOnlineOff;
 
   return (
     <div>
@@ -145,67 +141,35 @@ export function ChangeBox({
         )}
       </div>
 
-      <div
-        {...composer.drop}
-        className="surface focus-within:border-accent-500 focus-within:ring-1 focus-within:ring-accent-500 dark:focus-within:border-accent-400 dark:focus-within:ring-accent-400"
-      >
-        <AttachedFiles attachments={attachments} className="px-3 pt-3" />
-
-        <textarea
-          {...composer.textarea}
-          id="change-prompt"
-          value={prompt}
-          onChange={(event) => onPrompt(event.target.value)}
-          rows={3}
-          disabled={sending}
-          placeholder={answering ? said.placeholderAnswer : said.placeholder}
-          className="block min-h-[5.5rem] w-full resize-none bg-transparent px-4 py-3 text-[15px] leading-relaxed outline-none placeholder:text-slate-400 disabled:opacity-60 dark:placeholder:text-slate-600"
-        />
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 px-3 py-2 dark:border-ink-800">
-          <div className="flex items-center gap-2" title={control.simple ? (online ? plain.askOnline : plain.askDraft) : online ? said.goOnlineOn : said.goOnlineOff}>
-            <Switch on={online} onToggle={toggleOnline} labelledBy="change-online" />
-            <span id="change-online" className="text-[13px] text-slate-600 dark:text-slate-400">
-              {said.goOnline}
+      <Composer
+        id="change-prompt"
+        frame="surface"
+        value={prompt}
+        onChange={onPrompt}
+        onSend={() => void send()}
+        onStop={onStop}
+        placeholder={answering ? said.placeholderAnswer : said.placeholder}
+        label={answering ? said.answering : said.label}
+        ready={ready}
+        busy={sending}
+        running={running}
+        stopping={stopping}
+        field={field}
+        attachments={attachments}
+        send={said.send}
+        controls={
+          <>
+            <span className="flex items-center gap-2" title={onlineMeans}>
+              <Switch on={online} onToggle={toggleOnline} labelledBy="change-online" />
+              <span id="change-online">{said.goOnline}</span>
             </span>
-          </div>
 
-          {policy && (
-            <>
-              {composer.picker}
-              <button
-                type="button"
-                onClick={composer.pick}
-                disabled={sending || composer.full}
-                title={kit.workspace.files.attachHint(policy.maxCount, bytes(policy.maxBytes))}
-                className="flex items-center gap-1.5 text-[13px] text-slate-600 hover:text-slate-900 disabled:opacity-40 dark:text-slate-400 dark:hover:text-slate-200"
-              >
-                <IconPaperclip className="h-4 w-4" />
-                {kit.workspace.files.attach}
-              </button>
-            </>
-          )}
-
-          <AgentChoice choice={choice} className="text-slate-600 dark:text-slate-400" />
-
-          <span className="ml-auto flex items-center gap-3">
-            <Allowance state={state} />
-            <span className="hidden text-xs text-slate-400 lg:inline">{mac ? '⌘ Enter' : 'Ctrl + Enter'}</span>
-          </span>
-
-          <button type="button" onClick={send} disabled={!ready} className="btn-primary !px-4 !py-1.5 text-[13px]">
-            {sending ? <IconSpinner className="h-3.5 w-3.5" /> : <IconSpark className="h-3.5 w-3.5" />}
-            {sending ? said.sending : said.send}
-          </button>
-        </div>
-      </div>
-
-      <p className="mt-2 text-xs text-slate-500">
-        {control.simple ? (online ? plain.askOnline : plain.askDraft) : online ? said.goOnlineOn : said.goOnlineOff}
-        {choice.guarded && ` ${said.unlimited}`}
-      </p>
-
-      {attachments.problem && <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">{attachments.problem}</p>}
+            <AgentChoice choice={choice} />
+          </>
+        }
+        aside={<Allowance state={state} />}
+        footer={choice.guarded ? said.unlimited : undefined}
+      />
 
       {!room && (
         <p className="mt-3 text-sm text-amber-600 dark:text-amber-400">{said.full(limit)}</p>
@@ -219,7 +183,7 @@ export function ChangeBox({
         </p>
       )}
 
-      {wanted === '' && !spent && (
+      {wanted === '' && !spent && !running && (
         <div className="mt-4 flex flex-wrap gap-1.5">
           {ideas.map((idea) => (
             <button

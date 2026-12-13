@@ -18,7 +18,8 @@ using Microsoft.EntityFrameworkCore;
 namespace GenHTTP.Lambda.Services.Databases;
 
 /// <summary>
-/// What the owner and the agents read of a lambda's database.
+/// What the owner and the agents read of a lambda's database, and the rows
+/// its owner corrects or removes.
 /// </summary>
 /// <remarks>
 /// What a database holds is asked of the database integration, which knows
@@ -44,6 +45,12 @@ public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> d
     /// says how long it was.
     /// </remarks>
     public const int MaxText = 2000;
+
+    /// <summary>
+    /// How long a row may take to change before the statement is stopped -
+    /// the lambda may be holding the table at the time.
+    /// </summary>
+    private const int Patience = 5;
 
     private readonly ConcurrentDictionary<(long LambdaId, int Version), bool> _uses = [];
 
@@ -88,6 +95,21 @@ public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> d
         return await Offload.Run(() => RowsOfAsync(lambdaId, featureId, name, Math.Max(0, offset), Math.Clamp(limit, 1, MaxLimit), order, descending, cancellation),
                                  cancellation);
     }
+
+    public async ValueTask ChangeRowAsync(string privateKey, string table, IReadOnlyDictionary<string, object?> key, IReadOnlyDictionary<string, object?> values,
+                                          string? feature = null, CancellationToken cancellation = default)
+    {
+        if (values.Count == 0)
+        {
+            throw LambdaException.Invalid("Name at least one column to change.");
+        }
+
+        await WriteAsync(privateKey, feature, table, key, values, cancellation);
+    }
+
+    public ValueTask DeleteRowAsync(string privateKey, string table, IReadOnlyDictionary<string, object?> key, string? feature = null,
+                                    CancellationToken cancellation = default)
+        => WriteAsync(privateKey, feature, table, key, null, cancellation);
 
     /// <summary>
     /// Whether code calls <c>Database.GetConnectionAsync()</c>, or
@@ -295,15 +317,162 @@ public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> d
 
     #endregion
 
+    #region Changing
+
+    /// <summary>
+    /// Changes or deletes one row, where the owner may change the lambda and
+    /// its database is on.
+    /// </summary>
+    /// <param name="values">What to set, or nothing to delete the row</param>
+    private async ValueTask WriteAsync(string privateKey, string? feature, string table, IReadOnlyDictionary<string, object?> key,
+                                       IReadOnlyDictionary<string, object?>? values, CancellationToken cancellation)
+    {
+        var (lambdaId, featureId) = await ResolveAsync(privateKey, feature, cancellation, editable: true);
+
+        var (enabled, _) = await StateAsync(lambdaId, cancellation);
+
+        if (!enabled)
+        {
+            throw LambdaException.Conflict(DataKinds.DatabaseOff);
+        }
+
+        var name = table ?? string.Empty;
+
+        // the catalog and the statement are the lambda's database's, which a
+        // database that answers at once runs on the thread they are sent on
+        await Offload.Run(() => WriteRowAsync(lambdaId, featureId, name, key, values, cancellation), cancellation);
+    }
+
+    private async Task WriteRowAsync(long lambdaId, long? featureId, string table, IReadOnlyDictionary<string, object?> key,
+                                     IReadOnlyDictionary<string, object?>? values, CancellationToken cancellation)
+    {
+        await using var connection = await vault.OpenForWritingAsync(lambdaId, featureId, cancellation);
+
+        var found = (await provider.TablesAsync(connection, cancellation)).FirstOrDefault(t => t.Name == table)
+                 ?? throw LambdaException.NotFound($"There is no table called '{table}'.");
+
+        if (found.View)
+        {
+            throw LambdaException.Invalid($"'{table}' is a view: what it shows is changed in the tables it reads.");
+        }
+
+        var columns = await provider.ColumnsAsync(connection, table, cancellation);
+
+        if (IsChangelog(table, [.. columns.Select(c => new DatabaseColumn(c.Name, c.Type, c.NotNull, c.PrimaryKey, c.Default))]))
+        {
+            throw LambdaException.Invalid($"'{table}' is the history Evolve keeps of the migrations it applied, which only a migration changes.");
+        }
+
+        var keys = columns.Where(c => c.PrimaryKey).ToList();
+
+        if (keys.Count == 0)
+        {
+            throw LambdaException.Invalid($"The table '{table}' has no primary key, so one of its rows cannot be told from another.");
+        }
+
+        if (key.Count != keys.Count || keys.Any(k => !key.ContainsKey(k.Name)))
+        {
+            throw LambdaException.Invalid($"A row of '{table}' is found by {string.Join(", ", keys.Select(k => k.Name))}: name each of them, and nothing else.");
+        }
+
+        if (key.Values.Any(v => v == null))
+        {
+            throw LambdaException.Invalid("A row is found by the values of its key, which are never empty.");
+        }
+
+        // a column to set is one the table has, never text taken from the
+        // request and put into SQL - and never one of the key, which is what
+        // tells the row apart and what other tables may point to
+        var set = new List<DatabaseColumnInfo>();
+
+        foreach (var column in values?.Keys ?? [])
+        {
+            var known = columns.FirstOrDefault(c => c.Name == column)
+                     ?? throw LambdaException.Invalid($"The table '{table}' has no column called '{column}'.");
+
+            if (known.PrimaryKey)
+            {
+                throw LambdaException.Invalid($"'{column}' is part of the key of the row, which stays as it is.");
+            }
+
+            set.Add(known);
+        }
+
+        await using var transaction = await connection.BeginTransactionAsync(cancellation);
+
+        await using var command = connection.CreateCommand();
+
+        command.Transaction = transaction;
+        command.CommandTimeout = Patience;
+
+        var where = string.Join(" AND ", keys.Select((k, i) => $"{provider.Quote(k.Name)} = {provider.Bind($"@key{i}", k)}"));
+
+        for (var i = 0; i < keys.Count; i++)
+        {
+            Add(command, $"@key{i}", key[keys[i].Name]!);
+        }
+
+        if (values == null)
+        {
+            command.CommandText = $"DELETE FROM {provider.Quote(table)} WHERE {where}";
+        }
+        else
+        {
+            var assignments = string.Join(", ", set.Select((c, i) => $"{provider.Quote(c.Name)} = {provider.Bind($"@value{i}", c)}"));
+
+            for (var i = 0; i < set.Count; i++)
+            {
+                Add(command, $"@value{i}", values[set[i].Name] ?? DBNull.Value);
+            }
+
+            command.CommandText = $"UPDATE {provider.Quote(table)} SET {assignments} WHERE {where}";
+        }
+
+        int affected;
+
+        try
+        {
+            affected = await command.ExecuteNonQueryAsync(cancellation);
+        }
+        catch (DbException e)
+        {
+            // what the database refused - a value it cannot read as the
+            // column's type, a column that may not be empty, a value another
+            // row has - is the owner's to know, in its words
+            throw LambdaException.Invalid($"The database refused it: {e.Message}");
+        }
+
+        if (affected != 1)
+        {
+            // a key that is not one in fact - a table whose key the database
+            // does not hold it to - changes nothing rather than several rows
+            await transaction.RollbackAsync(cancellation);
+
+            throw affected == 0
+                ? LambdaException.NotFound("The row is not there any more: it was changed or deleted since it was read.")
+                : LambdaException.Conflict($"The key of the row is shared by {affected} rows, so none of them was changed.");
+        }
+
+        await transaction.CommitAsync(cancellation);
+    }
+
+    #endregion
+
     #region Helpers
 
-    private async ValueTask<(long LambdaId, long? FeatureId)> ResolveAsync(string privateKey, string? feature, CancellationToken cancellation)
+    /// <param name="editable">Whether it is about to be changed, which is refused for a demo and a blocked lambda</param>
+    private async ValueTask<(long LambdaId, long? FeatureId)> ResolveAsync(string privateKey, string? feature, CancellationToken cancellation, bool editable = false)
     {
         if (!string.IsNullOrWhiteSpace(feature))
         {
-            var (lambdaId, featureId) = await features.RequireAsync(privateKey, feature, false, cancellation);
+            var (lambdaId, featureId) = await features.RequireAsync(privateKey, feature, editable, cancellation);
 
             return (lambdaId, featureId);
+        }
+
+        if (editable)
+        {
+            return (await meta.RequireEditableAsync(privateKey, cancellation), null);
         }
 
         return (await meta.GetIdAsync(privateKey, cancellation) ?? throw LambdaException.NotFound("This lambda does not exist (or has been deleted)."), null);

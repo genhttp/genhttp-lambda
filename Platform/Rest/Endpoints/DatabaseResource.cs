@@ -1,17 +1,26 @@
 using GenHTTP.Api.Content.Documentation;
 using GenHTTP.Api.Protocol;
 
+using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Rest.Infrastructure;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Services.Databases;
+using GenHTTP.Lambda.Services.Features;
+using GenHTTP.Lambda.Services.Meta;
 
+using GenHTTP.Modules.Reflection;
 using GenHTTP.Modules.Webservices;
+
+using Microsoft.Extensions.Logging;
 
 namespace GenHTTP.Lambda.Rest;
 
 /// <remarks>
-/// Reading only: what is in the database is written by the lambda, and a
-/// change to the records is a change to the app.
+/// What is in the database is written by the lambda, and how it keeps it is
+/// the app's. Its owner corrects or deletes a row of a table here, one at a
+/// time, found by its primary key - as they would correct a file of the
+/// workspace. A run of the installation's agent may not: what a record holds
+/// is the owner's, and the agent changes the app.
 /// </remarks>
 [Tag(ApiDocumentation.Database)]
 [Summary("The database of a lambda, read as its owner reads it: its tables, and the records in them.")]
@@ -19,14 +28,16 @@ namespace GenHTTP.Lambda.Rest;
          Every lambda may have a database of its own, which its code reaches with `Database.GetConnectionAsync()` - whichever
          database the installation keeps it in (`GET /admin/integrations` tells its operator). Its schema is made
          by migrations the lambda ships in `resources/migrations/`, applied as it starts; its records are written by the
-         lambda. This API only reads it - there is no way to change a record from outside the lambda.
+         lambda. This API reads it, and lets its owner correct or delete a row of a table, one at a time, found by its
+         primary key - never a view, the history of the migrations or a key. How the app keeps its records is changed by a
+         version of the app.
 
          It is data: every version reads the same database, deploying and rolling back leave it alone, and a feature works on
          a copy of it, read below `…/features/{feature}/database`. It is off until it is switched on
          (`PUT /lambdas/{privateKey}/data/database`), which makes it empty. Switching it off deletes it.
          """)]
 [Response(ResponseStatus.NotFound, ApiDocumentation.NoLambda, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
-public sealed class DatabaseResource(IDatabaseService databases)
+public sealed class DatabaseResource(IDatabaseService databases, ILambdaLookup meta, IFeatureService features, ILogger<DatabaseResource> logger)
 {
 
     #region The lambda's
@@ -61,6 +72,44 @@ public sealed class DatabaseResource(IDatabaseService databases)
                                                       [Summary("Whether the order is reversed - newest, or highest, first - which it is unless this is `false`")] bool descending = true)
         => Describe(await databases.ReadAsync(privateKey, table, offset, limit, order, descending));
 
+    [ResourceMethod(Method.Patch, "lambdas/:privateKey/database/tables/:table/rows")]
+    [Summary("Changes a row of a table")]
+    [Remarks(RowChange)]
+    [Response(ResponseStatus.NoContent, "Changed. There is no body.")]
+    [Response(ResponseStatus.BadRequest, RowRefused, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.NotFound, "No lambda has this editor key, its database has no such table, or no row has this key.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Conflict, "The database is switched off.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Forbidden, ApiDocumentation.Demo, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    public async ValueTask ChangeRow([Summary(ApiDocumentation.PrivateKey)] string privateKey,
+                                     [Summary("The name of the table, encoded as one segment")] string table,
+                                     RowChangeRequest request, IRequest call)
+    {
+        AgentRequests.OwnersOnly(call, "change records");
+
+        await databases.ChangeRowAsync(privateKey, table, RowValues.Of(request.Key), RowValues.Of(request.Values));
+
+        logger.LogInformation("Changed a row of table {Table} of lambda {Lambda}", table, await meta.PublicKeyOfAsync(privateKey));
+    }
+
+    [ResourceMethod(Method.Delete, "lambdas/:privateKey/database/tables/:table/rows")]
+    [Summary("Deletes a row of a table")]
+    [Remarks(RowDelete)]
+    [Response(ResponseStatus.NoContent, ApiDocumentation.Deleted)]
+    [Response(ResponseStatus.BadRequest, RowRefused, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.NotFound, "No lambda has this editor key, its database has no such table, or no row has this key.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Conflict, "The database is switched off.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Forbidden, ApiDocumentation.Demo, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    public async ValueTask DeleteRow([Summary(ApiDocumentation.PrivateKey)] string privateKey,
+                                     [Summary("The name of the table, encoded as one segment")] string table,
+                                     RowKeyRequest request, IRequest call)
+    {
+        AgentRequests.OwnersOnly(call, "delete records");
+
+        await databases.DeleteRowAsync(privateKey, table, RowValues.Of(request.Key));
+
+        logger.LogInformation("Deleted a row of table {Table} of lambda {Lambda}", table, await meta.PublicKeyOfAsync(privateKey));
+    }
+
     #endregion
 
     #region A feature's copy
@@ -89,6 +138,71 @@ public sealed class DatabaseResource(IDatabaseService databases)
                                                                [Summary("How many rows to answer with, 1 to 200")] int limit = 50,
                                                                [Summary("Whether the order is reversed, which it is unless this is `false`")] bool descending = true)
         => Describe(await databases.ReadAsync(privateKey, table, offset, limit, order, descending, feature));
+
+    [ResourceMethod(Method.Patch, "lambdas/:privateKey/features/:feature/database/tables/:table/rows")]
+    [Summary("Changes a row of a feature's database")]
+    [Remarks("As for the lambda's own database; the change stays with the copy, which merging the feature throws away.")]
+    [Response(ResponseStatus.NoContent, "Changed. There is no body.")]
+    [Response(ResponseStatus.BadRequest, RowRefused, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.NotFound, "No lambda has this editor key, it has no such feature, the copy has no such table, or no row has this key.",
+              Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Conflict, "The lambda's database is switched off.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Forbidden, ApiDocumentation.Demo, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    public async ValueTask ChangeRowOfFeature([Summary(ApiDocumentation.PrivateKey)] string privateKey,
+                                              [Summary(ApiDocumentation.Feature)] string feature,
+                                              [Summary("The name of the table, encoded as one segment")] string table,
+                                              RowChangeRequest request, IRequest call)
+    {
+        AgentRequests.OwnersOnly(call, "change records");
+
+        await databases.ChangeRowAsync(privateKey, table, RowValues.Of(request.Key), RowValues.Of(request.Values), feature);
+
+        logger.LogInformation("Changed a row of table {Table} of feature '{Feature}' of lambda {Lambda}",
+                              table, await features.NameOfAsync(privateKey, feature), await meta.PublicKeyOfAsync(privateKey));
+    }
+
+    [ResourceMethod(Method.Delete, "lambdas/:privateKey/features/:feature/database/tables/:table/rows")]
+    [Summary("Deletes a row of a feature's database")]
+    [Remarks("As for the lambda's own database; the copy is what loses it.")]
+    [Response(ResponseStatus.NoContent, ApiDocumentation.Deleted)]
+    [Response(ResponseStatus.BadRequest, RowRefused, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.NotFound, "No lambda has this editor key, it has no such feature, the copy has no such table, or no row has this key.",
+              Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Conflict, "The lambda's database is switched off.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Forbidden, ApiDocumentation.Demo, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    public async ValueTask DeleteRowOfFeature([Summary(ApiDocumentation.PrivateKey)] string privateKey,
+                                              [Summary(ApiDocumentation.Feature)] string feature,
+                                              [Summary("The name of the table, encoded as one segment")] string table,
+                                              RowKeyRequest request, IRequest call)
+    {
+        AgentRequests.OwnersOnly(call, "delete records");
+
+        await databases.DeleteRowAsync(privateKey, table, RowValues.Of(request.Key), feature);
+
+        logger.LogInformation("Deleted a row of table {Table} of feature '{Feature}' of lambda {Lambda}",
+                              table, await features.NameOfAsync(privateKey, feature), await meta.PublicKeyOfAsync(privateKey));
+    }
+
+    #endregion
+
+    #region Documentation
+
+    private const string RowChange = """
+        Sets the columns named to the values given, in the row found by its primary key - each column of the key with the value
+        it was read with. A text is read by the database as the type of its column; send a number or `true` as it was read.
+        Only the columns sent change; a column of the key does not. A table without a primary key, a view and the history of
+        the migrations are not changed. The change runs through the connection the lambda gets, kept to its database and its
+        room, and is refused unless it changes exactly that one row.
+        """;
+
+    private const string RowDelete = """
+        Deletes the row found by its primary key - each column of the key with the value it was read with. The body names the
+        key, as for a change. Refused unless it deletes exactly that one row; a row other tables point to is refused where the
+        database keeps them to it.
+        """;
+
+    private const string RowRefused = "The table cannot be changed by hand, the key is not the table's, a column is unknown or of the key, a value is "
+                                    + "an object or a list, or the database refused the value - with its words. Nothing was changed.";
 
     #endregion
 

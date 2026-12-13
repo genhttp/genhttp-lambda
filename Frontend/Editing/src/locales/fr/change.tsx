@@ -28,20 +28,6 @@ export const change: EditorMessages['change'] = {
   noneLeft: (time) => `Limite quotidienne atteinte. Vous pourrez envoyer de nouvelles demandes à partir de ${time}.`,
   ideas: ['Améliorer l’affichage sur mobile', 'Ajouter un mode sombre', 'Peaufiner le design'],
   fixLog: 'Corriger les erreurs des logs',
-  how: [
-    {
-      title: 'Analyse l’existant',
-      text: 'Examine votre code et les notes de modifications précédentes afin que les fonctionnalités existantes continuent de fonctionner.',
-    },
-    {
-      title: 'Teste dans un brouillon',
-      text: 'Travaille sur une copie d’aperçu séparée pour ne jamais perturber vos visiteurs.',
-    },
-    {
-      title: 'Met en ligne en toute sécurité',
-      text: 'Met en ligne les modifications qui fonctionnent ou enregistre un brouillon à vérifier, avec retour arrière en un clic.',
-    },
-  ],
   asked: 'Votre demande',
   goesOnline: 'mise en ligne à la fin',
   review: 'enregistrée comme brouillon à vérifier',

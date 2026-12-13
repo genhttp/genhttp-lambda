@@ -31,7 +31,6 @@ export const summary: EditorMessages['summary'] = {
   noDescription: '説明なし',
   version: (version) => `バージョン${version}`,
   notOnline: 'まだオンラインではありません',
-  wanted: '依頼内容',
   noVersions: 'まだバージョンはありません。',
   inProgress: '作業中',
   allFeatures: 'すべての下書き',

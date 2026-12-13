@@ -409,6 +409,13 @@ internal sealed class PostgreSqlDatabaseProvider : IDatabaseProvider
 
     public string Quote(string name) => PostgreSqlNames.Quote(name);
 
+    /// <remarks>
+    /// PostgreSQL refuses a text for a column of another type, in what is set
+    /// and in what a row is found by, so the value is cast to the column's
+    /// type - as <c>format_type</c> wrote it, which is PostgreSQL's spelling.
+    /// </remarks>
+    public string Bind(string parameter, DatabaseColumnInfo column) => $"CAST({parameter} AS {column.Type})";
+
     #endregion
 
     #region Keeping it in shape

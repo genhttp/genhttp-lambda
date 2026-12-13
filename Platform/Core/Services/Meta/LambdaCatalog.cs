@@ -199,7 +199,11 @@ public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, 
     }
 
     public ValueTask<LambdaPage> ListAsync(LambdaQuery query, int skip = 0, int take = int.MaxValue, CancellationToken cancellation = default)
-        => listing.ListAsync(query, skip, take, cancellation);
+        => listing.ListAsync(query, skip, take, null, cancellation);
+
+    public ValueTask<LambdaPage> ListRankedAsync(LambdaQuery query, IReadOnlyDictionary<string, long> ranks, int skip = 0, int take = int.MaxValue,
+                                                 CancellationToken cancellation = default)
+        => listing.ListAsync(query, skip, take, ranks, cancellation);
 
     public async ValueTask<LambdaUses> GetUsesAsync(string privateKey, CancellationToken cancellation = default)
     {

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ApiError, api, refusedToken, type AddressBlock, type AddressBlockListing } from '@genhttp-lambda/kit/api';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
 import { IconSpinner, IconTrash } from '@genhttp-lambda/kit/components/Icons';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Ago, Empty, Section } from '@genhttp-lambda/kit/ui/ui';
 import type { Access } from './context';
@@ -90,7 +91,7 @@ export function BlocksSection({ access }: { access: Access }) {
         failure ? (
           <p className="text-sm text-slate-500">{failure}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-slate-500"><IconSpinner /> Loading blocked addresses…</div>
+          <Loading>Loading blocked addresses…</Loading>
         )
       ) : blocks.length === 0 ? (
         <Empty>No IP addresses are currently blocked. You can block editor addresses when blocking a lambda.</Empty>

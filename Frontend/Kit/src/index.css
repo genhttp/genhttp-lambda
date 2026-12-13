@@ -510,3 +510,17 @@ html.dark .hljs .hljs-deletion { color: #f28b82; }
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }
 }
+
+/*
+ * Something being read (Loading.tsx): hidden for the first quarter of a
+ * second, then faded in. An answer that comes sooner replaces it unseen, so
+ * a quick page never flickers a spinner; a slow one says it is waiting.
+ * Kept for those who ask for less motion: it does not move, it appears.
+ */
+@keyframes loading {
+  from { opacity: 0; }
+}
+
+.loading {
+  animation: loading 0.2s ease-out 0.25s backwards;
+}

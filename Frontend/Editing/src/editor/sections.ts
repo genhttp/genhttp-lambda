@@ -2,7 +2,7 @@ import type { LambdaSummary } from '@genhttp-lambda/kit/api';
 import { DATA_KINDS, kindOf, type DataKind, type FeatureView } from '../control/context';
 
 export type SectionId =
-  | 'overview' | 'docs' | 'change' | 'features' | 'code' | 'tests' | DataKind | 'versions' | 'deployments' | 'stats' | 'analytics'
+  | 'overview' | 'docs' | 'change' | 'features' | 'code' | 'tests' | DataKind | 'versions' | 'deployments' | 'analytics'
   | 'logs' | 'showcase' | 'source' | 'domain' | 'history' | 'connectivity';
 
 /*
@@ -10,9 +10,12 @@ export type SectionId =
  * built from - and the old address of the code itself, so a link kept from
  * before still opens what it showed. The data was one section too, its kinds
  * picked from pills: /data/{kind} is the section of that kind now, and /data
- * the first one the lambda keeps (see dataAtKind).
+ * the first one the lambda keeps (see dataAtKind). The figures counted in
+ * memory since the server started were a section of their own, Stats: who
+ * visits is Analytics now, and the overview keeps the few counts that say
+ * whether the app is working.
  */
-export const MOVED: Record<string, SectionId> = { edit: 'code', files: 'code', build: 'code' };
+export const MOVED: Record<string, SectionId> = { edit: 'code', files: 'code', build: 'code', stats: 'analytics' };
 
 export type GroupId = 'develop' | 'program' | 'run' | 'sharing';
 
@@ -43,7 +46,7 @@ export const GROUPS: { id: GroupId | null; sections: SectionId[] }[] = [
   { id: 'sharing', sections: ['showcase', 'source', 'domain'] },
   { id: 'develop', sections: ['change', 'features', 'code', 'tests'] },
   { id: 'program', sections: ['versions', ...DATA_KINDS] },
-  { id: 'run', sections: ['deployments', 'connectivity', 'stats', 'analytics', 'logs'] },
+  { id: 'run', sections: ['deployments', 'connectivity', 'analytics', 'logs'] },
 ];
 
 export const SECTIONS: SectionId[] = GROUPS.flatMap((group) => group.sections);
@@ -70,8 +73,7 @@ export const WRITABLE = ['code', 'docs', 'tests'];
  * was asked, which is worth checking - and Change after that, since asking
  * for one is what the simple view is for. Its tests are not there: they are
  * the agent's to keep and to run. Nothing that is about the code - its
- * files, its deployments, its log - and not the figures either, which the
- * overview sums up in the two that matter. The versions are there, as the
+ * files, its deployments, its log. The versions are there, as the
  * history: the changes the app went through and a way back to any of them,
  * without the files to compare. Each kind of data is there once the app
  * keeps something in it - its records, what it saved, the keys it uses or
@@ -80,8 +82,7 @@ export const WRITABLE = ['code', 'docs', 'tests'];
  * showcase: it is the owner's to decide whoever built the app, and said in
  * the same words in both views. And who visits it, after how people find it:
  * an owner who never reads the code wants to know who comes as much as one
- * who does - it is about the audience, not the program, so unlike the
- * figures it is in both.
+ * who does - it is about the audience, not the program, so it is in both.
  */
 export const SIMPLE_SECTIONS: SectionId[] = ['overview', 'docs', 'change', 'features', 'history', ...DATA_KINDS, 'showcase', 'source', 'domain', 'analytics'];
 

@@ -32,7 +32,6 @@ export const summary: EditorMessages['summary'] = {
   noDescription: 'Sans description',
   version: (version) => `Version ${version}`,
   notOnline: 'pas encore en ligne',
-  wanted: 'Demande',
   noVersions: 'Aucune version pour l’instant.',
   inProgress: 'En cours',
   allFeatures: 'Tous les brouillons',

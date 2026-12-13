@@ -196,8 +196,10 @@ export function EditorSidebar({
           own, under the lambda: it stays where it is as the page moves, and
           the last of them would otherwise be out of reach until the page
           was read to its end. As tall as the window below the site's bar,
-          which is 3.75rem high. */}
-      <aside className="shrink-0 border-b border-slate-200 dark:border-ink-800 md:sticky md:top-0 md:flex md:max-h-[calc(100dvh-3.75rem)] md:w-56 md:flex-col md:self-start md:border-b-0">
+          which is 3.75rem high. Above the section beside it, so its menu
+          opens over what the section positions (a pill, the code) rather
+          than under it, and below the site's bar and the dialogs. */}
+      <aside className="relative z-20 shrink-0 border-b border-slate-200 dark:border-ink-800 md:sticky md:top-0 md:flex md:max-h-[calc(100dvh-3.75rem)] md:w-56 md:flex-col md:self-start md:border-b-0">
         <div className="px-4 pb-3 pt-4 md:px-3 md:pt-6">
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">

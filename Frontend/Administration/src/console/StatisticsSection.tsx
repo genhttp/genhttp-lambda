@@ -233,7 +233,7 @@ export function StatisticsSection({ access }: { access: Access }) {
           )}
         </div>
 
-        <Card title="Busiest lambdas (since restart)" hint="In-memory request counts since the last server restart." more={{ to: '/admin/server', label: 'Server' }}>
+        <Card title="Busiest lambdas (since restart)" hint="In-memory request counts since the last server restart." more={{ to: '/admin/lambdas?sort=requests', label: 'All lambdas' }}>
           {activity === null ? (
             <Reading what="traffic" />
           ) : (

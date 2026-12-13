@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } f
 
 import { ApiError, refusedToken, api, type AdminLimits, type TierLimits } from '@genhttp-lambda/kit/api';
 import { IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Section } from '@genhttp-lambda/kit/ui/ui';
 import type { Access } from './context';
@@ -232,9 +233,7 @@ export function LimitsSection({ access }: { access: Access }) {
         error !== null ? (
           <p className="text-sm text-red-500">{error}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <IconSpinner /> Loading limits…
-          </div>
+          <Loading>Loading limits…</Loading>
         )
       ) : (
         <form

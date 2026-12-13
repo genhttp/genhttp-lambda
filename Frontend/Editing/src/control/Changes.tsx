@@ -31,7 +31,7 @@ const kindOf = (name: string): Kind => (isResource(name) ? 'resources' : 'code')
  * one list in which the one is found among the other. Otherwise they stay in
  * the order the version has them.
  */
-export function ChangeList({ before, after, theme, empty, folded = false }: {
+export function ChangeList({ before, after, theme, empty, folded = false, onOpen, selected }: {
   before: LambdaFile[];
   after: LambdaFile[];
   theme: Theme;
@@ -39,6 +39,14 @@ export function ChangeList({ before, after, theme, empty, folded = false }: {
   empty: string;
   /** Whether every file starts closed, where the lines are there for whoever wants them rather than the point of the page. */
   folded?: boolean;
+  /**
+   * Where a file's lines are shown somewhere else - the comparison of two
+   * versions, which has room for them: the list only names the files, and
+   * picking one says so.
+   */
+  onOpen?: (name: string) => void;
+  /** The file whose lines are shown beside the list, where they are. */
+  selected?: string | null;
 }) {
   const said = useEditorT().versions;
 
@@ -76,11 +84,14 @@ export function ChangeList({ before, after, theme, empty, folded = false }: {
             <li>
               <button
                 type="button"
-                onClick={() => setShown((was) => (was === diff.name ? null : diff.name))}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-ink-850"
-                aria-expanded={shown === diff.name}
+                onClick={() => (onOpen ? onOpen(diff.name) : setShown((was) => (was === diff.name ? null : diff.name)))}
+                className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm ${
+                  onOpen && selected === diff.name ? 'bg-accent-500/10 text-accent-700 dark:text-accent-400' : 'hover:bg-slate-50 dark:hover:bg-ink-850'
+                }`}
+                aria-expanded={onOpen ? undefined : shown === diff.name}
+                aria-current={onOpen && selected === diff.name ? 'true' : undefined}
               >
-                <span className="min-w-0 flex-1 truncate font-mono text-[13px]">
+                <span className="min-w-0 flex-1 truncate font-mono text-[13px]" title={diff.name}>
                   {diff.name}
                   {diff.status !== 'changed' && <span className="ml-2 font-sans text-xs text-slate-500">{said.status[diff.status]}</span>}
                 </span>
@@ -92,7 +103,7 @@ export function ChangeList({ before, after, theme, empty, folded = false }: {
                 )}
               </button>
 
-              {shown === diff.name && (
+              {!onOpen && shown === diff.name && (
                 <Patch
                   diff={diff}
                   before={before.find((f) => f.name === diff.name)?.code ?? ''}
@@ -145,7 +156,8 @@ function useColoured(code: string, language: string, theme: Theme): string[] | n
 /** Prose, whose lines are paragraphs: wrapped to be read, where code keeps its lines as they are. */
 const PROSE = /\.(md|markdown|txt)$/i;
 
-function Patch({ diff, before, after, theme }: { diff: FileDiff; before: string; after: string; theme: Theme }) {
+/** The lines of a file that changed, each side coloured by its grammar - in a list, or in a pane of its own (tall). */
+export function Patch({ diff, before, after, theme, tall = false }: { diff: FileDiff; before: string; after: string; theme: Theme; tall?: boolean }) {
   const said = useEditorT().versions;
   const language = languageFor(diff.name);
   const wrap = PROSE.test(diff.name);
@@ -154,14 +166,14 @@ function Patch({ diff, before, after, theme }: { diff: FileDiff; before: string;
 
   if (diff.binary || !diff.hunks) {
     return (
-      <p className="border-t border-slate-200 px-3 py-2 text-xs text-slate-500 dark:border-ink-800">
+      <p className={`px-3 py-2 text-xs text-slate-500 ${tall ? '' : 'border-t border-slate-200 dark:border-ink-800'}`}>
         {diff.binary ? said.binary : said.tooLarge}
       </p>
     );
   }
 
   return (
-    <div className="max-h-[28rem] overflow-auto border-t border-slate-200 dark:border-ink-800">
+    <div className={tall ? 'min-h-0 flex-1 overflow-auto' : 'max-h-[28rem] overflow-auto border-t border-slate-200 dark:border-ink-800'}>
       <table className="w-full border-collapse font-mono text-[12.5px] leading-5">
         <tbody>
           {diff.hunks.map((hunk, h) => (

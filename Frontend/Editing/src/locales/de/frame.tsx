@@ -14,7 +14,6 @@ export const frame: EditorMessages['frame'] = {
     versions: 'Versionen',
     history: 'Verlauf',
     deployments: 'Deployments',
-    stats: 'Statistik',
     analytics: 'Analyse',
     logs: 'Logs',
     connectivity: 'Konnektivität',

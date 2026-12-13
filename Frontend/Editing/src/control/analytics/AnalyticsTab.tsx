@@ -8,6 +8,7 @@ import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { useLanguage } from '@genhttp-lambda/kit/i18n';
 import { tagOf } from '@genhttp-lambda/kit/i18n/languages';
 import { Section, Switch, pill } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useEditorT } from '../../i18n';
 import { useControl } from '../context';
 import { Agents, Breakdown, Countries, Crawler } from './Breakdowns';
@@ -154,7 +155,7 @@ export function AnalyticsTab() {
         {failure ? (
           <p className="text-sm text-red-500">{failure}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-slate-500"><IconSpinner /> {said.loading}</div>
+          <Loading>{said.loading}</Loading>
         )}
       </Section>
     );

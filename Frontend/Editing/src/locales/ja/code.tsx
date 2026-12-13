@@ -4,6 +4,7 @@ export const code: EditorMessages['code'] = {
   title: 'コード',
   version: (version) => `バージョン${version}`,
   edited: '（編集中）',
+  reading: 'ファイルを読み込んでいます…',
   loadFailed: 'このバージョンを読み込めませんでした。',
   compiles: '正常にコンパイルできます。',
   notYet: 'まだコンパイルできません。',
