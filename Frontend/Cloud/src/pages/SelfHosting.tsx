@@ -5,7 +5,7 @@ import { IconCheck, IconCopy, IconGitHub, IconLayers } from '@genhttp-lambda/kit
 import { Reveal } from '@genhttp-lambda/kit/components/Reveal';
 import { sentences, useLanguage } from '@genhttp-lambda/kit/i18n';
 import { Link } from '@genhttp-lambda/kit/i18n/links';
-import { REPOSITORY } from '@genhttp-lambda/kit/installation';
+import { QUICK_START, REPOSITORY } from '@genhttp-lambda/kit/installation';
 import { usePublicPage } from '@genhttp-lambda/kit/meta';
 import { useLifetimes } from '@genhttp-lambda/kit/site';
 
@@ -76,7 +76,7 @@ export function SelfHosting() {
             <Edition
               {...said.community}
               action={
-                <a href={README} target="_blank" rel="noreferrer" className="btn-primary !px-5 !py-2.5">
+                <a href={QUICK_START} target="_blank" rel="noreferrer" className="btn-primary !px-5 !py-2.5">
                   {said.community.action} <span aria-hidden="true">→</span>
                 </a>
               }

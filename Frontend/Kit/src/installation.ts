@@ -13,6 +13,14 @@ export const DISCORD = 'https://discord.gg/PRkwKrnrB4';
 export const REPOSITORY = 'https://github.com/MDA2AV/GenHTTP.Lambda';
 
 /**
+ * Where running an installation of one's own starts: the quick start of the
+ * community edition's documentation, which takes somebody from nothing to a
+ * running installation - rather than the repository, which is for whoever
+ * wants the source.
+ */
+export const QUICK_START = 'https://community.genhttp.run/docs/quick-start/';
+
+/**
  * Whether the pages link to the platform's project - its source on GitHub
  * and its community on Discord: on every installation but one an
  * organization runs for its people (see profile.ts), whose colleagues come
