@@ -52,7 +52,7 @@ public sealed class CloneTests
 
         var clone = await git.CloneAsync(fixture.EditorUrl(lambda), "shelf");
 
-        foreach (var wanted in (string[])["Project.cs", "Program.cs", "shelf.csproj", "Store.cs", "Tasks.cs", "Platform/Usings.cs", "Platform/Database.cs",
+        foreach (var wanted in (string[])["Project.cs", "Program.cs", "shelf.csproj", "Store.cs", "Tasks.cs", "Platform/Usings.cs", "Platform/Capabilities/LocalDatabase.cs",
                                           "resources/web/index.html", "resources/migrations/V1__Create_tasks.sql", "docs/product.md", "tests/README.md",
                                           "AGENTS.md", "CLAUDE.md", "Dockerfile", ".gitignore"])
         {

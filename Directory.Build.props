@@ -45,12 +45,16 @@
         Still a preview feature, hence the switch: build with
         -p:RuntimeAsync=false to get the state machines back, which is the
         first thing to try if something asynchronous starts misbehaving.
+
+        Not for the contracts lambdas compile against, which are for .NET 10,
+        where the runtime does not have it - not even where the switch is
+        given for the whole build, as the images give it.
     -->
-    <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('GenHTTP.Lambda.')) and '$(MSBuildProjectName)' != 'GenHTTP.Lambda.Analyzers' and '$(MSBuildProjectName)' != 'GenHTTP.Lambda.Tests' and '$(MSBuildProjectName)' != 'GenHTTP.Lambda.Enterprise'">
+    <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('GenHTTP.Lambda.')) and '$(MSBuildProjectName)' != 'GenHTTP.Lambda.Analyzers' and '$(MSBuildProjectName)' != 'GenHTTP.Lambda.Tests' and '$(MSBuildProjectName)' != 'GenHTTP.Lambda.Enterprise' and '$(MSBuildProjectName)' != 'GenHTTP.Lambda.Capabilities'">
         <RuntimeAsync Condition="'$(RuntimeAsync)' == ''">true</RuntimeAsync>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(RuntimeAsync)' == 'true'">
+    <PropertyGroup Condition="'$(RuntimeAsync)' == 'true' and '$(MSBuildProjectName)' != 'GenHTTP.Lambda.Capabilities'">
         <Features>$(Features);runtime-async=on</Features>
     </PropertyGroup>
 

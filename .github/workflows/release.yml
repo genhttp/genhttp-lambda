@@ -5,7 +5,9 @@ name: Release
 #
 #   genhttp/lambda         the server (Hosts/Community/Dockerfile)
 #   genhttp/lambda-agent   the build agent and its egress proxy (deploy/claude-code)
-#   GenHTTP.Lambda.*       API, platform components and integrations on nuget.org
+#   GenHTTP.Lambda.*       API, platform components and integrations on nuget.org -
+#                          GenHTTP.Lambda.Capabilities among them, which the
+#                          projects the image exports then reference
 #
 # Runs for a tag v1.2.3, or by hand with a version.
 # - Docker Hub uses the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
@@ -76,9 +78,11 @@ jobs:
           file: ${{ matrix.file }}
           platforms: linux/amd64,linux/arm64
           push: true
-          # the server reports it as its own version; the agent's image has no use for it
+          # the server reports it as its own version, and has the projects it exports
+          # reference the contracts published at it below; the agent's image has no use for either
           build-args: |
             VERSION=${{ steps.version.outputs.value }}
+            CONTRACTS_PUBLISHED=true
           tags: |
             ${{ matrix.image }}:${{ steps.version.outputs.value }}
             ${{ matrix.image }}:latest
@@ -156,6 +160,8 @@ jobs:
             test -f "$nupkg" || { echo "missing $nupkg"; exit 1; }
             unzip -l "$nupkg" | grep -q "bundles/" || { echo "$nupkg is missing its frontend bundle"; exit 1; }
           done
+          # what the projects exported by the images of this release reference
+          test -f "artifacts/GenHTTP.Lambda.Capabilities.${{ steps.version.outputs.value }}.nupkg" || { echo "missing the contracts lambdas compile against"; exit 1; }
 
       - name: Login to NuGet (trusted publishing)
         id: nuget-login

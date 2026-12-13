@@ -216,7 +216,7 @@ public sealed class SourceTests
         var tree = await TreeAsync(fixture, "notes", 2);
 
         Assert.IsFalse(tree.Files.Any(f => f.Path.StartsWith("database/", StringComparison.Ordinal)));
-        Assert.IsTrue(tree.Files.Any(f => f.Path == "Platform/Database.cs"), "the code that opens a database is code, and comes along");
+        Assert.IsTrue(tree.Files.Any(f => f.Path == "Platform/Capabilities/LocalDatabase.cs"), "the code that opens a database is code, and comes along");
     }
 
     private static async Task TheLicenseNamesWhomTheOwnerNamedAsync(LambdaFixture fixture)

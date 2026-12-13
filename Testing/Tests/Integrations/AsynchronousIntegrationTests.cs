@@ -7,6 +7,7 @@ using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Databases;
+using GenHTTP.Lambda.Capabilities;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Deployment.Model;
@@ -20,6 +21,7 @@ using GenHTTP.Lambda.Tests.Infrastructure;
 
 using GenHTTP.Testing;
 
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -255,18 +257,18 @@ public sealed class AsynchronousIntegrationTests
         var files = services.GetRequiredService<IWorkspaceVault>().Bind(id, null, databases.DataRoomFor(id, null), c => databases.SizeOfAsync(id, null, c));
 
         AtOnce(files.CreateFolderAsync("notes", CancellationToken.None), "a folder is made");
-        AtOnce(files.WriteAsync("notes/a.txt", Encoding.UTF8.GetBytes("first"), CancellationToken.None), "a file is written");
-        Assert.AreEqual("first", Encoding.UTF8.GetString(AtOnce(files.ReadAsync("notes/a.txt", CancellationToken.None), "and read")));
+        AtOnce(files.WriteBytesAsync("notes/a.txt", Encoding.UTF8.GetBytes("first"), CancellationToken.None), "a file is written");
+        Assert.AreEqual("first", Encoding.UTF8.GetString(AtOnce(files.ReadBytesAsync("notes/a.txt", CancellationToken.None), "and read")));
         Assert.IsTrue(AtOnce(files.ExistsAsync("notes/a.txt", CancellationToken.None), "and found"));
         CollectionAssert.AreEqual(new[] { "notes/a.txt" }, AtOnce(files.ListAsync(CancellationToken.None), "and listed"));
         AtOnce(files.DeleteAsync("notes/a.txt", CancellationToken.None), "and deleted");
 
-        var secrets = services.GetRequiredService<ISecretVault>().ReaderFor(id, null);
+        var secrets = services.GetRequiredService<ISecretVault>().Bind(id, null);
 
-        Assert.AreEqual("s3cret", AtOnce(secrets.ReadAsync("TOKEN", true, CancellationToken.None), "a secret is loaded"));
-        Assert.AreEqual("s3cret", AtOnce(secrets.ReadAsync("TOKEN", true, CancellationToken.None), "and read from memory"));
+        Assert.AreEqual("s3cret", AtOnce(secrets.ReadAsync("TOKEN", CancellationToken.None), "a secret is loaded"));
+        Assert.AreEqual("s3cret", AtOnce(secrets.ReadAsync("TOKEN", CancellationToken.None), "and read from memory"));
 
-        await using var connection = AtOnce(databases.ConnectorFor(id, null).ConnectAsync(CancellationToken.None), "a connection is opened");
+        await using var connection = AtOnce(((ILambdaDatabase<SqliteConnection>)databases.Bind(id, null)).GetConnectionAsync(CancellationToken.None), "a connection is opened");
 
         await using (var command = connection.CreateCommand())
         {
@@ -430,17 +432,17 @@ public sealed class AsynchronousIntegrationTests
 
         var databases = services.GetRequiredService<IDatabaseVault>();
 
-        var connector = databases.ConnectorFor(id, null);
-        var secrets = services.GetRequiredService<ISecretVault>().ReaderFor(id, null);
+        var connector = (ILambdaDatabase<SqliteConnection>)databases.Bind(id, null);
+        var secrets = services.GetRequiredService<ISecretVault>().Bind(id, null);
         var files = services.GetRequiredService<IWorkspaceVault>().Bind(id, null, databases.DataRoomFor(id, null), c => databases.SizeOfAsync(id, null, c));
 
         var answers = Reactor.Run(() =>
         {
-            using var connection = connector.Connect();
+            using var connection = connector.GetConnection();
 
-            files.Write("reactor.txt", Encoding.UTF8.GetBytes("written"));
+            files.WriteBytes("reactor.txt", Encoding.UTF8.GetBytes("written"));
 
-            return $"{connection.State}|{Encoding.UTF8.GetString(files.Read("reactor.txt"))}|{secrets.Read("TOKEN", true)}";
+            return $"{connection.State}|{Encoding.UTF8.GetString(files.ReadBytes("reactor.txt"))}|{secrets.Read("TOKEN")}";
         });
 
         Assert.AreEqual("Open|written|s3cret", answers);

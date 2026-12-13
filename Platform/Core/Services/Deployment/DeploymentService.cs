@@ -107,7 +107,8 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
             // Offload) - the C# read for it as well, and nothing else
             var (outcome, _) = await Offload.Run(() => LambdaCompiler.CompileAsync(new CompilationRequest(LambdaSource.Compiled(files), Storage.GetResourceDirectory(id),
                                                                                                           Assemblies.DirectoryOf(id), $"check_{id}", false,
-                                                                                                          settings ?? BuildSettings.Standard, Provider.Binding)),
+                                                                                                          settings ?? BuildSettings.Standard, Provider.Binding,
+                                                                                                          LambdaSurface.Of(Provider.Binding))),
                                                   cancellation);
 
             return outcome;
@@ -207,13 +208,20 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
         var (lambdaId, featureId) = (slot.LambdaId, slot.FeatureId);
 
-        var request = new CompilationRequest(LambdaSource.Compiled(files), Storage.GetResourceDirectory(lambdaId, featureId),
-                                             Assemblies.DirectoryOf(lambdaId), name, true, settings, Provider.Binding, _connections,
-                                             Secrets.ReaderFor(lambdaId, featureId),
-                                             Databases.ConnectorFor(lambdaId, featureId),
-                                             Provider.ConfigureContext,
-                                             Workspaces.Bind(lambdaId, featureId, Databases.DataRoomFor(lambdaId, featureId),
-                                                             cancellation => Databases.SizeOfAsync(lambdaId, featureId, cancellation)));
+        var resources = Storage.GetResourceDirectory(lambdaId, featureId);
+
+        // what the code reaches of the platform's, each bound to this lambda - or this feature's copy of its data
+        var bound = new Dictionary<string, object>
+        {
+            [LambdaSurface.Workspace] = Workspaces.Bind(lambdaId, featureId, Databases.DataRoomFor(lambdaId, featureId),
+                                                        cancellation => Databases.SizeOfAsync(lambdaId, featureId, cancellation), settings.Workspace),
+            [LambdaSurface.Resources] = new LambdaResources(resources),
+            [LambdaSurface.Secret] = Secrets.Bind(lambdaId, featureId),
+            [LambdaSurface.Database] = Databases.Bind(lambdaId, featureId)
+        };
+
+        var request = new CompilationRequest(LambdaSource.Compiled(files), resources, Assemblies.DirectoryOf(lambdaId), name, true, settings,
+                                             Provider.Binding, LambdaSurface.Of(Provider.Binding), _connections, bound, Provider.ConfigureContext);
 
         CompilationOutcome outcome;
 

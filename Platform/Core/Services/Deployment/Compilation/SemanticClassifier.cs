@@ -36,7 +36,7 @@ public static class SemanticClassifier
 
         var scope = "Lambda_classification";
 
-        var wrapped = SourceBuilder.Wrap(snippet, string.Empty, scope, binding);
+        var wrapped = SourceBuilder.Wrap(snippet, scope, LambdaSurface.Of(binding), binding);
 
         var compilation = CSharpCompilation.Create(scope, [wrapped], ReferenceProvider.Resolve(binding), Options);
 

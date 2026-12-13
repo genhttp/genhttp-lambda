@@ -123,7 +123,7 @@ public static class ProjectSnippet
         // still says - and in a class, Assets is the Files module's type
         if (SaysAssets(root))
         {
-            builder.Append("    private static Platform.ResourceFolder Assets => Platform.LambdaEnvironment.Resources;").Append('\n');
+            builder.Append("    private static GenHTTP.Lambda.Capabilities.ILambdaResources Assets => Platform.LambdaEnvironment.Resources;").Append('\n');
         }
 
         builder.Append('\n');

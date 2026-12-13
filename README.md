@@ -87,7 +87,8 @@ return Inline.Create()
 ## For developers
 
 GenHTTP Lambda is a set of composable NuGet packages - the extension API
-(`GenHTTP.Lambda.Api`), the platform components (`GenHTTP.Lambda.Core`,
+(`GenHTTP.Lambda.Api`), the contracts lambdas compile against
+(`GenHTTP.Lambda.Capabilities`), the platform components (`GenHTTP.Lambda.Core`,
 `Rest`, `Mcp`, `Execution`, `Server`, `Web`, `Editing`, `Administration`,
 `Sources`, `Landing`) and the integrations (`Sqlite`, `PostgreSql`, `Local`,
 `ClaudeCode`) - which a host puts together the way any GenHTTP application is

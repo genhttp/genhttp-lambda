@@ -57,7 +57,7 @@ public static class DefinitionResolver
             }
 
             trees.Add(one.Name == LambdaSource.EntryName
-                    ? SourceBuilder.Wrap(SourceBuilder.ParseSnippet(one.Code), string.Empty, scope, binding)
+                    ? SourceBuilder.Wrap(SourceBuilder.ParseSnippet(one.Code), scope, LambdaSurface.Of(binding), binding)
                     : SourceBuilder.WrapFile(SourceBuilder.ParseFile(one.Code, one.Name), scope, one.Name, binding));
         }
 

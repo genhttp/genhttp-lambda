@@ -52,6 +52,16 @@ repository on disk.
   hosting snippet, the snippet in a static `Project` class, platform stand-ins
   in `Platform/`, a `Dockerfile`; SQLite, EF Core and Evolve only where used,
   the database in `database/`. A test builds the export of every demo.
+- **The code is the same on the platform and in a project (owner)**: what it
+  reaches - `Workspace`, `Resources`, `Secret`, `Database` - is typed by the
+  contracts of `GenHTTP.Lambda.Capabilities` in both, and only what
+  implements them differs. A project carries the local implementations as
+  source in `Platform/Capabilities/` (a folder, environment variables, a
+  SQLite file), never a package. The contracts come from their package where
+  the build is a release (`LambdaContractsPublished`, which only `release.yml`
+  sets); every other build writes their sources into `Platform/Contracts/`,
+  taken from the assembly, so a project never names a package that is not on
+  NuGet. Tests build both (`AReleaseTakesTheContractsFromTheirPackage`).
 
 ## Open source
 

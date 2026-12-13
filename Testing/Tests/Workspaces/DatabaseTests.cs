@@ -788,7 +788,8 @@ public sealed class DatabaseTests
         Assert.Contains("<PackageReference Include=\"Evolve\"", Read("notes-to-go.csproj"), "it migrates with Evolve");
         Assert.DoesNotContain("EntityFrameworkCore", Read("notes-to-go.csproj"), "plain SQL needs no Entity Framework");
         Assert.DoesNotContain("EntityFrameworkCore", Read("Platform/Usings.cs"), "nor its import, which would not compile without it");
-        Assert.Contains("public SqliteConnection GetConnection()", Read("Platform/Database.cs"));
+        Assert.Contains("public SqliteConnection GetConnection()", Read("Platform/Capabilities/LocalDatabase.cs"));
+        Assert.Contains("ILambdaDatabase<SqliteConnection> Database", Read("Platform/LambdaEnvironment.cs"), "typed by the contract it was compiled against on the platform");
         Assert.Contains("global using EvolveDb;", Read("Platform/Usings.cs"));
         Assert.Contains("database/", Read(".gitignore"), "what the app keeps is nobody's source");
         Assert.Contains("database/database.db", Read("Program.cs"));

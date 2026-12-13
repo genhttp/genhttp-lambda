@@ -462,7 +462,7 @@ public sealed class SecretTests
         }
 
         Assert.IsFalse(texts.Values.Any(t => t.Contains(Value)), "the values stay behind");
-        Assert.Contains("GetEnvironmentVariable(name)", texts["Secrets.cs"]);
+        Assert.Contains("GetEnvironmentVariable(name)", texts["LocalSecrets.cs"], "they are environment variables in the project");
         Assert.Contains("//   GREETING", texts["Program.cs"], "and the project says which to set");
         Assert.Contains("-e GREETING", texts["Program.cs"], "for docker run as well");
     }

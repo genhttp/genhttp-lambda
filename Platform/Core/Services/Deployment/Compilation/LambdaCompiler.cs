@@ -115,7 +115,7 @@ internal static class LambdaCompiler
 
         var scope = $"Lambda_{request.Name}_{Guid.NewGuid():N}";
 
-        var trees = new List<SyntaxTree> { SourceBuilder.Wrap(snippet, request.Resources, scope, request.Binding, request.Settings.Workspace) };
+        var trees = new List<SyntaxTree> { SourceBuilder.Wrap(snippet, scope, request.Members, request.Binding) };
 
         foreach (var other in others)
         {
@@ -181,46 +181,24 @@ internal static class LambdaCompiler
     /// snippet holds in memory.
     /// </summary>
     /// <remarks>
-    /// The secrets, the database and the workspace are connected first,
-    /// because the top of a snippet is where an API key is most often read, a
-    /// database migrated and a workspace prepared.
+    /// What it reaches of the platform's - its workspace, resources, secrets
+    /// and database - is connected first, because the top of a snippet is
+    /// where an API key is most often read, a database migrated and a
+    /// workspace prepared.
     /// </remarks>
     internal static async ValueTask<IHandler> InvokeAsync(LoadedLambda lambda, CompilationRequest request)
     {
-        if (request.Secrets is { } secrets)
+        foreach (var member in request.Members)
         {
-            Connect(request, lambda, SourceBuilder.SecretType, secrets.Read);
-            Connect(request, lambda, SourceBuilder.SecretType, secrets.ReadAsync, SourceBuilder.AsyncSource);
-        }
-
-        if (request.Database is { } database)
-        {
-            Connect(request, lambda, SourceBuilder.DatabaseType, database.Connect);
-            Connect(request, lambda, SourceBuilder.DatabaseType, database.ConnectAsync, SourceBuilder.AsyncSource);
+            if (request.Bound?.GetValueOrDefault(member.Name) is { } bound)
+            {
+                Connect(request, lambda, SourceBuilder.EnvironmentType, bound, SourceBuilder.FieldOf(member));
+            }
         }
 
         if (request.Context != null)
         {
             Connect(request, lambda, SourceBuilder.ScopeType, request.Context, SourceBuilder.ContextSource);
-        }
-
-        if (request.Workspace is { } files)
-        {
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.Exists, SourceBuilder.WorkspaceFields.Exists);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.Read, SourceBuilder.WorkspaceFields.Read);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.Write, SourceBuilder.WorkspaceFields.Write);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.Delete, SourceBuilder.WorkspaceFields.Delete);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.List, SourceBuilder.WorkspaceFields.List);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.Folders, SourceBuilder.WorkspaceFields.Folders);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.CreateFolder, SourceBuilder.WorkspaceFields.CreateFolder);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.Tree, SourceBuilder.WorkspaceFields.Tree);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.ExistsAsync, SourceBuilder.WorkspaceFields.ExistsAsync);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.ReadAsync, SourceBuilder.WorkspaceFields.ReadAsync);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.WriteAsync, SourceBuilder.WorkspaceFields.WriteAsync);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.DeleteAsync, SourceBuilder.WorkspaceFields.DeleteAsync);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.ListAsync, SourceBuilder.WorkspaceFields.ListAsync);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.FoldersAsync, SourceBuilder.WorkspaceFields.FoldersAsync);
-            Connect(request, lambda, SourceBuilder.WorkspaceType, files.CreateFolderAsync, SourceBuilder.WorkspaceFields.CreateFolderAsync);
         }
 
         var entry = lambda.Assembly.GetType($"{lambda.Scope}.{SourceBuilder.EntryType}")
@@ -243,9 +221,9 @@ internal static class LambdaCompiler
     }
 
     /// <summary>
-    /// Hands a generated class the function it reads through.
+    /// Hands a generated class what it reaches the platform through.
     /// </summary>
-    private static void Connect(CompilationRequest request, LoadedLambda lambda, string type, object source, string field = SourceBuilder.SecretSource)
+    private static void Connect(CompilationRequest request, LoadedLambda lambda, string type, object source, string field)
         => request.Connections?.Connect(lambda.Assembly, $"{lambda.Scope}.{type}", field, source);
 
     /// <summary>
@@ -253,18 +231,20 @@ internal static class LambdaCompiler
     /// code does not add another assembly to the process.
     /// </summary>
     /// <remarks>
-    /// The directory of the resources, the settings and what the database is
-    /// declared as are part of it because they are compiled in: the same code
-    /// with its workspace switched off, with or without connectivity, or as
-    /// the preview of a feature, is another assembly - in another tier it is
-    /// not, since the room of its data is read as it runs, nor for another
-    /// workspace, which it reaches through the platform. Beyond those it is
-    /// the C# files and nothing else. The resources are read from their directory
-    /// while the lambda runs - only where that directory is gets compiled in -
-    /// and the rest of the code is never built, so a version that only
-    /// changes those builds its handler from the assembly already loaded.
-    /// Compiling it again would cost seconds and add an assembly that, loaded
-    /// into the default context, stays for the life of the process.
+    /// What the lambda is handed is kept in static fields of its assembly, so
+    /// the slot it is served in - a lambda, or the preview of one of its
+    /// features, each with resources and data of its own - is part of it, by
+    /// the directory of its resources; so are its settings - with or without
+    /// connectivity is another set of references - and what the code reaches
+    /// of the platform's and what each is typed by, which is compiled in. In
+    /// another tier it is not, since the room of its data is read as it runs,
+    /// nor with its workspace switched off, which is what it is handed.
+    /// Beyond those it is the C# files and nothing else. The resources are
+    /// read from their directory while the lambda runs, and the rest of the
+    /// code is never built, so a version that only changes those builds its
+    /// handler from the assembly already loaded. Compiling it again would
+    /// cost seconds and add an assembly that, loaded into the default
+    /// context, stays for the life of the process.
     ///
     /// Hashed piece by piece rather than joined first, so a large file is not
     /// copied only to be hashed.
@@ -275,7 +255,12 @@ internal static class LambdaCompiler
 
         Append(hash, request.Resources);
         Append(hash, $"\n{request.Binding.Connection.FullName}\n{string.Join(',', request.Binding.Namespaces)}");
-        Append(hash, $"\n{request.Settings.Workspace}\n{request.Settings.Connectivity}");
+        Append(hash, $"\n{request.Settings.Connectivity}");
+
+        foreach (var member in request.Members)
+        {
+            Append(hash, $"\n{member.Name}:{SourceBuilder.TypeName(member.Contract)}");
+        }
 
         foreach (var file in request.Files.Where(f => f.IsCompiled))
         {

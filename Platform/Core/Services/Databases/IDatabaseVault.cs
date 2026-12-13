@@ -19,9 +19,11 @@ public interface IDatabaseVault
 {
 
     /// <summary>
-    /// What a compiled lambda is handed to connect to its database with.
+    /// What a compiled lambda - or the preview of a feature - connects to its
+    /// database with: <c>Database</c> in its code, an <c>ILambdaDatabase</c>
+    /// of the connection the database integration hands out.
     /// </summary>
-    DatabaseConnector ConnectorFor(long lambdaId, long? featureId);
+    object Bind(long lambdaId, long? featureId);
 
     /// <summary>
     /// Makes the database of a lambda, empty, where there is none.

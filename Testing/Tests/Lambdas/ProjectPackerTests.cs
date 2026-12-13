@@ -60,12 +60,16 @@ public sealed class ProjectPackerTests
 
         foreach (var wanted in (string[])
                  ["my-lambda/my-lambda.csproj", "my-lambda/Program.cs", "my-lambda/Project.cs", "my-lambda/Shelf.cs",
-                  "my-lambda/Platform/Usings.cs", "my-lambda/Platform/LambdaEnvironment.cs", "my-lambda/Platform/Folder.cs",
-                  "my-lambda/Platform/Handlers.cs", "my-lambda/Dockerfile",
+                  "my-lambda/Platform/Usings.cs", "my-lambda/Platform/LambdaEnvironment.cs", "my-lambda/Platform/Handlers.cs",
+                  "my-lambda/Platform/Capabilities/LocalWorkspace.cs", "my-lambda/Platform/Capabilities/LocalResources.cs",
+                  "my-lambda/Platform/Capabilities/LocalSecrets.cs", "my-lambda/Platform/Contracts/ILambdaWorkspace.cs",
+                  "my-lambda/Platform/Contracts/ILambdaDatabase.cs", "my-lambda/Dockerfile",
                   "my-lambda/resources/site/index.html", "my-lambda/resources/site/dot.gif"])
         {
             Assert.Contains(wanted, names);
         }
+
+        Assert.DoesNotContain("my-lambda/Platform/Capabilities/LocalDatabase.cs", names, "a lambda without a database takes none along");
 
         Assert.DoesNotContain("my-lambda/lambda.cs", names, "the snippet is Project.cs, not a file beside it");
         Assert.DoesNotContain("my-lambda/shelf.cs", names, "code files are named the .NET way");
@@ -251,7 +255,7 @@ public sealed class ProjectPackerTests
     {
         IReadOnlyList<LambdaFile> files = [new("lambda.cs", "return Assets.App(\"site\");")];
 
-        Assert.Contains("private static Platform.ResourceFolder Assets => Platform.LambdaEnvironment.Resources;", Read(Pack(Lambda, files), "my-lambda/Project.cs"),
+        Assert.Contains("private static GenHTTP.Lambda.Capabilities.ILambdaResources Assets => Platform.LambdaEnvironment.Resources;", Read(Pack(Lambda, files), "my-lambda/Project.cs"),
                         "what the resources were called before is what code written then says");
 
         Assert.DoesNotContain("Assets =>", Read(Pack(Lambda, Files), "my-lambda/Project.cs"), "and only that code");
@@ -368,6 +372,75 @@ public sealed class ProjectPackerTests
         }
     }
 
+    /// <summary>
+    /// A release references the package of the contracts the code compiles
+    /// against, published with it, rather than carrying their sources - and
+    /// every demo builds against it as it does against the sources.
+    /// </summary>
+    /// <remarks>
+    /// The package of the version being tested is on no feed yet, so it is
+    /// packed into one of the test's own, at a version of its own.
+    /// </remarks>
+    [TestMethod]
+    public async Task AReleaseTakesTheContractsFromTheirPackage()
+    {
+        await using var fixture = await LambdaFixture.CreateAsync();
+
+        var root = fixture.Options.DataDirectory;
+
+        var feed = Path.Combine(root, "feed");
+
+        const string Version = "0.0.1-release-test";
+
+        var contracts = Path.Combine(Repository(), "API", "Capabilities", "GenHTTP.Lambda.Capabilities.csproj");
+
+        var (_, packed, packing) = await RunAsync("contracts", root, "dotnet", "pack", contracts, "-c", "Release", "-o", feed, $"-p:Version={Version}",
+                                                  $"-p:OutputPath={Path.Combine(root, "pack", "bin")}/", $"-p:IntermediateOutputPath={Path.Combine(root, "pack", "obj")}/",
+                                                  "-nologo", "-clp:ErrorsOnly");
+
+        Assert.AreEqual(0, packed, $"the contracts pack:\n{packing}");
+
+        await File.WriteAllTextAsync(Path.Combine(root, "nuget.config"), $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <configuration>
+              <packageSources>
+                <clear />
+                <add key="release" value="{feed}" />
+                <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+              </packageSources>
+            </configuration>
+            """);
+
+        var builds = new List<Task<(string Demo, int Exit, string Output)>>();
+
+        foreach (var demo in DemoCatalog.All)
+        {
+            var files = VersionFile.FromSent(DemoCatalog.FilesFor(demo));
+
+            var zip = ProjectPacker.Pack(Lambda with { PublicKey = demo.Id }, files, contracts: ProjectContracts.Referencing(Version));
+
+            var names = Names(zip);
+
+            Assert.IsFalse(names.Any(n => n.Contains("/Platform/Contracts/", StringComparison.Ordinal)), $"{demo.Id}: a release carries no sources of the contracts");
+
+            var directory = Path.Combine(root, "releases", demo.Id);
+
+            await ZipFile.ExtractToDirectoryAsync(new MemoryStream(zip), directory);
+
+            var project = Path.Combine(directory, demo.Id);
+
+            Assert.Contains($"<PackageReference Include=\"GenHTTP.Lambda.Capabilities\" Version=\"{Version}\" />", await File.ReadAllTextAsync(Path.Combine(project, $"{demo.Id}.csproj")),
+                            $"{demo.Id}: a release references the package of the contracts");
+
+            builds.Add(BuildAsync(demo.Id, project));
+        }
+
+        foreach (var (demo, exit, output) in await Task.WhenAll(builds))
+        {
+            Assert.AreEqual(0, exit, $"The release export of {demo} does not build against the package of the contracts:\n{output}");
+        }
+    }
+
     private static async Task<(string, int, string)> BuildAsync(string demo, string directory)
     {
         var start = new ProcessStartInfo("dotnet", "build -c Release -nologo -clp:ErrorsOnly")
@@ -390,6 +463,41 @@ public sealed class ProjectPackerTests
     #endregion
 
     #region Helpers
+
+    private static async Task<(string, int, string)> RunAsync(string what, string directory, string command, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(command, arguments)
+        {
+            WorkingDirectory = directory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        using var process = Process.Start(start)!;
+
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+
+        await process.WaitForExitAsync();
+
+        return (what, process.ExitCode, await output + await error);
+    }
+
+    /// <summary>
+    /// The checkout the tests run in, found from where they were built to.
+    /// </summary>
+    private static string Repository()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "GenHTTP.Lambda.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("The tests do not run in a checkout of GenHTTP Lambda.");
+    }
 
     private static List<string> Names(byte[] zip)
     {

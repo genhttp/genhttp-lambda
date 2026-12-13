@@ -45,7 +45,7 @@ public static class CompletionResolver
 
         var scope = "Lambda_completion";
 
-        var wrapped = SourceBuilder.Wrap(snippet, string.Empty, scope, binding);
+        var wrapped = SourceBuilder.Wrap(snippet, scope, LambdaSurface.Of(binding), binding);
 
         var compilation = CSharpCompilation.Create(scope, [wrapped], ReferenceProvider.Resolve(binding), Options);
 

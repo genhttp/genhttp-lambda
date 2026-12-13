@@ -31,7 +31,10 @@ the lambda. Leave `class Project` as it is and work in the body of
 
     dotnet run            # then open http://localhost:8080/
 
-`Platform/` stands in for what the platform provides:
+`Platform/` stands in for what the platform provides, typed by the same
+contracts as there (`ILambdaWorkspace`, `ILambdaResources`, `ILambdaSecrets`,
+`ILambdaDatabase<SqliteConnection>` of `GenHTTP.Lambda.Capabilities`), so the
+code is the same in both places:
 
 - `Workspace` is the folder `workspace/`
 - `Resources` is `resources/`, copied beside the program when it is built

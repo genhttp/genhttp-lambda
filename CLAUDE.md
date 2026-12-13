@@ -227,8 +227,10 @@ needs is given to its builder, not read from the environment.
   `Program.cs` - are in the reference (How it is put together).
 
 - **The top-level folders are the roles (owner)**, matching the solution
-  folders and keeping a C#-backend first impression at the root: `API/`
-  (`GenHTTP.Lambda.Api`, programmatic extension contracts), `Platform/` (every
+  folders and keeping a C#-backend first impression at the root: `API/` (the
+  contracts: `Integrations/` is `GenHTTP.Lambda.Api`, what hosts and
+  integrations implement; `Capabilities/` is `GenHTTP.Lambda.Capabilities`,
+  what lambdas compile against), `Platform/` (every
   composable platform module: `Core`, `Web`, `Execution`, `Server`, `Rest`,
   `Mcp`, `Editing`, `Administration`, `Sources`, `Landing`), `Integrations/`
   (one project/package per integration: `ClaudeCode`, `Local`, `PostgreSql`,
@@ -295,7 +297,7 @@ needs is given to its builder, not read from the environment.
   component serves another's bundle. A link into another bundle loads it
   (`claim`, `owns`).
 
-- **Composable parts ship as NuGet packages (owner)**: `GenHTTP.Lambda.Api`,
+- **Composable parts ship as NuGet packages (owner)**: every `API/*` project,
   every `Platform/*` module and every `Integrations/*` project are packable
   NuGet packages (published on `v*` tags via Trusted Publishing); hosts
   (`Hosts/*`), samples (`docs/samples/*`), tests and analyzers opt out

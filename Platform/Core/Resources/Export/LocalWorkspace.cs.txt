@@ -1,0 +1,70 @@
+using GenHTTP.Lambda.Capabilities;
+
+namespace Platform;
+
+/// <summary>
+/// The workspace, here: a folder in the directory the app runs in, read and
+/// written as the platform's was.
+/// </summary>
+public sealed class LocalWorkspace : ILambdaWorkspace
+{
+    private readonly LocalFolder _folder;
+
+    public LocalWorkspace(string root)
+    {
+        _folder = new LocalFolder(root);
+    }
+
+    /// <summary>The absolute path of the folder.</summary>
+    public string Root => _folder.Root;
+
+    public ValueTask<bool> ExistsAsync(string name, CancellationToken cancellation = default) => ValueTask.FromResult(Exists(name));
+
+    public async ValueTask<byte[]> ReadBytesAsync(string name, CancellationToken cancellation = default) => await File.ReadAllBytesAsync(_folder.Resolve(name), cancellation);
+
+    public async ValueTask WriteBytesAsync(string name, byte[] content, CancellationToken cancellation = default) => await File.WriteAllBytesAsync(_folder.Prepare(name), content, cancellation);
+
+    public ValueTask DeleteAsync(string name, CancellationToken cancellation = default)
+    {
+        Delete(name);
+
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask<string[]> ListAsync(CancellationToken cancellation = default) => ValueTask.FromResult(List());
+
+    public ValueTask<string[]> FoldersAsync(CancellationToken cancellation = default) => ValueTask.FromResult(Folders());
+
+    public ValueTask CreateFolderAsync(string name, CancellationToken cancellation = default)
+    {
+        CreateFolder(name);
+
+        return ValueTask.CompletedTask;
+    }
+
+    public bool Exists(string name) => File.Exists(_folder.Resolve(name));
+
+    public byte[] ReadBytes(string name) => File.ReadAllBytes(_folder.Resolve(name));
+
+    public void WriteBytes(string name, byte[] content) => File.WriteAllBytes(_folder.Prepare(name), content);
+
+    public void Delete(string name)
+    {
+        var path = _folder.Resolve(name);
+
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+    }
+
+    public string[] List() => _folder.List();
+
+    public string[] Folders() => _folder.Folders();
+
+    public void CreateFolder(string name) => Directory.CreateDirectory(_folder.Resolve(name));
+
+    public IResourceTree Tree() => _folder.Tree();
+
+    public IResourceTree Tree(string folder) => _folder.Tree(folder);
+}

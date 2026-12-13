@@ -16,7 +16,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../../API/GenHTTP.Lambda.Api.csproj" />
+        <ProjectReference Include="../../API/Integrations/GenHTTP.Lambda.Api.csproj" />
     </ItemGroup>
 
 </Project>

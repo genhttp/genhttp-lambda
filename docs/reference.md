@@ -1443,7 +1443,7 @@ without this platform (`Services/Deployment/ProjectPacker.cs`):
 | `Program.cs` | the default GenHTTP host, `Host.Create().Handler(Project.Create()).Defaults().RunAsync()`, under a header naming the lambda, its version and change, the export date, where to read about GenHTTP, and the environment variables its secrets become (as `-e` flags in the `docker run` line too) |
 | `Project.cs` | `lambda.cs`: its statements are the body of `Project.Create()` (`CreateAsync()` when they `await`), its types sit beside the class, made public as on the platform |
 | `*.cs` | the other C#, in its folders, its code unchanged, the first letter of the name capitalized |
-| `Platform/` | what the platform provided: `Workspace` and `Resources` as folders (with `Assets` beside it where the code still says that), `Secret` reading environment variables of the same name (the values are never exported), `Database` opening `database/database.db` where the code uses one and `UseDatabase` configuring a context on it with SQLite, the switch that turns what `Project` returns into a handler, and the imports every lambda gets as global usings |
+| `Platform/` | what the platform provided, typed by the same contracts as on the platform (`ILambdaWorkspace`, `ILambdaResources`, `ILambdaSecrets`, `ILambdaDatabase<SqliteConnection>` of `GenHTTP.Lambda.Capabilities`) in `LambdaEnvironment.cs`, and implemented by plain source in `Platform/Capabilities/`: `Workspace` and `Resources` as folders (with `Assets` beside it where the code still says that), `Secret` reading environment variables of the same name (the values are never exported), `Database` opening `database/database.db` where the code uses one and `UseDatabase` configuring a context on it with SQLite; the contracts themselves in `Platform/Contracts/`, unless the server is a release, whose projects reference the package `GenHTTP.Lambda.Capabilities` at its version instead; the switch that turns what `Project` returns into a handler, and the imports every lambda gets as global usings |
 | `resources/` | its resources, copied beside the program on build |
 | `docs/`, `tests/`, … | the rest of its code where it was - its documentation, its tests, what it is built from; the project compiles every `.cs` file but the resources and what dotnet and the app write (`EnableDefaultItems` is off), and the image takes only what it compiles and copies |
 | `database/database.db` | the lambda's database, an ordinary SQLite file - its records go with it |
@@ -1712,7 +1712,8 @@ A set of .NET 11 projects at the repository root, hosted by
 components - each with a builder in front, the way GenHTTP's modules are made
 (`X.Create(...)`) - the integrations, and two hosts that put them together.
 Top-level folders are grouped by role and match the solution folders: `API/`
-(programmatic extension contracts), `Platform/` (every composable platform
+(the contracts: `Integrations/` what hosts and integrations implement,
+`Capabilities/` what lambdas compile against), `Platform/` (every composable platform
 module), `Integrations/` (one project/package per integration), `Hosts/` (the
 two editions), `Frontend/` (the npm workspace, `Kit/`, and each UI component's
 sources), `Testing/` (tests and internal analyzers), `Resources/` (NuGet icon
@@ -1730,7 +1731,8 @@ project, the tests included, fails a build that breaks this (`GL0001`,
 
 | Project | Folder | NuGet | What it is |
 |---|---|---|---|
-| `GenHTTP.Lambda.Api` | `API/` | yes | the programmatic extension API: the contracts of the integrations - database, files, secrets, log and agent (`IDatabaseProvider`, `IFileProvider`, `ISecretProvider`, `ILogProvider`, `IAgentProvider`) - with no dependency on the platform (see [Integrations](#integrations)) |
+| `GenHTTP.Lambda.Capabilities` | `API/Capabilities/` | yes | what the code of a lambda compiles against, for .NET 10: `ILambdaWorkspace`, `ILambdaResources`, `ILambdaSecrets` and `ILambdaDatabase<TConnection>` - what `Workspace`, `Resources`, `Secret` and `Database` are on the platform and in a project exported from a lambda alike; the only assembly of GenHTTP Lambda a lambda is compiled against |
+| `GenHTTP.Lambda.Api` | `API/Integrations/` | yes | the programmatic extension API: the contracts of the integrations - database, files, secrets, log and agent (`IDatabaseProvider`, `IFileProvider`, `ISecretProvider`, `ILogProvider`, `IAgentProvider`) - with no dependency on the platform (see [Integrations](#integrations)) |
 | `GenHTTP.Lambda.Core` | `Platform/Core/` | yes | the platform: `LambdaPlatform`, what several of one process share (`LambdaRuntime`), its services (`Services/`), its database and migrations (`Data/`), the demos, the licenses, the files of an export (`Resources/`), its options (`Configuration/LambdaOptions.cs`) and its loggers (`PlatformLogging`) |
 | `GenHTTP.Lambda.Web` | `Platform/Web/` | yes | what serving pages takes, for every component that has some: `Bundle`, a built frontend on disk, found below `bundles/<name>/` beside the host; `ClientApplication`, a bundle drawn in the browser; `SitePages`, a site's public pages named and prerendered per language; `SitePagesTable`, `PageHeadRenderer`, `SiteDiscovery`, `SitePrerender`, `SiteLanguages` and `PageBranding` |
 | `GenHTTP.Lambda.Execution` | `Platform/Execution/` | yes | `Runner.Create(platform).Site(site)`: serves the lambdas - at their own domains, at subdomains, below `/lambda/` where they answer by path, and the previews below `/features/` - and hands every other request to the site; `PlatformHandler.Create(platform).Handler(runner)`: the platform as a handler; `HostingPages` |
@@ -2207,10 +2209,16 @@ already imported, so no `using` directives are needed. A guard
 that reaches for the file system, processes, reflection, sockets or the
 internals of this application before it is ever compiled, and a lambda that
 does need files gets a workspace of its own, which it reaches through the
-platform. What is generated around the code - `LambdaEnvironment` and the
-classes behind `Workspace`, `Resources`, `Secret` and `Database` - is written
-by `SourceBuilder`, each of those classes from a scaffold of its own in
-`Compilation/Scaffolding/`.
+platform. What is generated around the code - `LambdaEnvironment`, with
+`Workspace`, `Resources`, `Secret` and `Database` typed by the contracts of
+`GenHTTP.Lambda.Capabilities` (`Compilation/LambdaSurface.cs`) - is written by
+`SourceBuilder`; once the lambda is loaded the platform puts what implements
+each into a private field of it (`LambdaWorkspace`, `LambdaResources`,
+`LambdaSecrets`, `LambdaDatabase<T>`), and takes them back when the platform
+is gone (`LambdaConnections`, `ISeverable`). Only `UseDatabase` is generated as
+code (`Compilation/Scaffolding/ContextScaffold.cs`), since the contracts know
+nothing of Entity Framework. The editor reads the contracts' documentation
+for its completions and hovers.
 
 It also refuses code that waits for a task: `.Result`, `.Wait()`,
 `.GetAwaiter().GetResult()`, `Task.WaitAll`, `Task.WaitAny` and

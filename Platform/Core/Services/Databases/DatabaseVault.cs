@@ -30,9 +30,9 @@ namespace GenHTTP.Lambda.Services.Databases;
 /// and what keeps the SQL sent over a connection inside it, is the database
 /// integration's (<see cref="IDatabaseProvider"/>).
 ///
-/// A lambda is handed a function to connect with rather than a connection
-/// string, so it never learns where its database is, and the function reads
-/// whether the database is on on every call.
+/// A lambda is handed what connects (<see cref="LambdaDatabase{TConnection}"/>)
+/// rather than a connection string, so it never learns where its database
+/// is, and whether the database is on is read on every connection.
 /// </remarks>
 public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, IDatabaseProvider provider, ILimitsService limits, IWorkspaceVault workspaces)
     : IDatabaseVault
@@ -55,7 +55,9 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     #region Connecting, from inside a lambda
 
     /// <summary>
-    /// What a compiled lambda is handed to connect to its database with.
+    /// What a compiled lambda is handed to connect to its database with:
+    /// <c>Database</c> in its code, handing out the connection the database
+    /// integration names (<see cref="DatabaseBinding.Connection"/>).
     /// </summary>
     /// <remarks>
     /// Each call opens a connection of its own, which the lambda disposes of
@@ -65,20 +67,19 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     /// <see cref="Synchronous"/>, which waits for nothing where the database
     /// answers at once.
     /// </remarks>
-    public DatabaseConnector ConnectorFor(long lambdaId, long? featureId)
-    {
-        var scope = new DataScope(lambdaId, featureId);
-
-        return new DatabaseConnector(() => Synchronous.Run(() => ConnectAsync(scope, CancellationToken.None)),
-                                     cancellation => ConnectAsync(scope, cancellation));
-    }
+    public object Bind(long lambdaId, long? featureId)
+        => Activator.CreateInstance(typeof(LambdaDatabase<>).MakeGenericType(provider.Binding.Connection), this, new DataScope(lambdaId, featureId))!;
 
     /// <remarks>
     /// The room is asked for on every connection rather than kept in the
     /// snapshot, so a limit the operator lowers holds from the next connection
     /// on - and the room the workspace takes of the allowance both share.
     /// </remarks>
-    private async ValueTask<DbConnection> ConnectAsync(DataScope scope, CancellationToken cancellation)
+    /// <summary>
+    /// Opens a connection to the database of a lambda or a feature's copy, as
+    /// its running code asks for one.
+    /// </summary>
+    internal async ValueTask<DbConnection> ConnectAsync(DataScope scope, CancellationToken cancellation)
     {
         var snapshot = await CurrentAsync(scope);
 

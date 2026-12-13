@@ -1,6 +1,7 @@
 <Solution>
     <Folder Name="/API/">
-        <Project Path="API/GenHTTP.Lambda.Api.csproj" />
+        <Project Path="API/Capabilities/GenHTTP.Lambda.Capabilities.csproj" />
+        <Project Path="API/Integrations/GenHTTP.Lambda.Api.csproj" />
     </Folder>
     <Folder Name="/Platform/">
         <Project Path="Platform/Core/GenHTTP.Lambda.Core.csproj" />

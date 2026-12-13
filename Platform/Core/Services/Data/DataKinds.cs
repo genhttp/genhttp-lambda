@@ -66,8 +66,9 @@ public static class DataKinds
     /// workspace is switched off.
     /// </summary>
     /// <remarks>
-    /// Compiled into the lambda as well, so it is what a stack trace in the
-    /// log says - read there by the owner, and by an agent reading the logs.
+    /// Thrown by what the lambda is handed for its workspace as well, so it is
+    /// what a stack trace in the log says - read there by the owner, and by an
+    /// agent reading the logs.
     /// </remarks>
     public const string WorkspaceOff =
         "The workspace of this lambda is switched off, so it cannot keep files. Its owner can switch it on under Workspace in the editor (PUT /api/v1/lambdas/{privateKey}/data/workspace).";

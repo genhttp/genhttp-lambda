@@ -6,10 +6,10 @@ namespace GenHTTP.Lambda.Services.Deployment.Model;
 /// </summary>
 /// <remarks>
 /// Both are part of the build rather than checked while it runs - the
-/// workspace as the body of the generated workspace class, connectivity as
-/// the assemblies the compiler is handed and what the code guard lets
-/// through - so a lambda built with other settings than the ones asked for is
-/// built again, which runs its startup again. That is how a workspace switched
+/// workspace as what the code is handed for it (one switched off refuses
+/// every call), connectivity as the assemblies the compiler is handed and
+/// what the code guard lets through - so a lambda built with other settings
+/// than the ones asked for is built again, which runs its startup again. That is how a workspace switched
 /// off or the operator's decision about connectivity takes effect: on the next
 /// request, without a deploy.
 ///

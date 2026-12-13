@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        What the code of a lambda compiles against: the contracts of what the
+        platform provides it - its workspace, the resources it shipped, its
+        secrets and its database - and of what a host adds.
+
+        The same contracts on the platform, in an exported project and in a
+        clone of a lambda's repository, so the code is the same everywhere and
+        only what implements them differs: the platform's integrations there,
+        a folder, environment variables and a SQLite file here.
+
+        For the release of .NET a project somebody opens on their own machine
+        targets, not the one the platform runs on (see ProjectPacker): the
+        same assembly is handed to the lambdas the platform compiles.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+
+        <!-- every file says what it uses: the same files are written into a project
+             exported from a lambda, where the platform's imports are all there is -->
+        <ImplicitUsings>disable</ImplicitUsings>
+
+        <RootNamespace>GenHTTP.Lambda.Capabilities</RootNamespace>
+        <AssemblyName>GenHTTP.Lambda.Capabilities</AssemblyName>
+
+        <Description>The contracts the code of a GenHTTP Lambda compiles against: workspace, resources, secrets and database, the same on the platform and in an exported project.</Description>
+        <PackageTags>GenHTTP Lambda Capabilities Contracts Workspace Secrets Database</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+
+        <!-- what files and folders are read and served as -->
+        <PackageReference Include="GenHTTP.Api" />
+        <PackageReference Include="GenHTTP.Modules.IO" />
+        <PackageReference Include="GenHTTP.Modules.Files" />
+        <PackageReference Include="GenHTTP.Modules.SinglePageApplications" />
+
+    </ItemGroup>
+
+</Project>

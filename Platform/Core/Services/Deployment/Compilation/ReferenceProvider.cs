@@ -42,6 +42,13 @@ public static class ReferenceProvider
     ];
 
     /// <summary>
+    /// What a lambda is compiled against of the platform's own: the contracts
+    /// its workspace, resources, secrets and database are typed by - and
+    /// nothing else of an assembly of GenHTTP Lambda.
+    /// </summary>
+    internal const string Contracts = "GenHTTP.Lambda.Capabilities";
+
+    /// <summary>
     /// The assembly of the host, whatever it is called: a host of somebody's
     /// own has an application of its own, whose types are no lambda's to name.
     /// </summary>
@@ -153,13 +160,25 @@ public static class ReferenceProvider
     /// never run. Mapping the files instead would cost as little memory but
     /// hold every one of them open.
     /// </remarks>
+    /// <remarks>
+    /// With the documentation of the contracts, which is what the editor
+    /// shows of Workspace, Resources, Secret and Database - written beside
+    /// the assembly as it is built. The framework's is not read: the editor
+    /// does without it, and it would be read into memory for good.
+    /// </remarks>
     private static MetadataReference Read(string assembly)
     {
         using var stream = File.OpenRead(assembly);
 
         var module = ModuleMetadata.CreateFromStream(stream, PEStreamOptions.PrefetchMetadata);
 
-        return AssemblyMetadata.Create(module).GetReference(filePath: assembly);
+        var documentation = Path.ChangeExtension(assembly, ".xml");
+
+        var documented = Path.GetFileNameWithoutExtension(assembly) == Contracts && File.Exists(documentation)
+            ? ContractDocumentation.Read(documentation)
+            : null;
+
+        return AssemblyMetadata.Create(module).GetReference(documented, filePath: assembly);
     }
 
     /// <summary>
@@ -178,7 +197,7 @@ public static class ReferenceProvider
                         .Select(a => a.Location);
     }
 
-    private static bool IsExcluded(string name) => Starts(name, Excluded) || name.Equals(Host, StringComparison.OrdinalIgnoreCase);
+    private static bool IsExcluded(string name) => name != Contracts && (Starts(name, Excluded) || name.Equals(Host, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsNetwork(MetadataReference reference)
         => reference is PortableExecutableReference { FilePath: { } path } && Starts(Path.GetFileNameWithoutExtension(path), Network);

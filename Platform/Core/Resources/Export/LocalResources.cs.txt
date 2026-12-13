@@ -1,0 +1,38 @@
+using GenHTTP.Lambda.Capabilities;
+
+using GenHTTP.Modules.Files.Multi;
+
+namespace Platform;
+
+/// <summary>
+/// The resources the app shipped with, in resources/, which the project
+/// copies beside the program when it is built: read like any folder, and
+/// served from the directory itself, as the platform did.
+/// </summary>
+public sealed class LocalResources : ILambdaResources
+{
+    private readonly LocalFolder _folder;
+
+    public LocalResources(string root)
+    {
+        _folder = new LocalFolder(root);
+    }
+
+    public string Root => _folder.Root;
+
+    public bool Exists(string name) => File.Exists(_folder.Resolve(name));
+
+    public byte[] ReadBytes(string name) => File.ReadAllBytes(_folder.Resolve(name));
+
+    public string[] List() => _folder.List();
+
+    public string[] Folders() => _folder.Folders();
+
+    public IResourceTree Tree() => _folder.Tree();
+
+    public IResourceTree Tree(string folder) => _folder.Tree(folder);
+
+    public FileAssetsBuilder Files() => Assets.From(Root);
+
+    public FileAssetsBuilder Files(string folder) => Assets.From(_folder.Resolve(folder));
+}

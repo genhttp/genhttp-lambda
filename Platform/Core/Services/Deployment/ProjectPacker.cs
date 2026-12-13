@@ -145,11 +145,12 @@ public static class ProjectPacker
     /// <param name="lambda">What is written into the head of Program.cs</param>
     /// <param name="files">Its files, the snippet first</param>
     /// <param name="database">A plain copy of its database, to carry along</param>
-    public static byte[] Pack(ExportedLambda lambda, IReadOnlyList<VersionFile> files, string? database = null)
+    /// <param name="contracts">How the project gets the contracts its code compiles against, as this build of the platform decides unless given</param>
+    public static byte[] Pack(ExportedLambda lambda, IReadOnlyList<VersionFile> files, string? database = null, ProjectContracts? contracts = null)
     {
         using var buffer = new MemoryStream();
 
-        Pack(lambda, files, buffer, database);
+        Pack(lambda, files, buffer, database, contracts);
 
         return buffer.ToArray();
     }
@@ -160,7 +161,7 @@ public static class ProjectPacker
     /// license it is published under.
     /// </summary>
     /// <remarks>
-    /// Apart from <see cref="Pack(ExportedLambda, IReadOnlyList{VersionFile}, Stream, string?)" />
+    /// Apart from <see cref="Pack(ExportedLambda, IReadOnlyList{VersionFile}, Stream, string?, ProjectContracts?)" />
     /// on purpose, and without a database to pass: the export is its owner's
     /// and takes the records along, a published source is everybody's and
     /// never holds data - not the database, not the workspace, not a secret's
@@ -182,8 +183,11 @@ public static class ProjectPacker
     /// every file, from where it is kept.
     /// </summary>
     /// <param name="database">A plain copy of its database, to carry along - its owner's export only, see <see cref="Publish" /></param>
-    public static void Pack(ExportedLambda lambda, IReadOnlyList<VersionFile> files, Stream target, string? database = null)
+    /// <param name="contracts">How the project gets the contracts its code compiles against, as this build of the platform decides unless given</param>
+    public static void Pack(ExportedLambda lambda, IReadOnlyList<VersionFile> files, Stream target, string? database = null, ProjectContracts? contracts = null)
     {
+        contracts ??= ProjectContracts.OfThisBuild;
+
         var name = Identifier(lambda.PublicKey);
 
         var code = LambdaSource.Compiled(files);
@@ -207,7 +211,7 @@ public static class ProjectPacker
 
         using (var archive = new ZipArchive(target, ZipArchiveMode.Create, true))
         {
-            Write(archive, $"{name}/{name}.csproj", Csproj(resources.Count > 0, data, entities, evolve));
+            Write(archive, $"{name}/{name}.csproj", Csproj(resources.Count > 0, data, entities, evolve, contracts));
             Write(archive, $"{name}/Program.cs", Program(lambda, name, awaits, folders, data ? database != null : null));
             Write(archive, $"{name}/{ProjectPaths.Snippet}", ProjectSnippet.ForExport(snippet));
 
@@ -218,20 +222,9 @@ public static class ProjectPacker
                 Write(archive, $"{name}/{ProjectPaths.Of(file.Name)}", file);
             }
 
-            Write(archive, $"{name}/Platform/Usings.cs", Usings(data, entities, evolve));
-            Write(archive, $"{name}/Platform/LambdaEnvironment.cs", Resource("LambdaEnvironment.cs"));
-            Write(archive, $"{name}/Platform/Folder.cs", Resource("Folder.cs"));
-            Write(archive, $"{name}/Platform/Secrets.cs", Resource("Secrets.cs"));
-            Write(archive, $"{name}/Platform/Handlers.cs", Resource("Handlers.cs"));
-
-            if (data)
+            foreach (var (path, content) in StandIns(data, entities, evolve, contracts))
             {
-                Write(archive, $"{name}/Platform/Database.cs", Resource("Database.cs"));
-            }
-
-            if (entities)
-            {
-                Write(archive, $"{name}/Platform/EntityFramework.cs", Resource("EntityFramework.cs"));
+                Write(archive, $"{name}/{path}", content);
             }
 
             if (database != null)
@@ -282,15 +275,18 @@ public static class ProjectPacker
     /// the source is published. AGENTS.md tells an agent how to work in it,
     /// and CLAUDE.md points the agent that reads that file instead to it.
     /// </remarks>
-    public static IReadOnlyList<ProjectFile> Repository(RepositoryProject project, IReadOnlyList<VersionFile> files)
+    /// <param name="contracts">How the project gets the contracts its code compiles against, as this build of the platform decides unless given</param>
+    public static IReadOnlyList<ProjectFile> Repository(RepositoryProject project, IReadOnlyList<VersionFile> files, ProjectContracts? contracts = null)
     {
+        contracts ??= ProjectContracts.OfThisBuild;
+
         var name = Identifier(project.PublicKey);
 
         var snippet = files.FirstOrDefault(f => f.Name == LambdaSource.EntryName) is { Binary: false } entry ? entry.ReadText() : string.Empty;
 
         var result = new List<ProjectFile>
         {
-            Text($"{name}.csproj", Csproj(true, true, true, true, awaitsAlways: true)),
+            Text($"{name}.csproj", Csproj(true, true, true, true, contracts, awaitsAlways: true)),
             Text(ProjectPaths.Program, RepositoryProgram(project)),
             Text(ProjectPaths.Snippet, ProjectSnippet.ForRepository(snippet), LambdaSource.EntryName)
         };
@@ -301,13 +297,10 @@ public static class ProjectPacker
             result.Add(new ProjectFile(ProjectPaths.Of(file.Name), null, file.Name, file));
         }
 
-        result.Add(Text($"{ProjectPaths.Platform}Usings.cs", Usings(true, true, true)));
-        result.Add(Text($"{ProjectPaths.Platform}LambdaEnvironment.cs", Resource("LambdaEnvironment.cs")));
-        result.Add(Text($"{ProjectPaths.Platform}Folder.cs", Resource("Folder.cs")));
-        result.Add(Text($"{ProjectPaths.Platform}Secrets.cs", Resource("Secrets.cs")));
-        result.Add(Text($"{ProjectPaths.Platform}Handlers.cs", Resource("Handlers.cs")));
-        result.Add(Text($"{ProjectPaths.Platform}Database.cs", Resource("Database.cs")));
-        result.Add(Text($"{ProjectPaths.Platform}EntityFramework.cs", Resource("EntityFramework.cs")));
+        foreach (var (path, content) in StandIns(true, true, true, contracts))
+        {
+            result.Add(Text(path, content));
+        }
 
         if (project.License is { } license)
         {
@@ -352,12 +345,15 @@ public static class ProjectPacker
     /// <param name="data">Whether the code uses a database, which takes SQLite</param>
     /// <param name="entities">Whether it keeps its records with Entity Framework Core</param>
     /// <param name="evolve">Whether it migrates it with Evolve</param>
+    /// <param name="contracts">Whether it references the package of the contracts, or carries their sources</param>
     /// <param name="awaitsAlways">
     /// Whether the snippet is made asynchronous whether it waits for anything or not, as the project of a
     /// repository has it - which the compiler only warns about, and need not
     /// </param>
-    private static string Csproj(bool resources, bool data, bool entities, bool evolve, bool awaitsAlways = false)
+    private static string Csproj(bool resources, bool data, bool entities, bool evolve, ProjectContracts contracts, bool awaitsAlways = false)
     {
+        var capabilities = contracts.Version is { } version ? $"\n        <PackageReference Include=\"{ProjectContracts.Package}\" Version=\"{version}\" />" : string.Empty;
+
         var copy = resources ? "\n        <None Include=\"resources/**\" CopyToOutputDirectory=\"PreserveNewest\" />" : string.Empty;
 
         var sqlite = data ? $"\n        <PackageReference Include=\"{SqlitePackage}\" Version=\"{SqliteVersion}\" />" : string.Empty;
@@ -379,7 +375,7 @@ public static class ProjectPacker
                 </PropertyGroup>
 
                 <ItemGroup>
-                    <PackageReference Include="{Package}" Version="{FrameworkVersion}" />{sqlite}{records}{migrations}
+                    <PackageReference Include="{Package}" Version="{FrameworkVersion}" />{capabilities}{sqlite}{records}{migrations}
                 </ItemGroup>
 
                 <ItemGroup>
@@ -553,6 +549,114 @@ public static class ProjectPacker
     }
 
     /// <summary>
+    /// What stands in for the platform, in <c>Platform/</c>: the imports a
+    /// lambda never had to write, what its workspace, resources, secrets and
+    /// database are here - and the contracts they are typed by, where the
+    /// project does not take them from NuGet.
+    /// </summary>
+    /// <remarks>
+    /// Typed by the same contracts as on the platform, so the code is the
+    /// same in both places and only what implements them differs: a folder,
+    /// the directory resources/ is copied to, environment variables and a
+    /// SQLite file. Those are the project's own, plain C# in
+    /// <c>Platform/Capabilities/</c>, for whoever runs it to read and change.
+    /// The database and Entity Framework only where the project references
+    /// what they need.
+    /// </remarks>
+    private static IEnumerable<(string Path, string Content)> StandIns(bool data, bool entities, bool evolve, ProjectContracts contracts)
+    {
+        const string Root = ProjectPaths.Platform;
+
+        yield return ($"{Root}Usings.cs", Usings(data, entities, evolve));
+        yield return ($"{Root}LambdaEnvironment.cs", EnvironmentOf(data));
+        yield return ($"{Root}Handlers.cs", Resource("Handlers.cs"));
+
+        yield return ($"{Root}Capabilities/LocalFolder.cs", Resource("LocalFolder.cs"));
+        yield return ($"{Root}Capabilities/LocalWorkspace.cs", Resource("LocalWorkspace.cs"));
+        yield return ($"{Root}Capabilities/LocalResources.cs", Resource("LocalResources.cs"));
+        yield return ($"{Root}Capabilities/LocalSecrets.cs", Resource("LocalSecrets.cs"));
+
+        if (data)
+        {
+            yield return ($"{Root}Capabilities/LocalDatabase.cs", Resource("LocalDatabase.cs"));
+        }
+
+        if (entities)
+        {
+            yield return ($"{Root}Capabilities/EntityFramework.cs", Resource("EntityFramework.cs"));
+        }
+
+        if (contracts.Version == null)
+        {
+            foreach (var (file, content) in Contracts.Value)
+            {
+                yield return ($"{Root}Contracts/{file}", content);
+            }
+        }
+    }
+
+    /// <summary>
+    /// What the code reaches of what the platform provided, by the names it
+    /// had there, and what provides it here.
+    /// </summary>
+    /// <remarks>
+    /// <c>LambdaScope</c> lets every file say Workspace, Resources, Secret and
+    /// Database, as it could on the platform - but not Assets, the old name
+    /// of the resources: GenHTTP.Modules.Files has a type called Assets, and
+    /// a member of the same name imported beside it would make both
+    /// ambiguous.
+    /// </remarks>
+    private static string EnvironmentOf(bool data)
+    {
+        var database = data
+            ? """
+
+
+                  /// <summary>What the app keeps its records in: a SQLite file in database/, made empty the first time it connects.</summary>
+                  public static readonly ILambdaDatabase<SqliteConnection> Database = new LocalDatabase(Path.Combine("database", "database.db"));
+              """
+            : string.Empty;
+
+        var scoped = data ? "\n\n    public static ILambdaDatabase<SqliteConnection> Database => LambdaEnvironment.Database;" : string.Empty;
+
+        return $$"""
+            namespace Platform;
+
+            /// <summary>
+            /// What the platform provided, here - typed by the contracts the code
+            /// compiled against there.
+            /// </summary>
+            public static class LambdaEnvironment
+            {
+                /// <summary>What the app writes, kept in workspace/ in the directory it runs in.</summary>
+                public static readonly ILambdaWorkspace Workspace = new LocalWorkspace("workspace");
+
+                /// <summary>What the app shipped with, resources/, copied beside the program when it is built.</summary>
+                public static readonly ILambdaResources Resources = new LocalResources(Path.Combine(AppContext.BaseDirectory, "resources"));
+
+                /// <summary>What the resources were called before.</summary>
+                public static ILambdaResources Assets => Resources;
+
+                /// <summary>The secrets it reads, which are environment variables here.</summary>
+                public static readonly ILambdaSecrets Secret = new LocalSecrets();{{database}}
+            }
+
+            /// <summary>
+            /// Lets every file say Workspace, Resources, Secret and Database, as it could on the platform.
+            /// </summary>
+            public static class LambdaScope
+            {
+                public static ILambdaWorkspace Workspace => LambdaEnvironment.Workspace;
+
+                public static ILambdaResources Resources => LambdaEnvironment.Resources;
+
+                public static ILambdaSecrets Secret => LambdaEnvironment.Secret;{{scoped}}
+            }
+
+            """;
+    }
+
+    /// <summary>
     /// What every lambda may name without a using.
     /// </summary>
     /// <remarks>
@@ -634,6 +738,33 @@ public static class ProjectPacker
         var version = typeof(IHandler).Assembly.GetName().Version ?? new Version(11, 0, 0);
 
         return $"{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+    }
+
+    /// <summary>
+    /// The sources of the contracts, as the platform was built with them.
+    /// </summary>
+    private static readonly Lazy<IReadOnlyList<(string File, string Content)>> Contracts = new(ReadContracts);
+
+    private static IReadOnlyList<(string File, string Content)> ReadContracts()
+    {
+        const string Prefix = "GenHTTP.Lambda.Resources.Contracts.";
+
+        var assembly = Assembly.GetExecutingAssembly();
+
+        return [.. assembly.GetManifestResourceNames()
+                           .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal))
+                           .Order(StringComparer.Ordinal)
+                           .Select(n => (n[Prefix.Length..], Read(assembly, n)))];
+    }
+
+    private static string Read(Assembly assembly, string resource)
+    {
+        using var stream = assembly.GetManifestResourceStream(resource)
+                        ?? throw new InvalidOperationException($"The resource '{resource}' is missing from the assembly.");
+
+        using var reader = new StreamReader(stream);
+
+        return reader.ReadToEnd().ReplaceLineEndings("\n");
     }
 
     private static string Resource(string file)

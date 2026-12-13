@@ -1,0 +1,60 @@
+namespace Platform;
+
+/// <summary>
+/// A folder the workspace and the resources are read from: names relative to
+/// it, with forward slashes, and none that leads outside of it.
+/// </summary>
+public sealed class LocalFolder
+{
+    private readonly string _root;
+
+    public LocalFolder(string root)
+    {
+        _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
+
+        Directory.CreateDirectory(_root);
+    }
+
+    /// <summary>The absolute path of the folder.</summary>
+    public string Root => _root;
+
+    /// <summary>Where a name is, refusing one outside of the folder.</summary>
+    public string Resolve(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("A name must not be empty.", nameof(name));
+        }
+
+        var resolved = Path.GetFullPath(Path.Combine(_root, name));
+
+        if (!resolved.StartsWith(_root, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"'{name}' is outside of {_root}.", nameof(name));
+        }
+
+        return resolved;
+    }
+
+    /// <summary>Where a name is, with the folders it is in made.</summary>
+    public string Prepare(string name)
+    {
+        var path = Resolve(name);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        return path;
+    }
+
+    /// <summary>Every file in the folder, relative to it.</summary>
+    public string[] List() => Relative(Directory.GetFiles(_root, "*", SearchOption.AllDirectories));
+
+    /// <summary>Every folder in the folder, relative to it.</summary>
+    public string[] Folders() => Relative(Directory.GetDirectories(_root, "*", SearchOption.AllDirectories));
+
+    public IResourceTree Tree() => ResourceTree.FromDirectory(_root).Build();
+
+    public IResourceTree Tree(string folder) => ResourceTree.FromDirectory(Resolve(folder)).Build();
+
+    private string[] Relative(string[] paths) => [.. paths.Select(p => p[_root.Length..].Replace('\\', '/'))];
+}

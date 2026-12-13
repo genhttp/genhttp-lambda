@@ -136,6 +136,8 @@ public static class ModuleCatalog
 
         string[] api =
         [
+            // what Workspace, Resources, Secret and Database are, for code that hands them on
+            "GenHTTP.Lambda.Capabilities",
             "GenHTTP.Api.Content",
             // [Summary], [Remarks], [Tag], [Response]: what a webservice says
             // about itself in its OpenAPI description, and a tool to an agent

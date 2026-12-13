@@ -1,16 +1,18 @@
+using GenHTTP.Lambda.Capabilities;
+
 using Microsoft.Data.Sqlite;
 
 namespace Platform;
 
 /// <summary>
-/// The database the app keeps its records in: a SQLite file, in "database" in
-/// the directory it runs in, as the export wrote it out.
+/// The database, here: a SQLite file in database/ in the directory the app
+/// runs in, made empty the first time the app connects.
 /// </summary>
-public sealed class SqliteFile
+public sealed class LocalDatabase : ILambdaDatabase<SqliteConnection>
 {
     private readonly string _connection;
 
-    public SqliteFile(string file)
+    public LocalDatabase(string file)
     {
         var path = Path.GetFullPath(file);
 
@@ -19,7 +21,6 @@ public sealed class SqliteFile
         _connection = new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true, DefaultTimeout = 10 }.ToString();
     }
 
-    /// <summary>Opens a connection to the database, for plain SQL or a DbContext. Dispose of it when done - connections are pooled.</summary>
     public async ValueTask<SqliteConnection> GetConnectionAsync(CancellationToken cancellation = default)
     {
         var connection = new SqliteConnection(_connection);
@@ -29,7 +30,6 @@ public sealed class SqliteFile
         return connection;
     }
 
-    /// <summary>An open connection to the database, opened with a plain call. Dispose of it when done.</summary>
     public SqliteConnection GetConnection()
     {
         var connection = new SqliteConnection(_connection);
@@ -38,15 +38,4 @@ public sealed class SqliteFile
 
         return connection;
     }
-}
-
-public static partial class LambdaEnvironment
-{
-    /// <summary>What the app keeps its records in, as it did on the platform.</summary>
-    public static readonly SqliteFile Database = new(Path.Combine("database", "database.db"));
-}
-
-public static partial class LambdaScope
-{
-    public static SqliteFile Database => LambdaEnvironment.Database;
 }
