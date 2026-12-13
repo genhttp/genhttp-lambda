@@ -62,7 +62,6 @@ export const data: EditorMessages['data'] = {
   database: {
     contents: 'Tabelle',
     copyContents: 'Tabelle nei dati di prova',
-    readOnly: 'Vista di sola lettura. Le voci vengono scritte dalla tua lambda.',
     empty: 'Ancora nessuna tabella',
     emptyText: 'Le tabelle vengono create dalle migrazioni SQL in migrations/, applicate da Evolve all’avvio. Una volta create, compaiono qui.',
     offTitle: 'Il database è disattivato',

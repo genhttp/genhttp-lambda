@@ -63,7 +63,6 @@ export const data: EditorMessages['data'] = {
   database: {
     contents: '테이블',
     copyContents: '테스트 데이터의 테이블',
-    readOnly: '읽기 전용 보기예요. 기록은 람다가 작성해요.',
     empty: '아직 테이블이 없어요',
     emptyText: '테이블은 시작 시 Evolve가 적용하는 migrations/의 SQL 마이그레이션을 통해 생성돼요. 생성되면 여기에 표시돼요.',
     offTitle: '데이터베이스가 꺼져 있어요',

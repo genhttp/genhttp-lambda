@@ -62,7 +62,6 @@ export const data: EditorMessages['data'] = {
   database: {
     contents: 'Tabellen',
     copyContents: 'Tabellen in de testdata',
-    readOnly: 'Alleen-lezen weergave. Items worden door je lambda geschreven.',
     empty: 'Nog geen tabellen',
     emptyText: 'Tabellen worden aangemaakt door SQL-migraties in migrations/ die Evolve bij het opstarten toepast. Zodra ze zijn aangemaakt, verschijnen ze hier.',
     offTitle: 'De database staat uit',

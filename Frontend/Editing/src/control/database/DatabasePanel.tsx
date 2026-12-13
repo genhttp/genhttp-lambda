@@ -16,10 +16,11 @@ import { TableView } from './TableView';
  * The database of a lambda - or, opened on a draft, of its test data - as its
  * tables and what is in them.
  *
- * Read only, and said so: what is in a database is written by the lambda, and
- * a change to it is a change to the app, asked of the agent or made in the
- * code. So this is a place to look - which tables there are, what they hold,
- * one record in full - and it never offers to edit a cell.
+ * A place to look first - which tables there are, what they hold, one record
+ * in full. What is in a database is written by the lambda, and how it keeps
+ * it is the app's, changed by a version; but a record that is wrong is its
+ * owner's to correct, so a row opened whole can be changed or deleted - one
+ * at a time, never a cell in passing.
  *
  * The table that is open has the width, and the others are a list above it
  * that says how much each holds: a table of ten columns needs the room more
@@ -161,7 +162,7 @@ export function DatabasePanel({ enabled, readOnly, generation, onChanged }: {
       ) : (
         <p className="flex items-center gap-2 text-xs text-slate-500">
           <IconDatabase className="h-3.5 w-3.5 text-slate-400" />
-          {feature ? said.copyContents : said.contents} · {said.readOnly}
+          {feature ? said.copyContents : said.contents} · {readOnly ? t.data.demo : said.written}
         </p>
       )}
 
@@ -186,6 +187,7 @@ export function DatabasePanel({ enabled, readOnly, generation, onChanged }: {
           control={control}
           table={current}
           simple={simple}
+          editable={!readOnly}
           refresh={asked + generation}
           picker={<TablePicker tables={tables} current={current.name} simple={simple} onPick={pick} />}
           tools={refresh}

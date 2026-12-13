@@ -40,6 +40,10 @@ export function Cell({ value, friendly = false, align = true }: { value: Databas
     return <span className={`block font-mono tabular-nums ${align ? 'text-right' : ''}`}>{value}</span>;
   }
 
+  if (typeof value === 'boolean') {
+    return <span className="font-mono text-xs">{value ? 'true' : 'false'}</span>;
+  }
+
   if (typeof value === 'object' && 'blob' in value) {
     return <span className="whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-500 dark:bg-ink-850">{said.bytes(bytes(value.blob))}</span>;
   }
@@ -58,7 +62,7 @@ export function Whole({ value, friendly }: { value: DatabaseValue; friendly: boo
   const said = useEditorT().data.database;
   const tag = tagOf(useLanguage());
 
-  if (value === null || typeof value === 'number' || (typeof value === 'object' && 'blob' in value)) {
+  if (value === null || typeof value === 'number' || typeof value === 'boolean' || (typeof value === 'object' && 'blob' in value)) {
     return <Cell value={value} align={false} />;
   }
 

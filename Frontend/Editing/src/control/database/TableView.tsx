@@ -21,10 +21,12 @@ interface Sorting {
 const NEWEST: Sorting = { order: null, descending: true };
 
 /** The rows of one table, a page at a time, with its columns and a way to open a row whole. */
-export function TableView({ control, table, simple, refresh, picker, tools }: {
+export function TableView({ control, table, simple, editable, refresh, picker, tools }: {
   control: Control;
   table: DatabaseTable;
   simple: boolean;
+  /** Whether its owner may change the lambda's records, which a demo's they may not. */
+  editable: boolean;
   /** Counts the reasons to read again. */
   refresh: number;
   /** Where another table is picked, which names this one. */
@@ -42,6 +44,8 @@ export function TableView({ control, table, simple, refresh, picker, tools }: {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [structure, setStructure] = useState(false);
+  /** Counts the rows changed here, so the page is read again. */
+  const [changes, setChanges] = useState(0);
 
   const feature = control.feature?.info.key;
 
@@ -64,7 +68,7 @@ export function TableView({ control, table, simple, refresh, picker, tools }: {
     return () => {
       alive = false;
     };
-  }, [control.privateKey, feature, table.name, offset, sorting, refresh, said]);
+  }, [control.privateKey, feature, table.name, offset, sorting, refresh, changes, said]);
 
   // a heading sorts by its column, then the other way, then back to newest first
   const sortBy = (column: string) => {
@@ -204,7 +208,19 @@ export function TableView({ control, table, simple, refresh, picker, tools }: {
       )}
 
       {open !== null && shown[open] && (
-        <RowDialog table={table.name} number={offset + open + 1} columns={columns} row={shown[open]} simple={simple} onClose={() => setOpen(null)} />
+        <RowDialog
+          control={control}
+          table={table.name}
+          number={offset + open + 1}
+          columns={columns}
+          row={shown[open]}
+          simple={simple}
+          // a row of a table is found by its key; a view and the history of
+          // the migrations are not the owner's to change
+          editable={editable && table.kind === 'table' && !table.migrations && columns.some((column) => column.primaryKey)}
+          onChanged={() => setChanges((was) => was + 1)}
+          onClose={() => setOpen(null)}
+        />
       )}
     </section>
   );

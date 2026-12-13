@@ -74,7 +74,7 @@ internal sealed class DataMcpTools(McpToolRunner runner, ILambdaLookup meta, IFe
         => runner.RecordingAsync(request, "request_connectivity", RunSteps.Of("connectivity"), author => ConnectivityAsync(privateKey, purpose, withdraw, author));
 
     [Tool("read_database", Title = "Read the lambda's database", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Summary("The lambda's database - its records, shared by every version: whether it is switched on, how full it is, and its tables and views with their columns and how many rows each holds. With table, a page of that table's rows, newest first, up to 100 at a time. Read only: the lambda writes it, through Database.GetConnectionAsync(). Use it to see that migrations were applied and records were written. With feature, that feature's copy.")]
+    [Summary("The lambda's database - its records, shared by every version: whether it is switched on, how full it is, and its tables and views with their columns and how many rows each holds. With table, a page of that table's rows, newest first, up to 100 at a time. Read only here: the lambda writes it, through Database.GetConnectionAsync(), and its owner can correct or delete a row in the editor. Use it to see that migrations were applied and records were written. With feature, that feature's copy.")]
     public ValueTask<object> ReadDatabase(IRequest request, [Summary(McpToolFields.PrivateKeyOrDemo)] string privateKey,
                                           [Summary("Read this feature's copy of the database instead.")] string? feature = null,
                                           [Summary("A table or view to read the rows of; left out, the tables are listed.")] string? table = null,

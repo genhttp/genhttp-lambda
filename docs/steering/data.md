@@ -61,5 +61,11 @@ Read whole before changing how a lambda keeps secrets or records (`SecretVault`,
 - **The export carries it** as `database/database.db` (SQLite); from
   PostgreSQL the export carries none and `pg_dump` of the schema takes it.
 - A feature gets a copy consistent at one moment; merging throws it away.
-- The editor **reads** it and never edits it: a change to records is a change
-  to the app.
+- **Its owner corrects a record by hand (owner)**: the editor reads the
+  database and opens a row to change or delete it - one row of a table with
+  a primary key, found by it, through the connection the lambda gets (its
+  database, its room), in a transaction that must touch exactly that row.
+  Never a view, the migrations' history or a key; never by a run of the
+  agent (`AgentRequests.OwnersOnly`) or on a demo; a value is bound the way
+  the dialect takes it (`IDatabaseProvider.Bind`), never put into the SQL.
+  How the app keeps its records is still a change to the app.

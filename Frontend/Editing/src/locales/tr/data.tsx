@@ -62,7 +62,6 @@ export const data: EditorMessages['data'] = {
   database: {
     contents: 'Tablolar',
     copyContents: 'Test verilerindeki tablolar',
-    readOnly: 'Salt okunur görünüm. Kayıtlar lambdanız tarafından yazılır.',
     empty: 'Henüz tablo yok',
     emptyText: 'Tablolar, başlangıçta Evolve tarafından uygulanan migrations/ içindeki SQL migration’larıyla oluşturulur. Oluşturulduklarında burada görünürler.',
     offTitle: 'Veritabanı kapalı',

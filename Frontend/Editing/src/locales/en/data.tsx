@@ -75,7 +75,7 @@ export const data = {
   database: {
     contents: 'Tables',
     copyContents: 'Tables in test data',
-    readOnly: 'Read-only view. Records are written by your lambda.',
+    written: 'Written by your app. Open a row to correct or delete it.',
     empty: 'No tables yet',
     emptyText: 'Tables are created by SQL migrations in migrations/ applied by Evolve on startup. Once created, they appear here.',
     offTitle: 'Database is off',
@@ -118,6 +118,19 @@ export const data = {
     row: (number: number) => `Row ${number.toLocaleString()}`,
     openRow: 'View full row',
     close: 'Close',
+    edit: 'Edit',
+    save: 'Save',
+    cancel: 'Cancel',
+    deleteRow: 'Delete',
+    confirmDelete: 'Delete this row? This cannot be undone.',
+    saved: 'Row saved.',
+    deleted: 'Row deleted.',
+    saveFailed: 'Could not save the row.',
+    deleteFailed: 'Could not delete the row.',
+    noValue: 'No value',
+    keyStays: 'Identifies the row, so it stays as it is.',
+    notTyped: 'Too long or not text: it stays as it is.',
+    keyUnreadable: 'This row cannot be changed here: its key could not be read whole.',
   },
 
   /** The secrets: written and replaced, never read back. */

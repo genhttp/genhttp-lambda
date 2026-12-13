@@ -62,7 +62,6 @@ export const data: EditorMessages['data'] = {
   database: {
     contents: 'Tabel',
     copyContents: 'Tabel di data uji',
-    readOnly: 'Tampilan hanya baca. Catatan ditulis oleh lambda Anda.',
     empty: 'Belum ada tabel',
     emptyText: 'Tabel dibuat melalui migrasi SQL di migrations/ yang diterapkan Evolve saat aplikasi dimulai. Setelah dibuat, tabel akan muncul di sini.',
     offTitle: 'Database nonaktif',

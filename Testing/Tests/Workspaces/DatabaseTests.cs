@@ -16,7 +16,7 @@ namespace GenHTTP.Lambda.Tests.Workspaces;
 /// <summary>
 /// The database of a lambda: a SQLite file of its own the code reaches with
 /// <c>Database.GetConnection()</c>, migrates with Evolve, and nothing else
-/// can open.
+/// can open - read by its owner, who corrects a row of it by hand.
 /// </summary>
 [TestClass]
 public sealed class DatabaseTests
@@ -113,7 +113,7 @@ public sealed class DatabaseTests
     /// The demos are seeded last, which takes a while.
     /// </summary>
     [TestMethod]
-    public async Task ALambdaKeepsItsRecordsInADatabaseOfItsOwnWhichOnlyItWritesAndItsOwnerReads()
+    public async Task ALambdaKeepsItsRecordsInADatabaseOfItsOwnWhichItsOwnerReadsAndCorrects()
     {
         await using var fixture = await LambdaFixture.CreateAsync();
 
@@ -129,6 +129,7 @@ public sealed class DatabaseTests
         await SqlCannotReachBeyondTheDatabaseAsync(fixture);
         await AFeatureWorksOnACopyOfTheDatabaseAsync(fixture);
         await TheOwnerReadsTheTablesAndTheirRowsAsync(fixture);
+        await TheOwnerCorrectsAndDeletesARecordOneRowAtATimeAsync(fixture);
         await TheExportCarriesTheDatabaseAsync(fixture);
         await AnAgentSwitchesTheDatabaseOnAndReadsItAsync(fixture);
         await DeletingALambdaDeletesItsDatabaseAsync(fixture);
@@ -593,6 +594,116 @@ public sealed class DatabaseTests
         }
     }
 
+    private static async Task TheOwnerCorrectsAndDeletesARecordOneRowAtATimeAsync(LambdaFixture fixture)
+    {
+        var lambda = await fixture.CreateLambdaAsync("shopping");
+
+        await EnableAsync(fixture, lambda.PrivateKey);
+
+        await SaveAsync(fixture, lambda.PrivateKey, Notes, ("resources/migrations/V1__Notes.sql", Migration),
+                        ("resources/migrations/V2__More.sql", "CREATE VIEW recent AS SELECT * FROM notes; CREATE TABLE loose (text TEXT);"));
+
+        foreach (var text in new[] { "milk", "eggs", "bread" })
+        {
+            await ServedAsync(fixture, $"http://{lambda.PublicKey}.localhost/add?text={text}");
+        }
+
+        var rows = $"/api/v1/lambdas/{lambda.PrivateKey}/database/tables/notes/rows";
+
+        // a typo corrected: the row is found by its key as it was read, only
+        // the column sent changes, and the lambda reads what was corrected
+        using (var changed = await fixture.SendAsync(HttpMethod.Patch, rows, new { key = new { id = 2 }, values = new { text = "free-range eggs" } }))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, changed.StatusCode, await changed.Content.ReadAsStringAsync());
+        }
+
+        Assert.AreEqual("milk,free-range eggs,bread", await ServedAsync(fixture, $"http://{lambda.PublicKey}.localhost/notes"), "the lambda reads the corrected record");
+
+        // a text as it was typed, which the database reads as the column's type
+        using (var typed = await fixture.SendAsync(HttpMethod.Patch, rows, new { key = new { id = "3" }, values = new { text = "rye bread" } }))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, typed.StatusCode, "a key typed as text finds the row its number names");
+        }
+
+        // and one removed, once: then it is not there to be removed again
+        using (var deleted = await fixture.SendAsync(HttpMethod.Delete, rows, new { key = new { id = 1 } }))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, deleted.StatusCode, await deleted.Content.ReadAsStringAsync());
+        }
+
+        using (var again = await fixture.SendAsync(HttpMethod.Delete, rows, new { key = new { id = 1 } }))
+        {
+            Assert.AreEqual(HttpStatusCode.NotFound, again.StatusCode, "a row that is gone is not found");
+        }
+
+        Assert.AreEqual("free-range eggs,rye bread", await ServedAsync(fixture, $"http://{lambda.PublicKey}.localhost/notes"));
+
+        // what the database refuses is refused in its words, and what is no
+        // row of a table - a view, the history of the migrations, a table
+        // without a key - is not changed by hand; nothing changes for any
+        using (var empty = await fixture.SendAsync(HttpMethod.Patch, rows, new { key = new { id = 2 }, values = new { text = (string?)null } }))
+        {
+            Assert.AreEqual(HttpStatusCode.BadRequest, empty.StatusCode);
+            Assert.Contains("NOT NULL", await empty.Content.ReadAsStringAsync(), "the database's own words");
+        }
+
+        var refusals = new (string Table, object Body, string Why)[]
+        {
+            ("notes", new { key = new { id = 2 }, values = new { id = 9 } }, "the key of a row stays as it is"),
+            ("notes", new { key = new { id = 2 }, values = new { colour = "red" } }, "only a column the table has"),
+            ("notes", new { key = new { text = "rye bread" }, values = new { text = "x" } }, "a row is found by its key, nothing else"),
+            ("notes", new { key = new { id = 2 }, values = new { } }, "something to change"),
+            ("notes", new { key = new { id = 2 }, values = new { text = new { nested = true } } }, "a value, not an object"),
+            ("notes", new { key = new { id = 2 }, values = new Dictionary<string, string> { ["text\" = 'x'; DROP TABLE notes; --"] = "x" } }, "a column name is never SQL"),
+            ("recent", new { key = new { id = 2 }, values = new { text = "x" } }, "a view shows what other tables hold"),
+            ("changelog", new { key = new { id = 1 }, values = new { description = "x" } }, "the history of the migrations is Evolve's"),
+            ("loose", new { key = new { text = "x" }, values = new { text = "y" } }, "a table without a key cannot tell its rows apart"),
+        };
+
+        foreach (var (table, body, why) in refusals)
+        {
+            using var refused = await fixture.SendAsync(HttpMethod.Patch, $"/api/v1/lambdas/{lambda.PrivateKey}/database/tables/{table}/rows", body);
+
+            Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, why);
+        }
+
+        using (var missing = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/database/tables/{Uri.EscapeDataString("notes; DROP TABLE notes")}/rows",
+                                                     new { key = new { id = 2 } }))
+        {
+            Assert.AreEqual(HttpStatusCode.NotFound, missing.StatusCode, "a table name is never SQL either");
+        }
+
+        Assert.AreEqual("free-range eggs,rye bread", await ServedAsync(fixture, $"http://{lambda.PublicKey}.localhost/notes"), "nothing refused changed anything");
+
+        // what was done is logged, and never what the row holds
+        var logged = (await fixture.LogAsync()).Select(l => l.Text).ToList();
+
+        Assert.IsTrue(logged.Any(l => l.Contains("Changed a row of table notes of lambda shopping", StringComparison.Ordinal)), "the change is logged");
+        Assert.IsTrue(logged.Any(l => l.Contains("Deleted a row of table notes of lambda shopping", StringComparison.Ordinal)), "and the deletion");
+        Assert.IsFalse(logged.Any(l => l.Contains("free-range", StringComparison.Ordinal)), "never a value");
+
+        // a draft's test data is corrected on its own: the app's records stay
+        string feature;
+
+        using (var created = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{lambda.PrivateKey}/features", new CreateFeatureRequest("Tidy")))
+        {
+            feature = (await created.GetContentAsync<FeatureResponse>()).Key;
+        }
+
+        using (var copied = await fixture.SendAsync(HttpMethod.Patch, $"/api/v1/lambdas/{lambda.PrivateKey}/features/{feature}/database/tables/notes/rows",
+                                                    new { key = new { id = 2 }, values = new { text = "test eggs" } }))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, copied.StatusCode, await copied.Content.ReadAsStringAsync());
+        }
+
+        using (var copy = await fixture.GetAsync($"/api/v1/lambdas/{lambda.PrivateKey}/features/{feature}/database/tables/notes?order=id&descending=false"))
+        {
+            Assert.AreEqual("test eggs", (await copy.GetContentAsync<DatabaseRowsResponse>()).Rows[0][1]!.ToString(), "the copy has the correction");
+        }
+
+        Assert.AreEqual("free-range eggs,rye bread", await ServedAsync(fixture, $"http://{lambda.PublicKey}.localhost/notes"), "the app's records do not");
+    }
+
     private static async Task ACopyOfADemoStartsWithADatabaseOfItsOwnAsync(LambdaFixture fixture)
     {
         await fixture.SeedDemosAsync();
@@ -618,9 +729,15 @@ public sealed class DatabaseTests
             Assert.IsTrue(tables.Any(t => t.Name == "tasks"), "the demo has one too, and it is read like any other");
         }
 
-        using var refused = await fixture.SendAsync(HttpMethod.Delete, "/api/v1/lambdas/demo-crud/data/database");
+        using (var refused = await fixture.SendAsync(HttpMethod.Delete, "/api/v1/lambdas/demo-crud/data/database"))
+        {
+            Assert.AreEqual(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
 
-        Assert.AreEqual(HttpStatusCode.Forbidden, refused.StatusCode);
+        using var corrected = await fixture.SendAsync(HttpMethod.Patch, "/api/v1/lambdas/demo-crud/database/tables/tasks/rows",
+                                                      new { key = new { id = "welcome1" }, values = new { title = "mine now" } });
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, corrected.StatusCode, "a demo's records are read, never changed");
     }
 
     private static async Task TheExportCarriesTheDatabaseAsync(LambdaFixture fixture)

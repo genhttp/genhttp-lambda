@@ -231,6 +231,17 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     #region Reading, for the platform
 
     /// <summary>
+    /// A connection that reads and writes the database of a lambda or a
+    /// feature's copy, for its owner to correct a row with.
+    /// </summary>
+    /// <remarks>
+    /// The one the lambda is handed, so what its owner writes is kept to its
+    /// database and its room as what the lambda writes is.
+    /// </remarks>
+    public ValueTask<DbConnection> OpenForWritingAsync(long lambdaId, long? featureId, CancellationToken cancellation = default)
+        => ConnectAsync(new DataScope(lambdaId, featureId), cancellation);
+
+    /// <summary>
     /// A connection that only reads, to the database of a lambda or a
     /// feature's copy of it - or nothing where there is none.
     /// </summary>

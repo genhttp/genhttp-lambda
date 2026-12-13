@@ -216,6 +216,92 @@ public sealed class PostgreSqlTests
 
         Assert.AreEqual("milk", page["rows"]![0]![1]!.GetValue<string>());
         Assert.IsTrue(page["rows"]![0]![3]!.GetValue<bool>(), "a boolean travels as one");
+
+        await TheOwnerCorrectsARecordOfEveryTypeAsync(fixture, lambda.PrivateKey);
+    }
+
+    /// <summary>
+    /// What the owner types is text, which PostgreSQL - unlike SQLite - takes
+    /// for a column of another type only once it is cast to it: in what is set,
+    /// and in the key a row is found by.
+    /// </summary>
+    private static async Task TheOwnerCorrectsARecordOfEveryTypeAsync(LambdaFixture fixture, string privateKey)
+    {
+        using (var saved = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{privateKey}/versions?deploy=true", new VersionRequest(
+        [
+            new LambdaFile(LambdaSource.EntryName, NeutralNotes.Code),
+            new LambdaFile("resources/migrations/V1__Notes.sql", NeutralNotes.Migration),
+            new LambdaFile("resources/migrations/V2__Bills.sql", """
+                CREATE TABLE bills (id INTEGER PRIMARY KEY, amount NUMERIC(10,2) NOT NULL, due TIMESTAMP, ref UUID, paid BOOLEAN NOT NULL DEFAULT FALSE, note TEXT);
+                INSERT INTO bills VALUES (1, 12.50, '2026-01-01 10:00', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', FALSE, 'first');
+                INSERT INTO bills VALUES (2, 3.10, NULL, NULL, FALSE, NULL);
+                """)
+        ])))
+        {
+            Assert.IsTrue((await saved.GetContentAsync<SavedVersionResponse>()).Deployment!.Success);
+        }
+
+        // the notes are found by a text, the bills by a number - sent as read
+        using (var note = await fixture.SendAsync(HttpMethod.Patch, $"/api/v1/lambdas/{privateKey}/database/tables/notes/rows",
+                                                  new { key = new { id = await FirstNoteAsync(fixture, privateKey) }, values = new { text = "oat milk", done = "true" } }))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, note.StatusCode, await note.Content.ReadAsStringAsync());
+        }
+
+        Assert.AreEqual("oat milk,bread", await NeutralNotes.ServedAsync(fixture, "/lambda/notes/notes"), "the lambda reads the correction");
+
+        var bills = $"/api/v1/lambdas/{privateKey}/database/tables/bills/rows";
+
+        using (var typed = await fixture.SendAsync(HttpMethod.Patch, bills, new
+        {
+            key = new { id = 1 },
+            values = new { amount = "13.75", due = "2026-02-01T09:30:00", @ref = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22", paid = "true", note = (string?)null }
+        }))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, typed.StatusCode, await typed.Content.ReadAsStringAsync());
+        }
+
+        using (var asText = await fixture.SendAsync(HttpMethod.Patch, bills, new { key = new { id = "2" }, values = new { paid = true } }))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, asText.StatusCode, $"a key typed as text is cast too: {await asText.Content.ReadAsStringAsync()}");
+        }
+
+        using (var rows = await fixture.GetAsync($"/api/v1/lambdas/{privateKey}/database/tables/bills?order=id&descending=false"))
+        {
+            var read = (JsonObject)JsonNode.Parse(await rows.Content.ReadAsStringAsync())!;
+
+            var first = read["rows"]![0]!;
+
+            Assert.AreEqual("13.75", first[1]!.GetValue<string>(), "a number with a fixed point, exactly");
+            Assert.StartsWith("2026-02-01T09:30:00", first[2]!.GetValue<string>(), "a time");
+            Assert.AreEqual("b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22", first[3]!.GetValue<string>(), "an identifier");
+            Assert.IsTrue(first[4]!.GetValue<bool>(), "a truth typed as text");
+            Assert.IsNull(first[5], "and nothing, for NULL");
+            Assert.IsTrue(read["rows"]![1]![4]!.GetValue<bool>());
+        }
+
+        using (var refused = await fixture.SendAsync(HttpMethod.Patch, bills, new { key = new { id = 1 }, values = new { amount = "a lot" } }))
+        {
+            Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, "what is not a number is refused in the database's words");
+            Assert.Contains("numeric", await refused.Content.ReadAsStringAsync());
+        }
+
+        using (var deleted = await fixture.SendAsync(HttpMethod.Delete, bills, new { key = new { id = "1" } }))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, deleted.StatusCode, await deleted.Content.ReadAsStringAsync());
+        }
+
+        using (var left = await fixture.GetAsync($"/api/v1/lambdas/{privateKey}/database/tables/bills"))
+        {
+            Assert.AreEqual(1, (await left.GetContentAsync<DatabaseRowsResponse>()).Total, "one row deleted, the other kept");
+        }
+    }
+
+    private static async Task<string> FirstNoteAsync(LambdaFixture fixture, string privateKey)
+    {
+        using var rows = await fixture.GetAsync($"/api/v1/lambdas/{privateKey}/database/tables/notes?order=created&descending=false");
+
+        return ((JsonObject)JsonNode.Parse(await rows.Content.ReadAsStringAsync())!)["rows"]![0]![0]!.GetValue<string>();
     }
 
     [TestMethod]

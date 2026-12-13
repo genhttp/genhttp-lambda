@@ -200,6 +200,7 @@ with a status and `{ status, error, message }`, where `error` is `Invalid`
 | `GET / PUT / DELETE /lambdas/:privateKey/data/:kind`  | one kind (`database`, `workspace`, `secrets`); switches it on; switches it off and deletes what it held |
 | `GET /lambdas/:privateKey/database`                   | its database: tables and views, their columns and rows, how full it is, whether the code connects |
 | `GET /lambdas/:privateKey/database/tables/:table`     | a page of one table's rows, newest first (`offset`, `limit`, `order`, `descending`) |
+| `PATCH / DELETE /lambdas/:privateKey/database/tables/:table/rows` | changes the columns sent of one row (`{ "key": {…}, "values": {…} }`), deletes one (`{ "key": {…} }`) - the owner's, never a run's |
 | `GET /lambdas/:privateKey/secrets`                    | the secrets by name, which names the code reads, and which of those have no value |
 | `PUT / DELETE /lambdas/:privateKey/secrets/:name`     | stores a value (`{ "value": … }`), never read back; removes one |
 | `GET /lambdas/:privateKey/files`                      | lists the workspace                       |
@@ -866,9 +867,19 @@ library is handed to a lambda at all.
 - **Features get a copy,** of the database as it was at one moment while the
   lambda goes on writing. A preview migrates its copy as it starts, which is
   where a migration is tried first; merging throws the copy away.
-- **Read by the owner, written by the lambda.** The editor shows its tables,
-  their columns and rows under Database (`GET …/database`); `read_database` does
-  the same for an agent. Nothing but the lambda writes to it.
+- **Written by the lambda, read and corrected by its owner.** The editor shows
+  its tables, their columns and rows under Database (`GET …/database`);
+  `read_database` does the same for an agent. A row opens whole, and its owner
+  may change it or delete it (`PATCH` / `DELETE …/database/tables/:table/rows`):
+  one row of a table with a primary key at a time, found by its key as it was
+  read, through the connection the lambda is handed - kept to its database and
+  its room - and refused unless exactly that row changes. What the owner types
+  is text, which SQLite stores by the affinity of its column and PostgreSQL
+  takes once cast to the column's type (`IDatabaseProvider.Bind`); what the
+  database refuses is said in its words. Never a view, the history of the
+  migrations or a column of the key; never by a run of the installation's
+  agent, which changes the app; never a demo's. How the app keeps its records
+  is changed by a version.
 - **Versions share it.** A rollback runs an older version against a schema a
   newer one migrated; Evolve lets a version start whose migrations are fewer
   than the database's, and agents are told to change a schema additively, and

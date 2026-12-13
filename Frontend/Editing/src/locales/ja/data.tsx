@@ -62,7 +62,6 @@ export const data: EditorMessages['data'] = {
   database: {
     contents: 'テーブル',
     copyContents: 'テスト用データのテーブル',
-    readOnly: '読み取り専用ビューです。記録はlambdaによって書き込まれます。',
     empty: 'テーブルはまだありません',
     emptyText: 'テーブルは、起動時にEvolveがmigrations/内のSQLマイグレーションを適用して作成します。作成されるとここに表示されます。',
     offTitle: 'データベースはオフです',

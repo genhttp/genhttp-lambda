@@ -48,6 +48,19 @@ public sealed class AgentWriterTests
 
         await CallToolAsync(fixture, "write_code", new JsonObject { ["privateKey"] = marked.PrivateKey, ["files"] = Files(), ["change"] = "says written" }, ticket);
 
+        // what a record holds is the owner's to correct: a run changes the app
+        foreach (var method in new[] { HttpMethod.Patch, HttpMethod.Delete })
+        {
+            using var request = fixture.Host.GetRequest($"/api/v1/lambdas/{marked.PrivateKey}/database/tables/notes/rows", method);
+
+            request.Headers.Add("X-Lambda-Agent", ticket);
+            request.Content = new StringContent("{ \"key\": { \"id\": 1 }, \"values\": { \"text\": \"x\" } }", Encoding.UTF8, "application/json");
+
+            using var refused = await fixture.Host.GetResponseAsync(request);
+
+            Assert.AreEqual(HttpStatusCode.Forbidden, refused.StatusCode, $"a run does not {method} records");
+        }
+
         var newest = (await VersionsAsync(fixture, marked.PrivateKey))[0]!;
 
         Assert.AreEqual("agent", newest["origin"]!.GetValue<string>(), "it came through MCP, as any agent's does");

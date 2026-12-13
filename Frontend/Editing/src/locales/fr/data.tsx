@@ -63,7 +63,6 @@ export const data: EditorMessages['data'] = {
   database: {
     contents: 'Tables',
     copyContents: 'Tables des données de test',
-    readOnly: 'Vue en lecture seule. Les entrées sont écrites par votre lambda.',
     empty: 'Aucune table pour l’instant',
     emptyText: 'Les tables sont créées par les migrations SQL dans migrations/, appliquées par Evolve au démarrage. Une fois créées, elles apparaissent ici.',
     offTitle: 'La base de données est désactivée',
