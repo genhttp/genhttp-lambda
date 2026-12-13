@@ -63,6 +63,9 @@ import 'monaco-editor/esm/vs/basic-languages/less/less.contribution';
 import 'monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution';
 import 'monaco-editor/esm/vs/basic-languages/ini/ini.contribution';
 import 'monaco-editor/esm/vs/basic-languages/xml/xml.contribution';
+// and the migrations a database is made by, which are SQL in either dialect a
+// lambda's records may be kept in - the generic grammar colours both
+import 'monaco-editor/esm/vs/basic-languages/sql/sql.contribution';
 import { language as csharp } from 'monaco-editor/esm/vs/basic-languages/csharp/csharp';
 
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
