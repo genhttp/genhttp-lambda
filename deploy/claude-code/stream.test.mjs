@@ -136,12 +136,12 @@ test('pure helpers parse bodies, settings, steps and site names', () => {
   });
 
   assert.deepEqual(settingsOf('enable_capability', { capability: 'database' }, { ok: true, capability: 'database' }), ['database']);
-  assert.deepEqual(settingsOf('request_capability', { capability: 'connectivity', purpose: 'the forecast' }, { ok: true, capability: 'connectivity' }), ['connectivity']);
+  assert.deepEqual(settingsOf('request_capability', { capability: 'connectivity', purpose: 'the forecast' }, { ok: true, capability: 'connectivity' }), ['requested:connectivity'], 'asked for, apart from switched on');
   assert.deepEqual(settingsOf('request_capability', { capability: 'connectivity' }, { ok: true, capability: 'connectivity' }), [], 'reading where it stands asks for nothing');
   assert.deepEqual(settingsOf('request_capability', { capability: 'orders', withdraw: true }, { ok: true, capability: 'orders' }), []);
   assert.deepEqual(beginStep('enable_capability', { capability: 'secrets' }), { kind: 'data', data: 'secrets' });
-  assert.deepEqual(beginStep('request_capability', { capability: 'Connectivity' }), { kind: 'connectivity' });
-  assert.deepEqual(beginStep('request_capability', { capability: 'orders' }), { kind: 'other', tool: 'request_capability' });
+  assert.deepEqual(beginStep('request_capability', { capability: 'Connectivity' }), { kind: 'capability', data: 'connectivity' });
+  assert.deepEqual(beginStep('request_capability', { capability: 'orders' }), { kind: 'capability', data: 'orders' }, 'one the installation adds is named as well');
   assert.deepEqual(settingsOf('analytics', { enable: true }, { ok: true }), ['analytics']);
   assert.deepEqual(settingsOf('analytics', {}, { ok: true }), []);
   assert.deepEqual(siteStep('https://www.Example.org/secret?key=1'), { site: 'example.org' });

@@ -19,14 +19,16 @@ namespace GenHTTP.Lambda.Rest.Model;
 public static class TierDescription
 {
 
-    /// <param name="connects">Whether a lambda of the tier connects to other servers while nothing was decided about it</param>
-    public static TierResponse Of(TierPolicy policy, TierPolicy? above, bool connects) => new(
+    /// <remarks>
+    /// What a tier allows of each capability is the capability's to say
+    /// (<c>GET /capabilities</c>), not the tier's.
+    /// </remarks>
+    public static TierResponse Of(TierPolicy policy, TierPolicy? above) => new(
         LambdaTierNames.Name(policy.Tier),
         policy.Label,
         policy.MaxVersionBytes,
         policy.MaxDataBytes,
         policy.AnalyticsDays,
-        connects,
         policy.OwnDomain,
         policy.ExpiresWhenUnused,
         policy.Installation,
@@ -34,8 +36,7 @@ public static class TierDescription
         above?.Label
     );
 
-    public static TierResponse Of(ILimitsService limits, ICapabilityRules capabilities, LambdaTier tier)
-        => Of(limits.PolicyOf(tier), limits.Above(tier), capabilities.RuleOf(CapabilityIds.Connectivity, tier) == CapabilityRule.Allow);
+    public static TierResponse Of(ILimitsService limits, LambdaTier tier) => Of(limits.PolicyOf(tier), limits.Above(tier));
 
     /// <summary>
     /// Reads the tier a lambda is to be moved to, in any case.

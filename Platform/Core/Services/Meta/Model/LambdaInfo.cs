@@ -1,4 +1,3 @@
-using GenHTTP.Lambda.Services.Connectivity;
 using GenHTTP.Lambda.Services.Settings;
 
 namespace GenHTTP.Lambda.Services.Meta.Model;
@@ -14,7 +13,7 @@ namespace GenHTTP.Lambda.Services.Meta.Model;
 /// <param name="Address">Where to link to it: its domain while that is served, its address below the hosting domain otherwise</param>
 /// <param name="Blocked">Since when the operator has blocked it, or nothing</param>
 /// <param name="BlockReason">Why, in the operator's words - which its owner reads as well</param>
-/// <param name="Connectivity">Whether it may connect to other servers, and where its request for that stands</param>
+/// <param name="DataBytes">The room its data may take, where the operator gave it other than its tier does</param>
 /// <param name="Policy">What its tier lets it have and how it is kept, as the installation set it</param>
 /// <param name="Above">The tier it would be moved to for more, or nothing where there is none</param>
 public sealed record LambdaInfo(
@@ -36,5 +35,5 @@ public sealed record LambdaInfo(
     string Address,
     DateTime? Blocked = null,
     string? BlockReason = null,
-    ConnectivityInfo? Connectivity = null
+    long? DataBytes = null
 );

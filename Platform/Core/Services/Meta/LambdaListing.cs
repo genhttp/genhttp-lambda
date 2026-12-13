@@ -21,7 +21,8 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// the panel shows it on every row and would otherwise send the operator to
 /// the editor of each.
 /// </remarks>
-public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, LambdaDescriber describer, ILimitsService limits, ICapabilityRules capabilities)
+public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, LambdaDescriber describer, ILimitsService limits, ICapabilityRules capabilities,
+                                  ICapabilityCatalog catalog)
 {
 
     #region Functionality
@@ -70,12 +71,13 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
 
         var uses = await UsesOfAsync(database, lambdas, cancellation);
 
-        var connectivity = await database.CapabilityGrants.AsNoTracking()
-                                         .Where(g => ids.Contains(g.LambdaId) && g.Capability == CapabilityIds.Connectivity)
-                                         .ToDictionaryAsync(g => g.LambdaId, cancellation);
+        var decided = (await database.CapabilityGrants.AsNoTracking()
+                                     .Where(g => ids.Contains(g.LambdaId))
+                                     .ToListAsync(cancellation))
+                      .ToLookup(g => g.LambdaId);
 
         return new LambdaPage([.. lambdas.Select(l => describer.Overview(l, versions.GetValueOrDefault(l.Id)?.Latest, versions.GetValueOrDefault(l.Id)?.Count ?? 0,
-                                                                         connectivity.GetValueOrDefault(l.Id)) with
+                                                                         [.. decided[l.Id]]) with
                               {
                                   Uses = uses[l.Id],
                                   Visited = l.LastSeen
@@ -234,7 +236,12 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
             case LambdaFeature.Drafts:
                 return query.Where(l => database.Features.Any(f => f.LambdaId == l.Id));
             case LambdaFeature.Requested:
-                return query.Where(l => database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Status == CapabilityGrantStatus.Requested));
+            {
+                // a request for what the host no longer installs waits for nothing
+                var installed = catalog.Installed.Select(c => c.Id).ToList();
+
+                return query.Where(l => database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Status == CapabilityGrantStatus.Requested && installed.Contains(g.Capability)));
+            }
             case LambdaFeature.Connects:
             {
                 // the operator's decision first, the tier's rule where there

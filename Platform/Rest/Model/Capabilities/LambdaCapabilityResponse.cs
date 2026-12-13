@@ -28,7 +28,7 @@ public sealed record LambdaCapabilityResponse(
     bool Stateful,
     [Summary("Whether it is switched on, for one that keeps data. One switched on that the lambda may no longer use keeps what it holds, which its owner can still read and delete.")]
     bool? On,
-    [Summary("What it holds, for one that keeps data - in the copy of the feature, where one was named")]
+    [Summary("What it holds, for one that keeps data - in the copy of the feature, where one was named; absent in a lambda's summary, which measures the data itself")]
     DataStoreResponse? Data,
     [Summary("What was decided about the lambda: `Requested`, `Allowed` or `Declined`; absent where nothing was")]
     string? Status,
@@ -42,7 +42,7 @@ public sealed record LambdaCapabilityResponse(
     List<string> OfferedIn,
     [Summary("What to say asking for it - what the operator needs to know to decide")]
     string? RequestHint,
-    [Summary("Whether the code uses it: of the newest version, or of the feature where one was named")]
+    [Summary("Whether the code uses it, as far as what is written tells: of the newest version - in a lambda's summary, of the version online or else the newest - or of the feature where one was named")]
     bool? Uses
 )
 {

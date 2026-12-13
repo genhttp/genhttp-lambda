@@ -105,8 +105,10 @@ public sealed class NumberedValueTests
 
         Assert.AreEqual("Sandbox", lambda["tier"]!.GetValue<string>(), "a tier no member has is the one that allows the least");
         Assert.AreEqual("Full", lambda["view"]!.GetValue<string>());
-        Assert.IsNull(lambda["connectivity"]!["status"], "a decision nobody knows is nothing asked or decided");
-        Assert.IsFalse(lambda["connectivity"]!["allowed"]!.GetValue<bool>(), "so the sandbox's default holds");
+        var connecting = await ConnectivityOfAsync(fixture, "key-later");
+
+        Assert.IsNull(connecting["status"], "a decision nobody knows is nothing asked or decided");
+        Assert.AreEqual("Requestable", connecting["state"]!.GetValue<string>(), "so the sandbox's rule holds");
 
         var versions = (await JsonAsync(fixture, "/api/v1/lambdas/key-later/versions")).AsArray();
         Assert.IsNull(versions[0]!["origin"], "an origin nobody knows is not recorded");
@@ -141,6 +143,12 @@ public sealed class NumberedValueTests
     #region Expectations
 
     /// <summary>
+    /// Where connectivity stands for a lambda, as its owner reads it.
+    /// </summary>
+    private static async Task<JsonNode> ConnectivityOfAsync(LambdaFixture fixture, string privateKey)
+        => (await JsonAsync(fixture, $"/api/v1/lambdas/{privateKey}/capabilities")).AsArray().Single(c => c!["id"]!.GetValue<string>() == "connectivity")!;
+
+    /// <summary>
     /// What the rows of <see cref="NamedPlatform"/> and
     /// <see cref="NamedAnalytics"/> read as, on either database.
     /// </summary>
@@ -152,12 +160,12 @@ public sealed class NumberedValueTests
 
         Assert.AreEqual("Production", shop["tier"]!.GetValue<string>());
         Assert.AreEqual("Simple", shop["view"]!.GetValue<string>());
-        Assert.AreEqual("Allowed", shop["connectivity"]!["status"]!.GetValue<string>());
+        Assert.AreEqual("Allowed", (await ConnectivityOfAsync(fixture, "key-shop"))["status"]!.GetValue<string>());
 
         Assert.AreEqual("Sandbox", (await Lambda("key-trying"))["tier"]!.GetValue<string>());
-        Assert.AreEqual("Requested", (await Lambda("key-trying"))["connectivity"]!["status"]!.GetValue<string>());
+        Assert.AreEqual("Requested", (await ConnectivityOfAsync(fixture, "key-trying"))["status"]!.GetValue<string>());
         Assert.AreEqual("System", (await Lambda("key-core"))["tier"]!.GetValue<string>());
-        Assert.AreEqual("Declined", (await Lambda("key-core"))["connectivity"]!["status"]!.GetValue<string>());
+        Assert.AreEqual("Declined", (await ConnectivityOfAsync(fixture, "key-core"))["status"]!.GetValue<string>());
         Assert.AreEqual("Demo", (await Lambda("key-demo"))["tier"]!.GetValue<string>());
         Assert.AreEqual("Production", (await Lambda("key-old"))["tier"]!.GetValue<string>(), "what production was called before V25");
 
@@ -165,7 +173,7 @@ public sealed class NumberedValueTests
 
         Assert.AreEqual("Sandbox", odd["tier"]!.GetValue<string>(), "a tier nobody knows is the one that allows the least");
         Assert.AreEqual("Full", odd["view"]!.GetValue<string>());
-        Assert.IsNull(odd["connectivity"]!["status"]);
+        Assert.IsNull((await ConnectivityOfAsync(fixture, "key-odd"))["status"]);
 
         var origins = (await JsonAsync(fixture, "/api/v1/lambdas/key-shop/versions")).AsArray()
                                                                                   .OrderBy(v => v!["version"]!.GetValue<int>())

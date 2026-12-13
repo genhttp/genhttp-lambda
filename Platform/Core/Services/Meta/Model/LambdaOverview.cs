@@ -1,4 +1,3 @@
-using GenHTTP.Lambda.Services.Connectivity;
 using GenHTTP.Lambda.Services.Settings;
 
 namespace GenHTTP.Lambda.Services.Meta.Model;
@@ -26,7 +25,7 @@ public sealed record LambdaOverview(
     DateTime? KeptUntil,
     string? Domain,
     DateTime? Blocked = null,
-    ConnectivityInfo? Connectivity = null,
+    LambdaCapabilityMarks? Capabilities = null,
     LambdaUses? Uses = null,
     DateTime? Visited = null
 );

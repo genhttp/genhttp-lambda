@@ -737,8 +737,8 @@ overview and the documentation on their own, then how people find it and what
 they get to see of it (showcase, open source, domain) - what the lambda is to
 everybody else, right under what it is - then where a change is made, under
 Develop (Change, the drafts, the code, the tests), the program and what it
-keeps (versions, database, workspace, secrets), and how it runs (deployments,
-connectivity, analytics, logs). Where the window is too short for all
+keeps (versions, capabilities, and the database, workspace and secrets while
+they are on), and how it runs (deployments, analytics, logs). Where the window is too short for all
 of them, the sections scroll under the lambda's name. On a phone there is no
 room for a column beside the page, so a bar at its top names the section open
 and stays there as the page moves; it opens every section at once, in the
@@ -1113,7 +1113,38 @@ feature and deleted when it is switched off.
   fails is logged and keeps no other from deleting its own.
 - **The room of a lambda's data** - its database and its workspace together -
   is its tier's allowance (see [Limits](#limits)), or what the operator set for
-  the lambda (`lambdas.data_bytes`).
+  the lambda (`lambdas.data_bytes`): `PUT /admin/lambdas/{publicKey}/data-limit`
+  with `bytes`, at least 4096, or none for the tier's again
+  (`change_data_limit`), or `dataBytes` allowing one that keeps data. The
+  lambda's answer in the panel says it (`dataBytes`, beside `allowedBytes`).
+- **Seen in the editor.** The full view's **Capabilities** section lists every
+  capability installed: where it stands, whether the code uses it, why
+  (the tier, a request, the operator's decision), what it holds against its
+  room, the purpose and the operator's note - and its one action: the switch of
+  one that keeps data, which confirms and deletes switching off, or asking,
+  changing or taking back a request, and giving up what was allowed. Database,
+  Workspace and Secrets show what they hold and are in the sidebar only while
+  on. The simple view's *What your app can do* says the same in plain words,
+  without switches; what the code uses and may not is a tile on its overview
+  that asks. A deployment refused for a capability (`LAMBDA0003`,
+  `LAMBDA0004`) opens the section, or in the simple view the question to the
+  operator.
+- **Decided in the panel.** **Platform → Capabilities** sets the rules: a row
+  of `Allow`, `Ask` and `Deny` per tier for each capability (`GET
+  /admin/capabilities`, `PUT /admin/capabilities/{id}` with the `rules` that
+  change, by tier; `list_capabilities`, `change_capability_rules`), with how
+  many lambdas may use it, have it on, wait or were declined. **Lambdas →
+  Requests** lists what waits, the longest waiting first, with the purpose and
+  whether the code uses it, then what was decided (`GET
+  /admin/capabilities/requests`, `?capability=` for one;
+  `list_capability_requests`); the count of what waits is beside the section,
+  and the dashboard says it. `PUT /admin/lambdas/{publicKey}/capabilities/{id}`
+  with `allow`, an optional `note` and, allowing, `dataBytes`
+  (`decide_capability`) allows - asked for or not - or declines, which takes
+  back what was allowed and what the tier allows as well. A lambda's page lists
+  every capability with the same and its actions; a demo or a blocked lambda is
+  not decided about. The census counts the lambdas that have each and that wait
+  (`requested`), and `?uses=` filters by them.
 
 Stored since V36 (V11 in PostgreSQL), which moved what was decided about
 connectivity from the lambdas into `capability_grants`, renamed `data_stores`
@@ -1171,29 +1202,24 @@ it is allowed.
   an error until it changes.
 - **Asked by the owner, decided by the operator.** `PUT /lambdas/{privateKey}/capabilities/connectivity/request`
   with a `purpose` - what it connects to and why - or `request_capability`
-  with `connectivity`, or the editor's **Connectivity** section (the full view) and a tile on the
-  simple overview, which appears once the code connects, or a request waits
-  or was declined. A purpose is required. Asked again while it waits, the
+  with `connectivity`, or the editor's **Capabilities** section and, in the
+  simple view, the tile on the overview that appears once the code connects,
+  or a request waits or was declined. A purpose is required. Asked again while it waits, the
   purpose is replaced; after a decline, it waits anew. `DELETE` takes the
   request back, or gives up what was allowed. Moving a lambda to a tier that
   connects by default forgets a request that waits. Demos and blocked lambdas cannot
   ask, and a run of the installation's agent never takes a request back. The
   answer says where it stands, as every capability does (`state`, `status`,
   since when, the purpose and the operator's `note`, which the owner reads in
-  their editor); `connectivity` of every lambda says `allowed`, `included`
-  (what its tier allows while nothing was decided) and the same.
-- **The panel** lists what waits in its **Connectivity** section, the longest
-  waiting first, with the purpose and whether the code connects at all, and
-  what was allowed below it (`GET /admin/connectivity`); the count of what waits is
-  beside the section's name. A lambda's page has the same card. Allowing or
-  declining - which takes back what was allowed, and what the tier allows by
-  default as well - is `PUT /admin/lambdas/{publicKey}/connectivity` with `allow`
-  and an optional `note`. A lambda whose tier connects by default is not listed
-  unless something was asked or decided about it.
-- **What the code does is said.** The summary's `connects` says whether the
-  version online or the newest connects, read as the guard reads it; the
-  editor marks the section, and the refusal of a deployment for it says so in
-  either view with the way to ask.
+  their editor).
+- **The panel** decides it as every capability: its **Requests**, the rule of
+  each tier under **Capabilities**, a lambda's page, and `PUT
+  /admin/lambdas/{publicKey}/capabilities/connectivity` with `allow` and an
+  optional `note` - see [Capabilities](#capabilities).
+- **What the code does is said.** The entry's `uses` says whether the version
+  online or the newest connects, read as the guard reads it; the editor marks
+  the section, and the refusal of a deployment for it (`LAMBDA0003`) says so
+  in either view with the way to ask.
 - **The browser needs none of it.** What a lambda's pages fetch is fetched by
   the visitor's browser, and agents - the build agent included - are steered
   to call a public API from the page wherever it allows that, and to ask only
@@ -1302,10 +1328,14 @@ without something only the owner knows ends with a question (`result.asked`,
 and the agent is told the question and the answer.
 
 **What it waits for, and going on.** How a run ended says what the app waits
-for and whom (`result.waitsFor`): the operator's decision on connecting to
-other servers, keys and passwords to enter - read from the lambda, not from
-what the agent said, and only for a run that wrote code or asked to connect. Once that is there, the run goes on with nothing typed
-(`continues`, no `prompt`), as does one that ran out of time or steps.
+for and whom (`result.waitsFor`): the operator's decision on a capability the
+app asked for (`what: capability`, its id in `capability` and in `name` what
+the owner reads - the pages say a built-in in their own words), keys and
+passwords to enter - read from the lambda, not from what the agent said, and
+only for a run that wrote code or asked for one. Runs kept from before name
+`what: connectivity`, which the pages still read. Once that is there, the run
+goes on with nothing typed (`continues`, no `prompt`), as does one that ran out
+of time or steps.
 
 **The version before.** `result.before` names the version that was online
 before the message. While what the message put online still is, the pages
@@ -1331,7 +1361,10 @@ a kind of data switched on, an earlier version put back online, a feature merged
 or one the owner names deleted, the source published (`open_source`); and only
 a **change** of the application goes into a feature. The result says which:
 `answered` for a question, `settings` for what was switched, published or
-discarded. What no tool does - a domain, switching anything off, the value of
+discarded - a capability by its id where it was switched on, and as
+`requested:` and its id (`requested:connectivity`) where the operator was
+asked for it, which the step that asked says too (kind `capability`, the id in
+`data`). What no tool does - a domain, switching anything off, the value of
 a secret - the agent tells the owner to do in the editor; listing the app in
 the showcase, publishing its source or how the editor opens it, it does when
 asked.
@@ -2490,7 +2523,7 @@ integration may speak (`IDatabaseProvider.Dialect`): `Data/Migrations` and
 change to the schema is a migration in every set. The analytics' commands are
 written once, in SQL both accept. A column of one of a few known values holds
 a small number (`INTEGER` in SQLite, `smallint` in PostgreSQL): the tier,
-editor view and connectivity of a lambda, the origin of a version, a
+editor view of a lambda, what was decided about a capability, the origin of a version, a
 deployment and a feature, why an activation ended, an event's kind - the
 members of the enums in `Data/Entities`, which keep their numbers for good.
 What the API and MCP call them is spelled out beside each (`LambdaTierNames`,
@@ -3570,27 +3603,28 @@ the token. Its sections are in groups down a sidebar, the editor's navigation
 
 | Group         | Section               | What it is                                                                 |
 |---------------|-----------------------|----------------------------------------------------------------------------|
-|               | **Dashboard**         | what waits for the operator - a request to connect, lambdas that failed in the last hour, the volume running out of room, their own address blocked, a usage report that did not arrive, data beyond its allowance; then, for information, the lambdas created today, named, before those about to expire - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
+|               | **Dashboard**         | what waits for the operator - a request for a capability, lambdas that failed in the last hour, the volume running out of room, their own address blocked, a usage report that did not arrive, data beyond its allowance; then, for information, the lambdas created today, named, before those about to expire - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
 | Lambdas       | **Statistics**        | the lambdas counted and drawn: by state, tier and view, which of the platform's features they use, where their versions came from, what people did per day, the busiest, the most failing, the largest and what expires this week - each leading to the lambdas it counts |
 |               | **All lambdas**       | every lambda, narrowed by a search and by tier, state (online, offline, blocked, expiring this week), the features it uses, its view and its age, in an order chosen from a list or by pressing a heading - its key, its requests or errors since the server came up, when it was visited or created; the filters and the order are in the address, so the dashboards link into it |
-| Security      | **Connectivity**      | the lambdas that ask to connect to other servers, and those allowed to (see [Connectivity](#connectivity)) |
-|               | **Blocked addresses** | the addresses refused, and lifting them (see [Blocking](#blocking))        |
+|               | **Requests**          | the lambdas that ask for a capability, the longest waiting first, and what was decided - allowed, declined, revoked with a note (see [Capabilities](#capabilities)) |
+| Security      | **Blocked addresses** | the addresses refused, and lifting them (see [Blocking](#blocking))        |
 | Performance   | **Server**            | what the process is holding and what the engine is carrying (see [Telemetry](#telemetry)) |
 |               | **Storage**           | the free space on the volume of the data directory, read as it is asked for, and what takes the room - by part and by lambda, measured hourly by a walk over every file (`StorageCensusJob`), or at once with **Measure again** - with the lambdas whose data is beyond their tier's allowance |
 |               | **Log**               | what the server and the lambdas print, live, from `/api/v1/logs` - or, where the installation sends its log elsewhere, where it goes |
-| Platform      | **Branding**, **Shared files**, **Guide**, **Build agent**, **Settings**, **Limits**, **Integrations**, **Quiet hours**, **Usage report** | the name, the logo, the colours and the fonts of its pages - where its host lets the operator brand it (see [Branding](#branding)); the files shared across it (see [Shared files](#shared-files)); the guide agents read first over MCP, rendered, with a section of the operator's own in it for the rules of this installation (see [Rules for agents](#rules-for-agents)); whether the build agent builds and changes apps, on which models and efforts, which need the password, and what its runner says of itself (see [The build agent](#the-build-agent)); whom the installation is for, where its host lets the operator choose (see [Who it is for](#who-it-is-for)), and what the platform does by itself - optimizing the databases (see [Optimizing the databases](#optimizing-the-databases)), with how its last runs went; what a lambda may have in its tier and for every lambda; what keeps the databases, the files and the secrets, where the log goes and which agent builds apps, with where - read only, chosen by the host as it starts (see [Integrations](#integrations)); when the installation is usually quiet, by the hour of a typical day (see [Quiet hours](#quiet-hours)); and, last, what it reports about itself once a day (see [Usage reports](#usage-reports)) |
+| Platform      | **Capabilities**, **Branding**, **Shared files**, **Guide**, **Build agent**, **Settings**, **Limits**, **Integrations**, **Quiet hours**, **Usage report** | what each tier allows of every capability - `Allow`, `Ask` or `Deny` - with how many lambdas have each (see [Capabilities](#capabilities)); the name, the logo, the colours and the fonts of its pages - where its host lets the operator brand it (see [Branding](#branding)); the files shared across it (see [Shared files](#shared-files)); the guide agents read first over MCP, rendered, with a section of the operator's own in it for the rules of this installation (see [Rules for agents](#rules-for-agents)); whether the build agent builds and changes apps, on which models and efforts, which need the password, and what its runner says of itself (see [The build agent](#the-build-agent)); whom the installation is for, where its host lets the operator choose (see [Who it is for](#who-it-is-for)), and what the platform does by itself - optimizing the databases (see [Optimizing the databases](#optimizing-the-databases)), with how its last runs went; what a lambda may have in its tier and for every lambda; what keeps the databases, the files and the secrets, where the log goes and which agent builds apps, with where - read only, chosen by the host as it starts (see [Integrations](#integrations)); when the installation is usually quiet, by the hour of a typical day (see [Quiet hours](#quiet-hours)); and, last, what it reports about itself once a day (see [Usage reports](#usage-reports)) |
 
 A lambda's page sums up everything its editor would show - what its
 documentation says it is and what was asked for, its traffic and problems,
-which features it uses (its database, workspace and secrets with what they
-hold, analytics, showcase entry, published source, domain, connectivity,
-drafts and view), what it keeps against its allowances, when it is used on
+which features it uses (every capability with where it stands, whether the
+code uses it, why and what it holds; analytics, showcase entry, published
+source, domain, drafts and view), what it keeps against its allowances, when it is used on
 a typical day, its versions, deployments, lifetime and the addresses it was
 changed from - so the editor
 is opened to read or change the code, not to find out how a lambda is set
 up. What the operator decides about it is in a **Manage** card beside that:
-whether it is online, its tier, its domain, its connectivity, a block, and
-removing it.
+whether it is online, its tier, its domain, the room of its data, a block,
+and removing it - and, on each capability's row, allowing, declining or
+revoking it.
 
 **What is shown and what is done are kept apart, in every section.**
 Information is in cards and may link on; actions are buttons only in a
@@ -3606,7 +3640,8 @@ The routes the panel draws its dashboards from:
 | `GET /admin/overview`                    | the lambdas counted (the demos apart and in nothing else), what waits for a decision, the volume's size and free space, the newest lambdas and those that failed in the last hour |
 | `GET /admin/storage`, `POST /admin/storage/measure` | the volume, and what the data directory holds by part and by lambda as last measured; measures again at once |
 | `GET /admin/lambdas`                     | a page of lambdas (`search`, `tier`, `state`, `uses`, `view`, `created`, `sort`, `page`), each with which features it uses; the demos are left out unless `tier=Demo` or `demos=true` asks for them, so every count of the overview leads to a list of as many. `sort` is `newest` (the default), `oldest`, `changed`, `visited`, `key`, `requests` or `errors`: the last two are counted in memory, so every lambda the filters left is ranked by its counter before the page is cut, the newest first among equals |
-| `GET /admin/lambdas/{publicKey}`         | one lambda in full: the owner's summary, what it uses, its showcase entry, published source and drafts beside its versions and deployments |
+| `GET /admin/lambdas/{publicKey}`         | one lambda in full: the owner's summary, what it uses, its capabilities, its showcase entry, published source and drafts beside its versions and deployments |
+| `GET /admin/capabilities`, `GET /admin/capabilities/requests` | every capability with each tier's rule and its counts; what waits and what was decided (see [Capabilities](#capabilities)) |
 | `GET /admin/integrations`                | what keeps the database, the files and the secrets, where the log goes, and the agent: each one's name, the assembly it is in, and where it keeps what it keeps - never a password, a key or a connection string |
 | `GET /admin/quiet-hours`                 | the installation's typical day: the requests of each hour in UTC, the quietest three, and whether enough was counted to know them |
 | `GET /admin/optimization`                | whether the platform optimizes the databases, what the last optimization of its own records did, and the lambdas' databases optimized in the last day |
@@ -3619,7 +3654,7 @@ own page - no other page links there - and kept in the browser until **Lock
 again** is used or the server turns it away (for the tab only where the
 lambdas answer on the panel's own address, see above). The panel no longer
 appears inside the editor: what only the operator decides about one lambda -
-its block, its tier, its connectivity - is on its page in the panel.
+its block, its tier, its capabilities - is on its page in the panel.
 
 This is the one part that authenticates. Everywhere else the editor link is
 the credential and it only ever reaches one lambda; this reads code that belongs
@@ -3668,9 +3703,10 @@ other's content, and a host that leaves it out has no endpoint.
 | Tools | What the panel does with them |
 |---|---|
 | `list_lambdas`, `read_lambda`, `read_version` | **All lambdas** and a lambda's page: a page of twenty with the panel's filters; one lambda summed up as its page sums it up; a version's files, one file's text at a time |
-| `deploy_lambda`, `undeploy_lambda`, `change_tier`, `change_domain`, `decide_connectivity`, `block_lambda`, `unblock_lambda`, `delete_lambda` | a lambda's **Manage** card |
+| `deploy_lambda`, `undeploy_lambda`, `change_tier`, `change_domain`, `change_data_limit`, `block_lambda`, `unblock_lambda`, `delete_lambda` | a lambda's **Manage** card |
+| `list_capabilities`, `change_capability_rules`, `list_capability_requests`, `decide_capability` | **Capabilities**, **Requests** and a lambda's capabilities |
 | `read_overview`, `read_storage` (`measure`) | **Dashboard**, **Statistics**, **Storage** |
-| `list_address_blocks`, `remove_address_block`, `list_connectivity` | **Blocked addresses**, **Connectivity** |
+| `list_address_blocks`, `remove_address_block` | **Blocked addresses** |
 | `read_settings`, `change_settings`, `read_limits`, `change_limits` | **Settings**, **Limits** - a change takes what it names and leaves the rest, the limits too |
 | `read_guide`, `change_guide_section`, `remove_guide_section` | **Guide** |
 | `list_shared_files`, `read_shared_file`, `write_shared_file`, `delete_shared_file` | **Shared files** - a text or an SVG as it is, anything else base64 encoded, which only suits what is small: whoever can make requests sends a font to the API |
@@ -3831,10 +3867,12 @@ malware, attacks on others. **Block** is on its page in the panel
   network therefore cannot block addresses - the connection is the proxy's,
   and a forwarded header is written by whoever sends it.
 
-### Connectivity requests
+### Capability requests
 
-Whether a lambda may connect to other servers is the operator's to decide, in
-the panel's **Connectivity** section or on the lambda's page - see [Connectivity](#connectivity).
+Whether a lambda may use a capability its tier does not allow - connecting to
+other servers among them - is the operator's to decide, in the panel's
+**Requests** section or on the lambda's page; what each tier allows is set
+under **Capabilities** - see [Capabilities](#capabilities).
 
 ### Limits
 
@@ -3851,11 +3889,14 @@ in another.
 | Build               | 32 MB    | 128 MB     | 128 MB   | a version: its code - the C#, and everything kept with it - and its resources, together |
 | Data                | 512 MB   | 4 GB       | 4 GB     | what a lambda keeps: its database and its workspace, together |
 | Analytics shown     | 7 days   | 365 days   | 365 days | how far back the owner sees what was counted of their visitors; a year is kept of every lambda, so at most 365 |
-| Connects by default | no       | yes        | yes      | whether its code may connect to other servers while nothing was decided about the lambda, see [Connectivity](#connectivity) |
 | Offline after       | 720 h    | never      | never    | without visits or edits; the sandbox only |
 | Removed after       | 2160 h   | never      | never    | without visits or edits; the sandbox only |
 
-A demo is held to the sandbox's sizes, and never connects. For every lambda
+What a tier allows of each capability - connecting to other servers among them,
+which production allows and the sandbox asks for by default - is not a limit but
+the capability's rule, set under **Capabilities** (see
+[Capabilities](#capabilities)). A demo is held to the sandbox's sizes, and never
+connects. For every lambda
 alike: new lambdas start in the sandbox (or in production, for an
 installation run for a team rather than for strangers; never in a tier of the
 installation's own), the newest 50 versions are kept and 10 features may be
@@ -3865,9 +3906,7 @@ the lambdas (250), and builds and changes per address and day from the build
 agent (10).
 
 They are kept in the `settings` table beside the panel's switches, a row each
-(`limits.sandbox.build-bytes`, `limits.versions`, `limits.default-tier`, …;
-whether a tier connects by default is the rule of the capability
-`connectivity`, `capabilities.connectivity.sandbox`),
+(`limits.sandbox.build-bytes`, `limits.versions`, `limits.default-tier`, …),
 and held in memory. A missing row is the default - the table above, or what
 the host gives (`LambdaOptions`). Saving writes every value, refuses a number
 that is not greater than zero, production allowing less than the sandbox, a
@@ -3880,9 +3919,9 @@ workspace, a new feature, a connection to a database, the next sweep - and
 takes nothing away: a lambda already over a lowered limit keeps what it has
 and cannot save a version until it fits; a database over its new size keeps
 its records and grows no further. Nothing is compiled again for a changed
-size, since the workspace reads its room as it writes; a tier whose
-connectivity default is taken away builds its lambdas that relied on it again
-on their next request.
+size, since the workspace reads its room as it writes. A lambda given room of
+its own (`PUT /admin/lambdas/{publicKey}/data-limit`) keeps it whatever its
+tier's becomes.
 
 There were four of the two once: the characters of C# apart from the bytes of
 assets, and the room of the workspace apart from the database's. A value an

@@ -17,47 +17,23 @@ export const data: EditorMessages['data'] = {
   kinds: {
     database: {
       name: 'Database',
-      what: 'Database khusus untuk catatan terstruktur, diakses melalui Database.GetConnectionAsync().',
       count: (items) => `${items} tabel`,
-      confirmOff: 'Nonaktifkan database?',
-      switchedOn: 'Database diaktifkan (kosong). Lambda Anda dapat mengaksesnya pada request berikutnya.',
-      switchedOff: 'Database dinonaktifkan dan semua tabel dihapus.',
     },
     workspace: {
       name: 'Workspace',
-      what: 'Penyimpanan file yang dapat ditulis untuk unggahan, ekspor, dan file yang dibuat saat runtime.',
       count: (items) => `${items} file`,
-      confirmOff: 'Nonaktifkan workspace?',
-      switchedOn: 'Workspace diaktifkan. Lambda Anda dapat menggunakannya pada request berikutnya.',
-      switchedOff: 'Workspace dinonaktifkan dan semua file tersimpan dihapus.',
     },
     secrets: {
       name: 'Rahasia',
-      what: 'Kunci API, kata sandi, dan token terenkripsi yang dibaca berdasarkan nama. Nilai yang sudah disimpan tidak pernah ditampilkan lagi kepada Anda maupun agen.',
       count: (items) => `${items} rahasia`,
-      confirmOff: 'Nonaktifkan rahasia?',
-      switchedOn: 'Rahasia diaktifkan. Tambahkan nilai yang dibutuhkan kode Anda.',
-      switchedOff: 'Rahasia dinonaktifkan dan semua nilainya dihapus.',
     },
   },
-  on: 'Aktif',
-  off: 'Nonaktif',
-  byDefault: 'Aktif secara default',
-  offText: 'Saat ini nonaktif. Tidak ada data yang disimpan, dan kode yang mengaksesnya akan gagal hingga diaktifkan.',
-  switchLabel: (name) => `Aktifkan atau nonaktifkan ${name.toLowerCase()}`,
-  confirmText: (what) => `Semua data tersimpan (${what}) akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.`,
-  confirmEmpty: 'Saat ini kosong, jadi tidak ada data yang hilang.',
-  inUse: 'Versi yang sedang online menggunakan penyimpanan ini dan akan gagal hingga diaktifkan kembali.',
-  deleteAndOff: 'Nonaktifkan dan hapus',
-  keep: 'Batal',
-  switchFailed: 'Pengaturan ini tidak dapat diperbarui.',
   readFailed: 'Data tidak dapat dimuat.',
   demo: 'Data demo hanya baca.',
   contents: 'File workspace',
   browse: 'File',
   offBrowse: 'Workspace nonaktif; tidak ada file yang disimpan.',
   missingDot: 'Kode memerlukan rahasia yang belum diatur',
-  offDot: 'Kode memerlukan penyimpanan ini, yang saat ini nonaktif',
 
   database: {
     contents: 'Tabel',
@@ -68,7 +44,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Database nonaktif',
     offText: 'Aktifkan database untuk menyimpan catatan terstruktur menggunakan Entity Framework Core atau SQL.',
     offWanted: 'Kode Anda menggunakan database yang saat ini nonaktif. Panggilan database akan gagal hingga Anda mengaktifkannya.',
-    switchOn: 'Aktifkan database',
     howTo: 'Penggunaan di kode',
     howToText: (code) => (
       <>
@@ -176,7 +151,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Rahasia nonaktif',
     offText: 'Aktifkan rahasia untuk menyimpan kunci API dan kata sandi terenkripsi yang hanya dapat dibaca kode Anda.',
     offWanted: (names) => <>Kode Anda menggunakan {names}. Aktifkan rahasia untuk mengaturnya.</>,
-    switchOn: 'Aktifkan rahasia',
     readFailed: 'Gagal memuat rahasia.',
   },
 

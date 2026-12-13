@@ -11,12 +11,12 @@ import { AgentMark, Ago, Empty, LevelMark, Meter, Sparkline, StatusBadge, TierBa
 import { clock, ending, millis, origin, percent, span } from '@genhttp-lambda/kit/ui/format';
 import { CHART_COLORS } from '@genhttp-lambda/kit/ui/palette';
 import { BlockAction } from './BlockControl';
-import { ConnectivityAction } from './ConnectivityControl';
+import { CapabilitiesCard, DataAllowanceAction } from './LambdaCapabilities';
 import type { Access } from './context';
 import { Action, Actions, Card, Fact, Facts, Notice, Reading, Tile, Tiles, actionButton, bytes, count, plural, share } from './parts';
 import { DayChart, counted, describe, total, zone } from './day';
 import { DomainDialog, OnlineDialog, RemoveDialog, TierDialog, VersionDialog, type Asking, type Busy } from './LambdaDialogs';
-import { FEATURES, connectivityWord } from './uses';
+import { FEATURES } from './uses';
 
 /**
  * One lambda, for whoever runs the installation: everything about it in one
@@ -27,7 +27,7 @@ import { FEATURES, connectivityWord } from './uses';
  * keeps, its traffic, problems and history - so the editor is opened to
  * read the code or change it, not to find out how it is set up. The Manage
  * card is only what the operator decides: whether it is online, its tier and
- * domain, its connectivity, a block, and removing it.
+ * domain, its capabilities and the room of its data, a block, and removing it.
  */
 export function LambdaDetail({ access, publicKey }: { access: Access; publicKey: string }) {
   const { token, deny, dark, changed } = access;
@@ -208,7 +208,6 @@ export function LambdaDetail({ access, publicKey }: { access: Access; publicKey:
   const limits = summary?.limits;
   const docs = summary?.documentation;
   const newest = versions[0];
-  const missing = storage?.missingSecrets ?? [];
   const dataBytes = (storage?.databaseBytes ?? 0) + (storage?.workspaceBytes ?? 0);
 
   return (
@@ -283,23 +282,10 @@ export function LambdaDetail({ access, publicKey }: { access: Access; publicKey:
             </Tiles>
           )}
 
+          <CapabilitiesCard token={token} detail={detail} onChanged={adopt} deny={deny} />
+
           <Card title="Enabled features" hint="Platform features configured by the owner or agent.">
             <ul className="grid gap-px border border-grey-300 bg-grey-300 dark:border-ink-800 dark:bg-ink-800 sm:grid-cols-2 xl:grid-cols-3">
-              <Use id="database" on={storage?.databaseEnabled ?? uses?.database ?? false}>
-                {storage?.databaseEnabled
-                  ? <>{plural(storage.databaseTables, 'table')} · {bytes(storage.databaseBytes)}{!storage.usesDatabase && ' · unused in code'}</>
-                  : storage?.usesDatabase ? <span className="text-amber-600 dark:text-amber-400">Off (referenced in code)</span> : 'Off'}
-              </Use>
-              <Use id="workspace" on={storage?.workspaceEnabled ?? uses?.workspace ?? false}>
-                {storage?.workspaceEnabled
-                  ? <>{plural(storage.workspaceFiles, 'file')} · {bytes(storage.workspaceBytes)}{storage.servesWorkspace && ' · served publicly'}</>
-                  : 'Off'}
-              </Use>
-              <Use id="secrets" on={storage?.secretsEnabled ?? uses?.secrets ?? false}>
-                {storage?.secretsEnabled
-                  ? <>{plural(storage.secrets, 'secret')} stored{missing.length > 0 && <span className="text-amber-600 dark:text-amber-400"> · missing {missing.join(', ')}</span>}</>
-                  : 'Off'}
-              </Use>
               <Use id="analytics" on={uses?.analyticsSince != null}>
                 {uses?.analyticsSince ? <>Enabled <Ago at={uses.analyticsSince} /></> : 'Off'}
               </Use>
@@ -316,9 +302,6 @@ export function LambdaDetail({ access, publicKey }: { access: Access; publicKey:
                   ? <span className={lambda.domainServed ? 'font-mono' : 'font-mono text-slate-400 line-through'} title={lambda.domainServed ? undefined : 'Configured, but not served in a tier without custom domains'}>{lambda.domain}</span>
                   : 'None'}
               </Use>
-              <Use id="connects" on={lambda.connectivity.allowed}>
-                {connectivityWord(lambda.connectivity)} · code {detail.connects ? 'makes outbound calls' : 'makes no outbound calls'}
-              </Use>
               <Use id="drafts" on={(detail.features?.length ?? 0) > 0}>
                 {detail.features && detail.features.length > 0
                   ? detail.features.map((f) => `${f.name}${f.online ? ' (preview online)' : ''}`).join(', ')
@@ -331,7 +314,7 @@ export function LambdaDetail({ access, publicKey }: { access: Access; publicKey:
           </Card>
 
           {storage && limits && (
-            <Card title="Storage usage" hint="Usage compared against tier limits. Version size reflects the online or latest version.">
+            <Card title="Storage usage" hint={`Usage compared against ${lambda.dataBytes != null ? 'its tier’s limits and its own data allowance' : 'its tier’s limits'}. Version size reflects the online or latest version.`}>
               <div className="space-y-4">
                 <Meter label={`Version ${storage.version ?? ''} (code and resources)`} used={storage.codeBytes + storage.resourceBytes} of={limits.buildBytes} format={bytes}
                        extra={<span className="text-xs text-slate-500">{plural(storage.codeFiles + storage.resourceFiles, 'file')}</span>} />
@@ -561,7 +544,7 @@ export function LambdaDetail({ access, publicKey }: { access: Access; publicKey:
               )}
             </Action>
 
-            <ConnectivityAction token={token} detail={detail} onChanged={adopt} deny={deny} />
+            <DataAllowanceAction token={token} detail={detail} onChanged={adopt} deny={deny} />
 
             <BlockAction token={token} detail={detail} onChanged={adopt} deny={deny} />
 
@@ -604,12 +587,11 @@ export function LambdaDetail({ access, publicKey }: { access: Access; publicKey:
 
 /**
  * What waits about this lambda, or what the operator should know before
- * reading on: a block and why, a request to connect, data beyond its room,
+ * reading on: a block and why, what it asks for, data beyond its room,
  * keys its code waits for, and an end coming up.
  */
 function Notices({ detail, dataBytes }: { detail: AdminLambdaDetail; dataBytes: number }) {
   const { lambda, block, summary } = detail;
-  const connectivity = lambda.connectivity;
 
   const notices: ReactNode[] = [];
 
@@ -627,24 +609,18 @@ function Notices({ detail, dataBytes }: { detail: AdminLambdaDetail; dataBytes: 
     );
   }
 
-  if (connectivity.status === 'Requested' && !block) {
+  for (const asked of block ? [] : (detail.capabilities ?? []).filter((c) => c.state === 'Pending')) {
     notices.push(
-      <Notice key="connectivity" tone="wanted" title={<>Requested outbound connectivity <Ago at={connectivity.changed} /></>}>
-        <span className="whitespace-pre-line break-words">“{connectivity.purpose}”</span>
-        {' '}Code {detail.connects ? 'makes outbound calls and won’t compile until approved' : 'does not make outbound calls yet'}. Review under Manage.
-      </Notice>,
-    );
-  } else if (connectivity.note && connectivity.changed) {
-    notices.push(
-      <Notice key="note" tone="info" title={<>Connectivity {connectivity.status === 'Declined' ? 'declined' : 'approved'} <Ago at={connectivity.changed} /></>}>
-        {connectivity.purpose && <>Requested: “{connectivity.purpose}”. </>}Operator note: “{connectivity.note}”
+      <Notice key={`asked-${asked.id}`} tone="wanted" title={<>Requested {asked.name} {asked.changed && <Ago at={asked.changed} />}</>}>
+        {asked.purpose && <><span className="whitespace-pre-line break-words">“{asked.purpose}”</span>{' '}</>}
+        Code {asked.uses ? 'uses it and won’t compile until approved' : 'does not use it yet'}. Review under Capabilities.
       </Notice>,
     );
   }
 
   if (summary && dataBytes > summary.limits.dataBytes) {
     notices.push(
-      <Notice key="over" tone="wanted" title="Exceeds tier storage quota">
+      <Notice key="over" tone="wanted" title={lambda.dataBytes != null ? 'Exceeds its data allowance' : 'Exceeds tier storage quota'}>
         {bytes(dataBytes)} of {bytes(summary.limits.dataBytes)}. Existing data is kept, but new writes are blocked until usage drops below the limit.
       </Notice>,
     );

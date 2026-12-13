@@ -2,7 +2,7 @@ import { useId, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 
 import { absoluteAddress, shownAddress } from '@genhttp-lambda/kit/address';
-import { api, isActive, type Feature, type SourceSettings } from '@genhttp-lambda/kit/api';
+import { api, isActive, type Feature, type LambdaCapability, type SourceSettings } from '@genhttp-lambda/kit/api';
 import {
   IconCode, IconExternal, IconPlay, IconSpinner, IconViewFull, IconViewSimple,
 } from '@genhttp-lambda/kit/components/Icons';
@@ -14,7 +14,7 @@ import { DATA_KINDS, kindOf, useControl, type FeatureView } from '../control/con
 import { useKindName } from '../control/DataTab';
 import type { View } from '../control/view';
 import { useEditorT } from '../i18n';
-import { FEATURE_VIEWS, GROUPS, SIMPLE_SECTIONS, type SectionId } from './sections';
+import { FEATURE_VIEWS, GROUPS, SIMPLE_SECTIONS, keepsKind, type SectionId } from './sections';
 import type { FeatureDialogKind } from './useEditorActions';
 
 /**
@@ -32,8 +32,7 @@ export function EditorSidebar({
   view,
   demo,
   blocked,
-  databaseWanted,
-  connectivityWanted,
+  capabilitiesWanted,
   missingSecrets,
   absent,
   unsaved,
@@ -58,8 +57,8 @@ export function EditorSidebar({
   view: View;
   demo: boolean;
   blocked: boolean;
-  databaseWanted: boolean;
-  connectivityWanted: boolean;
+  /** What the code uses that the lambda cannot use as things stand. */
+  capabilitiesWanted: LambdaCapability[];
   missingSecrets: string[];
   absent: (id: SectionId) => boolean;
   unsaved: boolean;
@@ -110,12 +109,10 @@ export function EditorSidebar({
         return features.length > 0 ? { marker: count(features.length) } : {};
       case 'logs':
         return problems ? { marker: dot('bg-red-500', said.problems), calls: 'problem' } : {};
-      case 'connectivity':
-        return connectivityWanted ? { marker: dot('bg-amber-500', t.connectivity.connects), calls: 'wanted' } : {};
+      case 'capabilities':
+        return capabilitiesWanted.length > 0 && !demo ? { marker: dot('bg-amber-500', t.capabilities.wantedDot), calls: 'wanted' } : {};
       case 'secrets':
         return missingSecrets.length > 0 && !demo ? { marker: dot('bg-amber-500', t.data.missingDot), calls: 'wanted' } : {};
-      case 'database':
-        return databaseWanted && !demo ? { marker: dot('bg-amber-500', t.data.offDot), calls: 'wanted' } : {};
       case 'change':
         if (changing) {
           return {
@@ -172,8 +169,9 @@ export function EditorSidebar({
   const featureGroups: NavGroup[] = featureKey
     ? [
         { id: 'feature', label: null, entries: FEATURE_VIEWS.filter((item) => !kindOf(item)).map(featureEntry(featureKey)) },
-        { id: 'data', label: t.features.views.data, entries: DATA_KINDS.map(featureEntry(featureKey)) },
-      ]
+        // the copy of what the app has on: a kind that is off was not copied
+        { id: 'data', label: t.features.views.data, entries: DATA_KINDS.filter((kind) => keepsKind(summary?.storage, kind)).map(featureEntry(featureKey)) },
+      ].filter((group) => group.entries.length > 0)
     : [];
 
   /** The section already open, asked for again, is asked for as it is now. */
@@ -281,7 +279,7 @@ export function EditorSidebar({
 
           {/* not while the agent is at work: what it saved last may be a
               version it is still fixing, and it deploys what it finishes */}
-          {!featureKey && ahead && latest != null && !demo && !blocked && !changing && !(simple && connectivityWanted) && (
+          {!featureKey && ahead && latest != null && !demo && !blocked && !changing && !(simple && capabilitiesWanted.length > 0) && (
             <button
               type="button"
               onClick={() => deploy(latest)}

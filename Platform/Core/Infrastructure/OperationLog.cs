@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Services.Capabilities.Model;
@@ -139,17 +141,20 @@ public static class OperationLog
     public static void Unblocked(this ILogger logger, string lambda)
         => logger.LogInformation("Unblocked lambda {Lambda} by operator", lambda);
 
-    public static void ConnectivityDecided(this ILogger logger, string lambda, bool allowed)
+    public static void CapabilityDecided(this ILogger logger, string lambda, string capability, bool allowed)
     {
         if (allowed)
         {
-            logger.LogInformation("Allowed connectivity for lambda {Lambda} by operator", lambda);
+            logger.LogInformation("Allowed capability {Capability} for lambda {Lambda} by operator", capability, lambda);
         }
         else
         {
-            logger.LogInformation("Declined connectivity for lambda {Lambda} by operator", lambda);
+            logger.LogInformation("Declined capability {Capability} for lambda {Lambda} by operator", capability, lambda);
         }
     }
+
+    public static void DataLimitChanged(this ILogger logger, string lambda, long? bytes)
+        => logger.LogInformation("Set data limit of lambda {Lambda} to {Bytes} by operator", lambda, bytes?.ToString(CultureInfo.InvariantCulture) ?? "(its tier's)");
 
     public static void AddressBlockRemoved(this ILogger logger, long block)
         => logger.LogInformation("Removed address block #{Block} by operator", block);

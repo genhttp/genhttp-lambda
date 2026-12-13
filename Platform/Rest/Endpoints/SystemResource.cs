@@ -21,7 +21,7 @@ namespace GenHTTP.Lambda.Rest;
 [Tag(ApiDocumentation.Platform)]
 [Summary("What this installation is like: its terms, its limits, what a lambda can start from, and where lambdas answer.")]
 [Remarks("Public. Read it first: the limits and the address of lambdas differ between installations, and may change.")]
-public sealed class SystemResource(ILimitsService limits, ICapabilityRules capabilities, IAgentService agents, ILambdaAddresses addresses, IBrandingService branding,
+public sealed class SystemResource(ILimitsService limits, IAgentService agents, ILambdaAddresses addresses, IBrandingService branding,
                                     ISettingsService settings, IDatabaseProvider database, LambdaOptions options)
 {
 
@@ -51,8 +51,8 @@ public sealed class SystemResource(ILimitsService limits, ICapabilityRules capab
             new BuildAvailability(agents.BuildsOffered(), agents.PerDay, agents.Offer()),
             addresses.Template,
             new OperatorResponse(options.Contact, options.AbuseContact, options.LegalPages, options.StartPage),
-            TierDescription.Of(limits, capabilities, current.DefaultTier),
-            [.. limits.TiersWhere(p => p.Assignable).Select(t => TierDescription.Of(limits, capabilities, t))],
+            TierDescription.Of(limits, current.DefaultTier),
+            [.. limits.TiersWhere(p => p.Assignable).Select(t => TierDescription.Of(limits, t))],
             BrandResponse.Of(branding),
             InstallationProfiles.NameOf(settings.Get().Profile)
         );

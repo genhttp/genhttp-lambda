@@ -155,6 +155,12 @@ export const workspace: KitMessages['workspace'] = {
     answerBelow: '아래에 답변을 입력하시면 에이전트가 거기서부터 이어서 진행해요.',
     waitsFor: {
       connectivity: '사이트 운영자가 다른 서비스 사용을 허용하기를 기다리고 있어요.',
+      capability: (name) => `사이트 운영자가 ${name} 사용을 허용하기를 기다리고 있어요.`,
+      names: {
+        database: '기록',
+        workspace: '저장된 파일',
+        secrets: '키와 비밀번호',
+      },
       keys: (names) => `${names.join(', ')}을(를) 입력하기를 기다리고 있어요.`,
     },
     goOn: '계속하기',
@@ -167,6 +173,7 @@ export const workspace: KitMessages['workspace'] = {
       workspace: '파일 저장을 켰어요',
       source: '코드를 공개했어요',
       connectivity: '다른 서비스 사용 권한을 요청했어요',
+      requested: (name) => `${name} 사용 권한을 요청했어요`,
       discarded: '초안을 삭제했어요',
       showcase: '쇼케이스에 추가했어요',
       view: '에디터 화면 보기를 변경했어요',

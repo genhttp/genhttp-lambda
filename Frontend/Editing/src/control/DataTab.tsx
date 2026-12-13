@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, api, isDemo, type DataStore, type LambdaFile, type SecretListing, type WorkspaceListing } from '@genhttp-lambda/kit/api';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
-import { IconAlert, IconDatabase, IconDownload, IconFolder, IconHistory, IconKey, IconLayers, IconSpinner, IconTrash, IconUpload } from '@genhttp-lambda/kit/components/Icons';
+import { IconDownload, IconFolder, IconHistory, IconSpinner, IconTrash, IconUpload } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { useEditorT } from '../i18n';
 import { useControl, type DataKind } from './context';
@@ -12,17 +12,10 @@ import { bytes } from '@genhttp-lambda/kit/ui/format';
 import { SecretsPanel } from './SecretsPanel';
 import { Exposure } from './SummaryTab';
 import { Loading } from '@genhttp-lambda/kit/ui/Loading';
-import { Ago, Meter, Section, Switch } from '@genhttp-lambda/kit/ui/ui';
+import { Ago, Section } from '@genhttp-lambda/kit/ui/ui';
 
 /** No files of a version are shown here; the viewer is handed none. */
 const NO_FILES: LambdaFile[] = [];
-
-/** How a kind of data is drawn wherever it is named. */
-const ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
-  database: IconDatabase,
-  workspace: IconFolder,
-  secrets: IconKey,
-};
 
 /**
  * What a kind of data is called in a view: its own name in the full view,
@@ -45,17 +38,17 @@ export function useKindName() {
  * beside the title says so, and the group the sections are in - the program
  * and its data - puts them beside the versions that share them.
  *
- * Every kind is drawn the same way - what it is, whether it is on and how
- * full it is, with its switch - and only what it holds is its own: its
- * tables for the database, a tree of files for the workspace, a list of
- * names for the secrets. So a kind added later looks like the others.
+ * Only what it holds is drawn here: its tables for the database, a tree of
+ * files for the workspace, a list of names for the secrets. Whether it is on,
+ * how full it is and switching it are the capabilities' (CapabilitiesTab),
+ * which every kind of data is one of - so the section is there once the kind
+ * is on, and says nothing twice.
  *
  * Opened on a feature, it shows the feature's copy instead - the test data
  * of a draft, to the owner: what the preview reads and writes, taken from
- * the lambda when the feature began and thrown away when it goes online.
- * Which kinds there are is still the lambda's to switch, so there is no
- * switch here - only resetting the copy, for a preview that made a mess,
- * which resets every kind of it at once, as it was copied.
+ * the lambda when the feature began and thrown away when it goes online -
+ * with resetting the copy, for a preview that made a mess, which resets
+ * every kind of it at once, as it was copied.
  *
  * The simple view has the section only once the kind holds something, in
  * words that do not assume anybody knows what a database or a workspace is.
@@ -69,11 +62,9 @@ export function DataTab({ kind }: {
   const toast = useToast();
   const nameOf = useKindName();
 
-  const [stores, setStores] = useState<DataStore[] | null>(null);
+  const [current, setCurrent] = useState<DataStore | null | undefined>(undefined);
   const [secrets, setSecrets] = useState<SecretListing | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [switching, setSwitching] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [recopying, setRecopying] = useState<'asking' | 'busy' | null>(null);
 
   /** Counts every change to what is held, so the views below read again. */
@@ -88,12 +79,15 @@ export function DataTab({ kind }: {
   const reload = useCallback(async () => {
     try {
       const [found, kept] = await Promise.all([
-        feature ? api.feature.data(control.privateKey, feature.key) : api.data(control.privateKey),
+        // what the kind holds is what its capability says it holds - of the draft's copy, in a draft
+        api.lambdaCapabilities(control.privateKey, feature?.key),
         // only the secrets have a list of their own to read beside what the kind is
         kind === 'secrets' ? api.secrets.list(control.privateKey, feature?.key) : Promise.resolve(null),
       ]);
 
-      setStores(found);
+      const capability = found.find((c) => c.id === kind);
+
+      setCurrent(capability?.data ? { ...capability.data, enabled: capability.on === true } : null);
       setSecrets(kept);
       setFailure(null);
     } catch (error) {
@@ -109,30 +103,6 @@ export function DataTab({ kind }: {
     setGeneration((was) => was + 1);
     await reload();
   }, [reload]);
-
-  const words = said.kinds[kind];
-  const current = stores?.find((store) => store.kind === kind) ?? null;
-
-  async function toggle(on: boolean) {
-    setConfirming(false);
-    setSwitching(true);
-
-    try {
-      if (on) {
-        await api.enableCapability(control.privateKey, kind);
-        toast(words?.switchedOn ?? said.on, 'success');
-      } else {
-        await api.disableCapability(control.privateKey, kind);
-        toast(words?.switchedOff ?? said.off);
-      }
-
-      await Promise.all([changed(), control.refresh()]);
-    } catch (error) {
-      toast(error instanceof ApiError ? error.message : said.switchFailed, 'error');
-    } finally {
-      setSwitching(false);
-    }
-  }
 
   /** Throws the feature's copy away and copies the lambda's data again. */
   async function recopy() {
@@ -154,14 +124,12 @@ export function DataTab({ kind }: {
     }
   }
 
-  const storage = control.summary?.storage;
-
   /**
    * The simple view never shows a kind that is off - it has no switches -
    * but for the secrets, which it switches on when the owner enters one the
    * app asks for. Come to by a link, it says there is nothing.
    */
-  const nothing = simple && current !== null && !current.enabled && kind !== 'secrets';
+  const nothing = simple && current != null && !current.enabled && kind !== 'secrets';
 
   return (
     <Section
@@ -186,28 +154,17 @@ export function DataTab({ kind }: {
 
       {failure && <p className="mb-6 text-sm text-red-500">{failure}</p>}
 
-      {stores === null && !failure ? (
+      {current === undefined && !failure ? (
         <Loading>{t.files.reading}</Loading>
-      ) : current === null ? null : nothing ? (
+      ) : current == null ? null : nothing ? (
         <p className="surface p-6 text-center text-sm text-slate-500">{kind === 'database' ? said.simple.noRecords : said.simple.nothing}</p>
       ) : (
         <>
-          {/* which kinds there are is the lambda's to switch, so a draft has no switch */}
-          {!feature && !simple && (
-            <Store
-              store={current}
-              publicly={kind === 'workspace' ? !!storage?.servesWorkspace : null}
-              busy={switching}
-              readOnly={demo}
-              onToggle={() => (current.enabled ? setConfirming(true) : toggle(true))}
-            />
-          )}
-
-          <div className={feature || simple ? '' : 'mt-8'}>
+          <div>
             {kind === 'secrets' ? (
               <SecretsPanel listing={secrets} readOnly={demo} onChanged={changed} />
             ) : kind === 'database' ? (
-              <DatabasePanel enabled={current.enabled} readOnly={demo} generation={generation} onChanged={changed} />
+              <DatabasePanel enabled={current.enabled} readOnly={demo} generation={generation} />
             ) : simple ? (
               <SavedFiles key={generation} />
             ) : (
@@ -235,114 +192,7 @@ export function DataTab({ kind }: {
         <p className="text-slate-600 dark:text-slate-400">{said.recopyText}</p>
       </Dialog>
 
-      <Dialog
-        title={words?.confirmOff ?? ''}
-        open={confirming && current !== null}
-        onClose={() => setConfirming(false)}
-        footer={
-          <>
-            <button type="button" onClick={() => setConfirming(false)} className="btn-ghost">
-              {said.keep}
-            </button>
-            <button type="button" className="btn-danger" onClick={() => toggle(false)}>
-              {said.deleteAndOff}
-            </button>
-          </>
-        }
-      >
-        {current && (
-          <>
-            <p className="text-slate-600 dark:text-slate-400">
-              {current.items > 0 || current.usedBytes > 0
-                ? said.confirmText(
-                    [words?.count(current.items), current.usedBytes > 0 ? bytes(current.usedBytes) : null]
-                      .filter(Boolean)
-                      .join(', '),
-                  )
-                : said.confirmEmpty}
-            </p>
-            {((kind === 'workspace' && storage?.usesWorkspace)
-              || (kind === 'database' && storage?.usesDatabase)
-              || (kind === 'secrets' && (secrets?.used.length ?? 0) > 0))
-              && control.lambda.activeVersion != null && (
-              <p className="flex gap-2 text-amber-700 dark:text-amber-400">
-                <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                {said.inUse}
-              </p>
-            )}
-          </>
-        )}
-      </Dialog>
     </Section>
-  );
-}
-
-/** One kind of data: what it is for, whether it is on, and how full it is. */
-function Store({ store, publicly, busy, readOnly, onToggle }: {
-  store: DataStore;
-  /** Whether the code online serves it; null where that says nothing. */
-  publicly: boolean | null;
-  busy: boolean;
-  readOnly: boolean;
-  onToggle: () => void;
-}) {
-  const t = useEditorT();
-  const said = t.data;
-  const words = said.kinds[store.kind];
-  const name = words?.name ?? store.kind;
-  const id = `data-${store.kind}`;
-  const Icon = ICONS[store.kind] ?? IconLayers;
-
-  // a kind counts what it holds either in room or in things, and says so
-  const counted = store.maxItems != null
-    ? <Meter label={words?.count(store.items) ?? store.items} used={store.items} of={store.maxItems} format={String} />
-    : <Meter label={words?.count(store.items) ?? store.items} used={store.usedBytes} of={store.quotaBytes} format={bytes} />;
-
-  return (
-    <div className={`surface flex items-start gap-4 p-4 ${store.enabled ? '' : 'bg-slate-50 dark:bg-ink-900'}`}>
-      <span
-        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center ${
-          store.enabled ? 'bg-accent-500/10 text-accent-600 dark:text-accent-400' : 'bg-slate-400/10 text-slate-400'
-        }`}
-      >
-        <Icon className="h-[18px] w-[18px]" />
-      </span>
-
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id={id} className="text-[15px] font-medium">{name}</h2>
-          {store.enabled && publicly !== null && (
-            <Exposure open={publicly} why={publicly ? t.files.dataPublic : t.files.dataPrivate} />
-          )}
-          <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-              store.enabled ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-slate-400/10 text-slate-500'
-            }`}
-          >
-            {store.enabled ? said.on : said.off}
-          </span>
-          {store.default && !store.changed && store.enabled && (
-            <span className="text-xs text-slate-400">{said.byDefault}</span>
-          )}
-        </div>
-
-        {words?.what && <p className="mt-1 max-w-2xl text-[13px] text-slate-500">{words.what}</p>}
-
-        {store.enabled ? (
-          <div className="mt-3 max-w-lg">{counted}</div>
-        ) : (
-          <p className="mt-2 text-[13px] text-slate-600 dark:text-slate-400">{said.offText}</p>
-        )}
-      </div>
-
-      {!readOnly && (
-        <div className="flex shrink-0 items-center gap-2">
-          {busy && <IconSpinner className="h-4 w-4 text-slate-400" />}
-          <span className="sr-only">{said.switchLabel(name)}</span>
-          <Switch on={store.enabled} onToggle={() => !busy && onToggle()} labelledBy={id} />
-        </div>
-      )}
-    </div>
   );
 }
 

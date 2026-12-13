@@ -22,54 +22,26 @@ export const data = {
   kinds: {
     database: {
       name: 'Database',
-      what: 'Dedicated database for structured records, accessed via Database.GetConnectionAsync().',
       count: (items: number) => (items === 1 ? '1 table' : `${items} tables`),
-      confirmOff: 'Turn off database?',
-      switchedOn: 'Database enabled (empty). Your lambda will have access on its next request.',
-      switchedOff: 'Database turned off and all tables deleted.',
     },
     workspace: {
       name: 'Workspace',
-      what: 'Writable file storage for uploads, exports, and files generated at runtime.',
       count: (items: number) => (items === 1 ? '1 file' : `${items} files`),
-      confirmOff: 'Turn off workspace?',
-      switchedOn: 'Workspace enabled. Your lambda can use it on its next request.',
-      switchedOff: 'Workspace turned off and all stored files deleted.',
     },
     secrets: {
       name: 'Secrets',
-      what: 'Encrypted API keys, passwords, and tokens read by name. Saved values are never shown again to you or to agents.',
       count: (items: number) => (items === 1 ? '1 secret' : `${items} secrets`),
-      confirmOff: 'Turn off secrets?',
-      switchedOn: 'Secrets enabled. Add the values your code requires.',
-      switchedOff: 'Secrets turned off and all values deleted.',
     },
   } as Record<string, {
     name: string;
-    what: string;
     count: (items: number) => string;
-    confirmOff: string;
-    switchedOn: string;
-    switchedOff: string;
   }>,
-  on: 'On',
-  off: 'Off',
-  byDefault: 'On by default',
-  offText: 'Currently off. No data is stored, and any code that accesses it will fail until enabled.',
-  switchLabel: (name: string) => `Toggle ${name}`,
-  confirmText: (what: string) => `All stored data (${what}) will be permanently deleted. This cannot be undone.`,
-  confirmEmpty: 'It’s currently empty, so no data will be lost.',
-  inUse: 'The currently online version uses this storage and will fail until it’s turned back on.',
-  deleteAndOff: 'Turn off and delete',
-  keep: 'Cancel',
-  switchFailed: 'Could not update this setting.',
   readFailed: 'Could not load data.',
   demo: 'Read-only demo data.',
   contents: 'Workspace files',
   browse: 'Files',
   offBrowse: 'Workspace is off; no files are stored.',
   missingDot: 'Code requires a secret that is not set',
-  offDot: 'Code requires this storage, which is currently off',
 
   /** The database: tables, and what is in them - read here, written by the lambda. */
   database: {
@@ -81,7 +53,6 @@ export const data = {
     offTitle: 'Database is off',
     offText: 'Enable the database to store structured records using Entity Framework Core or SQL.',
     offWanted: 'Your code uses the database, which is currently off. Database calls will fail until you enable it.',
-    switchOn: 'Enable database',
     howTo: 'Usage in code',
     howToText: (code: (text: string) => Node) => (
       <>
@@ -189,7 +160,6 @@ export const data = {
     offTitle: 'Secrets are off',
     offText: 'Enable secrets to store encrypted API keys and passwords that only your code can read.',
     offWanted: (names: Node) => <>Your code references {names}. Enable secrets to configure them.</>,
-    switchOn: 'Enable secrets',
     readFailed: 'Could not load secrets.',
   },
 

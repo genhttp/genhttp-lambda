@@ -74,6 +74,7 @@ export const change: EditorMessages['change'] = {
     records: 'Leest de database',
     secrets: 'Controleert sleutels en wachtwoorden',
     connectivity: 'Vraagt toestemming om andere diensten te gebruiken',
+    capability: (capability) => <>Vraagt toestemming aan voor {capability}</>,
     analytics: 'Controleert Analytics',
     source: 'Publiceert de broncode',
     web: (site) => <>Leest {site}</>,
@@ -130,6 +131,12 @@ export const change: EditorMessages['change'] = {
   },
   waitsFor: {
     connectivity: 'Wacht tot de beheerder het verzoek beoordeelt om andere diensten te gebruiken.',
+    capability: (name) => `Wacht tot de beheerder het verzoek voor ${name} beoordeelt.`,
+    names: {
+      database: 'de database',
+      workspace: 'de workspace',
+      secrets: 'secrets',
+    },
     keys: (names) => (names.length === 1 ? `Wacht tot sleutel ${names[0]} is ingesteld.` : `Wacht tot sleutels ${names.join(', ')} zijn ingesteld.`),
   },
   goOn: 'Doorgaan',

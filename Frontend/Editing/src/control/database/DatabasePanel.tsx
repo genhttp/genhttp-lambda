@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 
 import { ApiError, api, type DatabaseInfo, type DatabaseTable } from '@genhttp-lambda/kit/api';
 import { IconAlert, IconDatabase, IconRefresh, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
-import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { bytes } from '@genhttp-lambda/kit/ui/format';
 import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useEditorT } from '../../i18n';
@@ -32,19 +31,17 @@ import { TableView } from './TableView';
  * table - without the types of the columns, the views, or the history Evolve
  * keeps of its migrations, none of which is anything the app keeps.
  */
-export function DatabasePanel({ enabled, readOnly, generation, onChanged }: {
+export function DatabasePanel({ enabled, readOnly, generation }: {
   /** Whether the lambda has its database switched on. */
   enabled: boolean;
   readOnly: boolean;
   /** Counts every change to the data, so what is shown is read again. */
   generation: number;
-  onChanged: () => Promise<void>;
 }) {
   const control = useControl();
   const t = useEditorT();
   const said = t.data.database;
   const plain = t.data.simple;
-  const toast = useToast();
   const [params, setParams] = useSearchParams();
 
   const [info, setInfo] = useState<DatabaseInfo | null>(null);
@@ -106,21 +103,10 @@ export function DatabasePanel({ enabled, readOnly, generation, onChanged }: {
             <p className="font-medium">{said.offTitle}</p>
             <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-400">{info.used ? said.offWanted : said.offText}</p>
           </div>
-          {!readOnly && !feature && (
-            <button
-              type="button"
-              className="btn-primary !px-4 !py-1.5 text-[13px]"
-              onClick={async () => {
-                try {
-                  await api.enableCapability(control.privateKey, 'database');
-                  toast(t.data.kinds.database.switchedOn, 'success');
-                  await Promise.all([onChanged(), control.refresh()]);
-                } catch (error) {
-                  toast(error instanceof ApiError ? error.message : t.data.switchFailed, 'error');
-                }
-              }}
-            >
-              {said.switchOn}
+          {/* switched on where every capability is, not here: this is what it holds */}
+          {!feature && (
+            <button type="button" className="btn-ghost !px-3 !py-1.5 text-[13px]" onClick={control.openCapabilities}>
+              {t.capabilities.openCapabilities}
             </button>
           )}
         </div>

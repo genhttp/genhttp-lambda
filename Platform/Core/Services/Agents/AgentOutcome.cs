@@ -3,7 +3,7 @@ using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Agents;
 using GenHTTP.Lambda.Services.Capabilities;
-using GenHTTP.Lambda.Services.Connectivity;
+using GenHTTP.Lambda.Services.Capabilities.Model;
 using GenHTTP.Lambda.Services.Features;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Meta;
@@ -28,15 +28,22 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// claims nothing.
 /// </para>
 /// <para>
-/// What waits after a run - the operator's decision on connecting, keys the
-/// code reads that nobody entered - is read from the lambda as it is now.
+/// What waits after a run - the operator's decision on a capability asked
+/// for, keys the code reads that nobody entered - is read from the lambda as
+/// it is now.
 /// The English sentences here are for the log and for a client with no words
 /// of its own; the pages say the facts in their visitor's language.
 /// </para>
 /// </remarks>
 public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower, ILambdaCatalog meta, IFeatureService features, ISecretService secrets,
-                                 IConnectivityService connectivity, LambdaOptions options)
+                                 ICapabilityService capabilities, ICapabilityCatalog catalog, LambdaOptions options)
 {
+
+    /// <summary>
+    /// Says a setting is a capability asked for rather than switched on:
+    /// <c>requested:connectivity</c>.
+    /// </summary>
+    private const string RequestedPrefix = "requested:";
 
     #region Reading a run
 
@@ -280,10 +287,11 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
                     settings.Add("source");
                     break;
 
-                // a capability asked for, by its id; one recorded before
+                // a capability asked for, by its id - apart from those
+                // switched on, which are their bare id; one recorded before
                 // requests named theirs could only be for connecting
                 case AgentEffectKind.Requested when own:
-                    settings.Add(effect.Name ?? CapabilityIds.Connectivity);
+                    settings.Add(RequestedPrefix + (effect.Name ?? CapabilityIds.Connectivity));
                     break;
 
                 case AgentEffectKind.Showcased when own:
@@ -405,7 +413,7 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
             // what the app waits for is said where the run had to do with it:
             // code it wrote may read a key, a request it made waits for the
             // operator - an answered question waits for nothing
-            WaitsFor: privateKey != null && (deeds.Wrote || deeds.Settings.Contains("connectivity") || deeds.Settings.Contains("secrets"))
+            WaitsFor: privateKey != null && (deeds.Wrote || deeds.Settings.Any(s => catalog.Find(CapabilityOf(s)) != null))
                 ? await WaitsOfAsync(privateKey, cancellation)
                 : null,
             Created: created.Count > 0 ? created : null,
@@ -469,9 +477,9 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
 
         try
         {
-            if ((await connectivity.GetAsync(privateKey, cancellation)).Status == CapabilityGrantStatus.Requested)
+            foreach (var pending in (await capabilities.StandingsAsync(privateKey, null, cancellation)).Where(s => s.State == CapabilityState.Pending))
             {
-                waits.Add(new RunBlocker("operator", "connectivity"));
+                waits.Add(new RunBlocker("operator", "capability", Capability: pending.Capability, Name: pending.Info.SimpleName ?? pending.Info.Name));
             }
 
             var keys = await secrets.ListAsync(privateKey, cancellation: cancellation);
@@ -516,6 +524,13 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
         AgentEnding.Cancelled => "It was stopped.",
         _ => change ? "Nothing was changed." : message == null ? "The build did not produce anything that could be put online." : "It did not write anything."
     };
+
+    /// <summary>
+    /// The capability a setting is about, whether it was switched on or
+    /// asked for - or the setting itself, which names none.
+    /// </summary>
+    private static string CapabilityOf(string setting)
+        => setting.StartsWith(RequestedPrefix, StringComparison.Ordinal) ? setting[RequestedPrefix.Length..] : setting;
 
     #endregion
 

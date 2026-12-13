@@ -21,7 +21,7 @@ public sealed class OverviewOperatorTools(IOperatorOverview overview, ICensusSer
     #region Tools
 
     [Tool("read_overview", Title = "Read the installation at a glance", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Summary("What the panel's dashboard draws: the lambdas counted - in which state and tier, how recent, which features they use, where their versions came from and which the build agent wrote on which model and effort - what waits for the operator (connectivity requests, blocked addresses, a failing usage report), the room left on the data directory's volume, the newest lambdas, and those that failed in the last hour. The demos are counted apart.")]
+    [Summary("What the panel's dashboard draws: the lambdas counted - in which state and tier, how recent, which features they use, where their versions came from and which the build agent wrote on which model and effort - how many have each capability and ask for it, what waits for the operator (requests for capabilities, blocked addresses, a failing usage report), the room left on the data directory's volume, the newest lambdas, and those that failed in the last hour. The demos are counted apart.")]
     public ValueTask<object> ReadOverview(IRequest request)
         => Refusing.Async(() => OverviewAsync(request));
 
@@ -64,12 +64,13 @@ public sealed class OverviewOperatorTools(IOperatorOverview overview, ICensusSer
                 versions = counted.Versions,
                 saved = counted.Saved,
                 agentModels = counted.AgentModels,
-                agentEfforts = counted.AgentEfforts
+                agentEfforts = counted.AgentEfforts,
+                capabilities = counted.Capabilities
             },
             waiting = new
             {
-                connectivity = attention.ConnectivityWaiting,
-                connectivitySince = attention.ConnectivityWaitingSince,
+                requests = attention.RequestsWaiting,
+                requestsSince = attention.RequestsWaitingSince,
                 addressBlocks = attention.AddressBlocks,
                 callerBlocked = attention.CallerBlocked,
                 usageReportFailure = attention.UsageReportFailure

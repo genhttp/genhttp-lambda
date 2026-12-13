@@ -27,8 +27,8 @@ public sealed record AdminLambdaDetail(
     IReadOnlyList<EditorAddressResponse>? EditorAddresses = null,
     [Summary("The address this request came from as a block would cover it, so the operator does not block themselves; absent where it is on one of the installation's own networks")]
     string? You = null,
-    [Summary("Whether the code of its version online, or of its newest, connects to other servers - as far as what is written tells - which it may only where `lambda.connectivity.allowed`")]
-    bool Connects = false,
+    [Summary("Where each capability stands for it - what was decided, what its tier allows - and whether the code of its version online, or of its newest, uses it, as far as what is written tells: code that uses one it may not use does not compile")]
+    List<LambdaCapabilityResponse>? Capabilities = null,
     [Summary("The lambda at a glance, as its owner's overview shows it: its traffic over the last hour and day, its last problems, what it keeps against its allowances, and what its documentation says")]
     LambdaSummaryResponse? Summary = null,
     [Summary("Which of the platform's features it uses")]
@@ -62,7 +62,7 @@ public sealed record AdminLambdaDetail(
             lambda.Blocked is { } since ? new LambdaBlockResponse(since, lambda.BlockReason) : null,
             [.. detail.EditorAddresses.Select(e => new EditorAddressResponse(e.Address, e.Range, e.FirstSeen, e.LastSeen, e.Blocked))],
             detail.Caller,
-            summary.Connects,
+            [.. summary.Capabilities.Select(LambdaCapabilityResponse.Of)],
             LambdaSummaries.Describe(summary),
             AdminLambdaUses.Of(detail.Uses),
             detail.Showcase is { } entry ? ShowcaseResponse.Of(entry, addresses) : null,

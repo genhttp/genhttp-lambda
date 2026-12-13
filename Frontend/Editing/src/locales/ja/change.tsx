@@ -73,6 +73,7 @@ export const change: EditorMessages['change'] = {
     records: 'データベースの読み込み',
     secrets: 'キーとパスワードの確認',
     connectivity: '外部接続の依頼',
+    capability: (capability) => <>機能「{capability}」の依頼</>,
     analytics: 'アクセス解析の確認',
     source: 'ソースコードの公開',
     web: (site) => <>{site}の読み込み</>,
@@ -128,6 +129,12 @@ export const change: EditorMessages['change'] = {
   },
   waitsFor: {
     connectivity: '運営者による外部接続リクエストの確認を待っています。',
+    capability: (name) => `運営者による${name}の依頼の確認を待っています。`,
+    names: {
+      database: '記録',
+      workspace: 'アプリが保存したもの',
+      secrets: 'キーとパスワード',
+    },
     keys: (names) =>
       names.length === 1
         ? `キーとパスワード「${names[0]}」の設定を待っています。`

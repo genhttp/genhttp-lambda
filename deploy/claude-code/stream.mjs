@@ -135,10 +135,11 @@ export function settingsOf(tool, input, body) {
       return input?.enable === true ? ['analytics'] : [];
     case 'open_source':
       return body.published === true && (input?.license != null || input?.author != null) ? ['source'] : [];
-    // asked for, rather than read where it stands
+    // asked for, rather than read where it stands - said apart from one
+    // switched on, as the platform says it (requested:connectivity)
     case 'request_capability':
       return input?.withdraw !== true && typeof input?.purpose === 'string' && input.purpose.trim() !== '' && typeof body.capability === 'string'
-        ? [clip(body.capability, 40)]
+        ? [`requested:${clip(body.capability, 40)}`]
         : [];
     case 'delete_feature':
       return body.deleted ? ['discarded'] : [];
@@ -205,9 +206,12 @@ export function beginStep(tool, input) {
     case 'read_capability': return { kind: 'guide' };
     case 'read_database': return { kind: 'records', ...preview };
     case 'list_secrets': return { kind: 'secrets', ...preview };
-    // connecting is a step the pages name; asking for anything else is said by the tool
-    case 'request_capability':
-      return String(input?.capability ?? '').trim().toLowerCase() === 'connectivity' ? { kind: 'connectivity' } : { kind: 'other', tool };
+    // which capability it asked the operator for is what the pages name -
+    // connecting in their own words, one the installation adds by its name
+    case 'request_capability': {
+      const capability = String(input?.capability ?? '').trim().toLowerCase();
+      return { kind: 'capability', ...(capability ? { data: clip(capability, 40) } : {}) };
+    }
     // who visits it, and - asked for - counting them from now on
     case 'analytics': return { kind: 'analytics' };
     case 'open_source': return { kind: 'source' };

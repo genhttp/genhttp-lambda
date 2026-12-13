@@ -17,47 +17,23 @@ export const data: EditorMessages['data'] = {
   kinds: {
     database: {
       name: 'Banco de dados',
-      what: 'Banco de dados dedicado para registros estruturados, acessado via Database.GetConnectionAsync().',
       count: (items) => (items === 1 ? '1 tabela' : `${items} tabelas`),
-      confirmOff: 'Desativar o banco de dados?',
-      switchedOn: 'Banco de dados ativado (vazio). Sua lambda terá acesso a ele na próxima requisição.',
-      switchedOff: 'Banco de dados desativado e todas as tabelas excluídas.',
     },
     workspace: {
       name: 'Workspace',
-      what: 'Armazenamento gravável para envios, exportações e arquivos gerados em tempo de execução.',
       count: (items) => (items === 1 ? '1 arquivo' : `${items} arquivos`),
-      confirmOff: 'Desativar o workspace?',
-      switchedOn: 'Workspace ativado. Sua lambda poderá usá-lo na próxima requisição.',
-      switchedOff: 'Workspace desativado e todos os arquivos armazenados excluídos.',
     },
     secrets: {
       name: 'Segredos',
-      what: 'Chaves de API, senhas e tokens criptografados lidos pelo nome. Os valores salvos nunca mais são exibidos para você nem para agentes.',
       count: (items) => (items === 1 ? '1 segredo' : `${items} segredos`),
-      confirmOff: 'Desativar os segredos?',
-      switchedOn: 'Segredos ativados. Adicione os valores de que seu código precisa.',
-      switchedOff: 'Segredos desativados e todos os valores excluídos.',
     },
   },
-  on: 'Ligado',
-  off: 'Desligado',
-  byDefault: 'Ligado por padrão',
-  offText: 'Atualmente desativado. Nenhum dado é armazenado, e qualquer código que o acesse falhará até ser ativado.',
-  switchLabel: (name) => `Ativar ou desativar ${name}`,
-  confirmText: (what) => `Todos os dados armazenados (${what}) serão excluídos permanentemente. Esta ação não pode ser desfeita.`,
-  confirmEmpty: 'Está vazio no momento, então nenhum dado será perdido.',
-  inUse: 'A versão atualmente no ar usa este armazenamento e falhará até que seja reativado.',
-  deleteAndOff: 'Desativar e excluir',
-  keep: 'Cancelar',
-  switchFailed: 'Não foi possível atualizar esta configuração.',
   readFailed: 'Não foi possível carregar os dados.',
   demo: 'Dados de demonstração somente leitura.',
   contents: 'Arquivos do workspace',
   browse: 'Arquivos',
   offBrowse: 'O workspace está desativado; não há arquivos armazenados.',
   missingDot: 'O código exige um segredo que não está definido',
-  offDot: 'O código exige este armazenamento, que está desativado no momento',
 
   database: {
     contents: 'Tabelas',
@@ -68,7 +44,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'O banco de dados está desativado',
     offText: 'Ative o banco de dados para armazenar registros estruturados usando Entity Framework Core ou SQL.',
     offWanted: 'Seu código usa o banco de dados, que está desativado no momento. As chamadas ao banco falharão até você ativá-lo.',
-    switchOn: 'Ativar banco de dados',
     howTo: 'Uso no código',
     howToText: (code) => (
       <>
@@ -175,7 +150,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Os segredos estão desligados',
     offText: 'Ative os segredos para armazenar chaves de API e senhas criptografadas que só o seu código consegue ler.',
     offWanted: (names) => <>Seu código referencia {names}. Ative os segredos para configurá-los.</>,
-    switchOn: 'Ativar segredos',
     readFailed: 'Não foi possível carregar os segredos.',
   },
 

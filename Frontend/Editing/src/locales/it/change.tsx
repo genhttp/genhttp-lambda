@@ -77,6 +77,7 @@ export const change: EditorMessages['change'] = {
     records: 'Lettura del database',
     secrets: 'Controllo di chiavi e password',
     connectivity: 'Richiesta di connettività esterna',
+    capability: (capability) => <>Richiesta della capacità {capability}</>,
     analytics: 'Controllo degli analytics',
     source: 'Pubblicazione del codice sorgente',
     web: (site) => <>Lettura di {site}</>,
@@ -133,6 +134,12 @@ export const change: EditorMessages['change'] = {
   },
   waitsFor: {
     connectivity: 'In attesa che il gestore del sito esamini la richiesta di connettività.',
+    capability: (name) => `In attesa che il gestore del sito esamini la richiesta per ${name}.`,
+    names: {
+      database: 'il database',
+      workspace: 'il workspace',
+      secrets: 'i segreti',
+    },
     keys: (names) => (names.length === 1 ? `In attesa che venga impostata la chiave o password ${names[0]}.` : `In attesa che vengano impostate le chiavi e password ${names.join(', ')}.`),
   },
   goOn: 'Continua',

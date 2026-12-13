@@ -6,9 +6,12 @@ using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment.Model;
+using GenHTTP.Lambda.Services.UsageReports;
 using GenHTTP.Lambda.Tests.Infrastructure;
 
 using GenHTTP.Testing;
+
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenHTTP.Lambda.Tests.Capabilities;
 
@@ -33,16 +36,13 @@ public sealed class CapabilityDoorTests
     {
         var orders = new OrdersCapability(enabledByDefault: false);
 
-        await using var fixture = await LambdaFixture.CreateWithCapabilityAsync(orders, LambdaFixture.WithPanel);
+        await using var collector = FakeCollector.Start();
+
+        await using var fixture = await LambdaFixture.CreateWithCapabilityAsync(orders, o => LambdaFixture.WithPanel(o) with { UsageReportUrl = collector.Url });
 
         await WhatNoTierOffersIsNotAnnouncedAsync(fixture);
 
-        // the operator lets the sandbox ask for it, and production have it
-        await fixture.Rules.SaveAsync(OrdersCapability.Key, new Dictionary<LambdaTier, CapabilityRule>
-        {
-            [LambdaTier.Sandbox] = CapabilityRule.Ask,
-            [LambdaTier.Production] = CapabilityRule.Allow
-        });
+        await TheOperatorSetsWhatTheTiersAllowAsync(fixture);
 
         await WhatIsOfferedIsReadBeforeThereIsALambdaAsync(fixture);
 
@@ -54,6 +54,8 @@ public sealed class CapabilityDoorTests
 
         await SwitchedOnItIsUsedFromTheNextRequestAsync(fixture, orders, lambda, id);
 
+        await WhatIsHadIsCountedWithoutNamingItAsync(fixture, collector);
+
         await TakenAwayWhatItKeptIsTheOwnersToDeleteAsync(fixture, orders, lambda, id);
 
         await ATierThatDoesNotOfferItSaysWhichDoesAsync(fixture);
@@ -62,6 +64,48 @@ public sealed class CapabilityDoorTests
     }
 
     #region Scenarios
+
+    /// <summary>
+    /// The operator lets the sandbox ask for it and production have it - and
+    /// is refused what could not work: asking where nobody could ask, a tier
+    /// or a rule there is none of, a capability that is not installed.
+    /// </summary>
+    private static async Task TheOperatorSetsWhatTheTiersAllowAsync(LambdaFixture fixture)
+    {
+        var before = (await OperatorJsonAsync<List<AdminCapability>>(fixture, "/api/v1/admin/capabilities")).Single(c => c.Id == OrdersCapability.Key);
+
+        Assert.IsFalse(before.Offered, "the operator sees what no tier offers, and that it is disabled");
+        Assert.IsFalse(before.BuiltIn);
+        Assert.IsTrue(before.Stateful);
+        Assert.AreEqual("Deny", before.Rules["Sandbox"]);
+        CollectionAssert.AreEquivalent(new[] { "Sandbox", "Production" }, before.Askable, "ask is offered only where an owner could ask");
+
+        foreach (var (rules, why) in new (Dictionary<string, string>, string)[]
+                 {
+                     (new() { ["System"] = "Ask" }, "nobody asks for a lambda of the system"),
+                     (new() { ["Demo"] = "Ask" }, "nor for a demo"),
+                     (new() { ["Gold"] = "Allow" }, "a tier there is none of"),
+                     (new() { ["Sandbox"] = "Maybe" }, "a rule there is none of")
+                 })
+        {
+            using var refused = await fixture.SendAsOperatorAsync(HttpMethod.Put, $"/api/v1/admin/capabilities/{OrdersCapability.Key}", new AdminCapabilityRules(rules));
+
+            Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, why);
+        }
+
+        using (var unknown = await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/capabilities/invoices", new AdminCapabilityRules(new() { ["Sandbox"] = "Allow" })))
+        {
+            Assert.AreEqual(HttpStatusCode.NotFound, unknown.StatusCode, "what is not installed has no rules");
+        }
+
+        var saved = await OperatorJsonAsync<AdminCapability>(fixture, $"/api/v1/admin/capabilities/{OrdersCapability.Key}", HttpMethod.Put,
+                                                             new AdminCapabilityRules(new() { ["Sandbox"] = "Ask", ["Production"] = "Allow" }));
+
+        Assert.AreEqual("Ask", saved.Rules["Sandbox"]);
+        Assert.AreEqual("Allow", saved.Rules["Production"]);
+        Assert.AreEqual("Deny", saved.Rules["System"], "a tier left out keeps its rule");
+        Assert.IsTrue(saved.Offered && saved.Saved, "offered now, as the operator saved it");
+    }
 
     /// <summary>
     /// A capability installed but offered in no tier is not one to plan for:
@@ -188,12 +232,21 @@ public sealed class CapabilityDoorTests
         Assert.AreEqual("the number of open orders, on the owner's dashboard", asked["entry"]!["purpose"]!.GetValue<string>());
         Assert.Contains("tell the user", asked["next"]!.GetValue<string>(), "an agent tells its user rather than waits");
 
-        var queue = await fixture.Capabilities.ListAsync(OrdersCapability.Key);
+        var queue = await OperatorJsonAsync<AdminCapabilityRequests>(fixture, $"/api/v1/admin/capabilities/requests?capability={OrdersCapability.Key}");
 
-        Assert.AreEqual("the number of open orders, on the owner's dashboard", queue.Single(g => g.PublicKey == "shop").Grant.Purpose, "the operator reads what it is for");
+        var waiting = queue.Requested.Single(g => g.PublicKey == "shop");
+
+        Assert.AreEqual("the number of open orders, on the owner's dashboard", waiting.Purpose, "the operator reads what it is for");
+        Assert.AreEqual("Ask", waiting.Rule, "and that its tier asks");
+        Assert.IsTrue(waiting.Stateful, "and that it keeps data, which room could be given for");
+
+        var counted = await OperatorJsonAsync<AdminOverviewResponse>(fixture, "/api/v1/admin/overview");
+
+        Assert.AreEqual(1, counted.Attention.RequestsWaiting, "the dashboard says a request waits");
+        Assert.IsNotNull(counted.Attention.RequestsWaitingSince);
 
         // declined, with a word for the owner - and asked again, it waits anew
-        await fixture.Capabilities.DecideAsync(lambda.PrivateKey, OrdersCapability.Key, false, "Tell me which customers see it");
+        await DecideAsync(fixture, "shop", new CapabilityDecision(false, "Tell me which customers see it"));
 
         standing = await StandingAsync(fixture, lambda.PrivateKey);
 
@@ -206,8 +259,25 @@ public sealed class CapabilityDoorTests
         Assert.AreEqual("Pending", anew.State, "asked again, it waits anew");
         Assert.IsNull(anew.Note, "and what was said about the last request does not answer this one");
 
+        // room is given allowing, never declining - and a refusal decides nothing
+        using (var roomDeclining = await fixture.SendAsOperatorAsync(HttpMethod.Put, $"/api/v1/admin/lambdas/shop/capabilities/{OrdersCapability.Key}",
+                                                                     new CapabilityDecision(false, null, 1024 * 1024)))
+        {
+            Assert.AreEqual(HttpStatusCode.BadRequest, roomDeclining.StatusCode, "room is given allowing, not declining");
+        }
+
+        using (var tooLittle = await fixture.SendAsOperatorAsync(HttpMethod.Put, $"/api/v1/admin/lambdas/shop/capabilities/{OrdersCapability.Key}",
+                                                                 new CapabilityDecision(true, null, 100)))
+        {
+            Assert.AreEqual(HttpStatusCode.BadRequest, tooLittle.StatusCode, "less than a block is no room");
+        }
+
+        Assert.AreEqual("Pending", (await StandingAsync(fixture, lambda.PrivateKey))["state"]!.GetValue<string>(), "and what was refused decided nothing");
+
         // allowed: it may be used, once switched on - the code compiles, and is told it is off
-        await fixture.Capabilities.DecideAsync(lambda.PrivateKey, OrdersCapability.Key, true, null);
+        var detail = await DecideAsync(fixture, "shop", new CapabilityDecision(true));
+
+        Assert.AreEqual("Available", detail.Capabilities!.Single(c => c.Id == OrdersCapability.Key).State, "the operator's page says it is allowed and off");
 
         standing = await StandingAsync(fixture, lambda.PrivateKey);
 
@@ -281,7 +351,7 @@ public sealed class CapabilityDoorTests
     /// </summary>
     private static async Task TakenAwayWhatItKeptIsTheOwnersToDeleteAsync(LambdaFixture fixture, OrdersCapability orders, LambdaResponse lambda, long id)
     {
-        await fixture.Capabilities.DecideAsync(lambda.PrivateKey, OrdersCapability.Key, false, "Moved to the new order system");
+        await DecideAsync(fixture, "shop", new CapabilityDecision(false, "Moved to the new order system"));
 
         using (var stopped = await fixture.GetAsync("/", host: $"{lambda.PublicKey}.localhost"))
         {
@@ -357,7 +427,7 @@ public sealed class CapabilityDoorTests
     /// </summary>
     private static async Task WhatThePlatformBringsIsDecidedAlikeAsync(LambdaFixture fixture)
     {
-        await fixture.Rules.SaveAsync(CapabilityIds.Database, new Dictionary<LambdaTier, CapabilityRule> { [LambdaTier.Sandbox] = CapabilityRule.Ask });
+        await OperatorJsonAsync<AdminCapability>(fixture, "/api/v1/admin/capabilities/database", HttpMethod.Put, new AdminCapabilityRules(new() { ["Sandbox"] = "Ask" }));
 
         var row = Guide.Section(await Guide.ReadAsync(fixture), "capabilities").Split('\n').Single(l => l.StartsWith("| database |", StringComparison.Ordinal));
 
@@ -389,12 +459,74 @@ public sealed class CapabilityDoorTests
 
         Assert.AreEqual("Pending", asked["entry"]!["state"]!.GetValue<string>(), "asked, it waits for the operator");
 
-        await fixture.Rules.SaveAsync(CapabilityIds.Database, new Dictionary<LambdaTier, CapabilityRule> { [LambdaTier.Sandbox] = CapabilityRule.Allow });
+        // allowed with room of its own, which its data is held to from then on
+        var allowed = await DecideAsync(fixture, "notes", new CapabilityDecision(true, "Fine, with a little room", 2 * 4096), "database");
+
+        Assert.AreEqual(2 * 4096, allowed.Lambda.DataBytes, "the room it was given is its own");
+        Assert.AreEqual("Available", allowed.Capabilities!.Single(c => c.Id == "database").State, "allowed, and off until switched on");
+
+        var summary = await JsonAsync<LambdaSummaryResponse>(fixture, $"/api/v1/lambdas/{notes.PrivateKey}/summary");
+
+        Assert.AreEqual(2 * 4096, summary.Limits.DataBytes, "the owner sees the room it has");
+
+        using (var request = fixture.Host.GetRequest($"/api/v1/lambdas/{notes.PrivateKey}/files/large.bin/content", HttpMethod.Put))
+        {
+            request.Content = new ByteArrayContent(new byte[3 * 4096]);
+            request.Content.Headers.ContentType = new("application/octet-stream");
+
+            using var written = await fixture.Host.GetResponseAsync(request);
+
+            Assert.AreEqual(HttpStatusCode.BadRequest, written.StatusCode, "more than its room is refused");
+            Assert.Contains($"{2 * 4096} bytes", await written.Content.ReadAsStringAsync(), "saying how much it has");
+        }
+
+        // given its tier's room again
+        var tiers = await OperatorJsonAsync<AdminLambdaDetail>(fixture, "/api/v1/admin/lambdas/notes/data-limit", HttpMethod.Put, new DataLimitRequest());
+
+        Assert.IsNull(tiers.Lambda.DataBytes, "back to what its tier gives");
+
+        await OperatorJsonAsync<AdminCapability>(fixture, "/api/v1/admin/capabilities/database", HttpMethod.Put, new AdminCapabilityRules(new() { ["Sandbox"] = "Allow" }));
+    }
+
+    /// <summary>
+    /// The operator's census counts who has it, and the usage report counts
+    /// what the installation adds without naming any of it.
+    /// </summary>
+    private static async Task WhatIsHadIsCountedWithoutNamingItAsync(LambdaFixture fixture, FakeCollector collector)
+    {
+        var counted = (await OperatorJsonAsync<List<AdminCapability>>(fixture, "/api/v1/admin/capabilities")).Single(c => c.Id == OrdersCapability.Key).Counted!;
+
+        Assert.AreEqual(1, counted.Granted, "one lambda may use it");
+        Assert.AreEqual(1, counted.Active, "and has it switched on");
+        Assert.AreEqual(0, counted.Pending);
+
+        await fixture.Platform.Services.GetRequiredService<IUsageReportService>().SendAsync();
+
+        var said = collector.Reports.Last().Body;
+
+        Assert.DoesNotContain(OrdersCapability.Key, said, "the report never names what an installation adds");
+
+        var custom = JsonNode.Parse(said)!["capabilities"]!["custom"]!;
+
+        Assert.AreEqual(1, custom["installed"]!.GetValue<int>(), "it counts that there is one");
+        Assert.AreEqual(1, custom["active"]!.GetValue<int>(), "and how many lambdas have one");
     }
 
     #endregion
 
     #region Helpers
+
+    private static async Task<AdminLambdaDetail> DecideAsync(LambdaFixture fixture, string publicKey, CapabilityDecision decision, string capability = OrdersCapability.Key)
+        => await OperatorJsonAsync<AdminLambdaDetail>(fixture, $"/api/v1/admin/lambdas/{publicKey}/capabilities/{capability}", HttpMethod.Put, decision);
+
+    private static async Task<T> OperatorJsonAsync<T>(LambdaFixture fixture, string path, HttpMethod? method = null, object? body = null)
+    {
+        using var response = await fixture.SendAsOperatorAsync(method ?? HttpMethod.Get, path, body);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, $"{path}: {await response.Content.ReadAsStringAsync()}");
+
+        return await response.GetContentAsync<T>();
+    }
 
     /// <summary>
     /// What an answer says, as text - JSON as written escapes quotes.

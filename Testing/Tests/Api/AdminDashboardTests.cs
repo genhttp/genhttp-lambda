@@ -31,8 +31,8 @@ public sealed class AdminDashboardTests
 
         var before = await OverviewAsync(fixture);
 
-        Assert.AreEqual(0, before.Attention.ConnectivityWaiting);
-        Assert.IsNull(before.Attention.ConnectivityWaitingSince);
+        Assert.AreEqual(0, before.Attention.RequestsWaiting);
+        Assert.IsNull(before.Attention.RequestsWaitingSince);
 
         using (var asked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{asking.PrivateKey}/capabilities/connectivity/request", new CapabilityRequest("The weather from api.example.org")))
         {
@@ -56,8 +56,8 @@ public sealed class AdminDashboardTests
 
         var after = await OverviewAsync(fixture);
 
-        Assert.AreEqual(1, after.Attention.ConnectivityWaiting);
-        Assert.IsNotNull(after.Attention.ConnectivityWaitingSince);
+        Assert.AreEqual(1, after.Attention.RequestsWaiting);
+        Assert.IsNotNull(after.Attention.RequestsWaitingSince);
         Assert.AreEqual(1, after.Lambdas.Uses.Requested);
 
         var failing = after.Failing.Single();

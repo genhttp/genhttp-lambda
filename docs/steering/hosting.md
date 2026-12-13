@@ -126,6 +126,7 @@ decided as every capability is - see [capabilities.md](capabilities.md).
   from the page where the API allows it, and ask only where the server must
   make the call.
 - **The words**: the API, MCP, the full view and the panel say connectivity;
-  the simple view says the app wants to **use other services** and the owner
-  asks for **permission**, in a tile shown only while there is something to
-  ask, wait for or read.
+  the simple view says the app wants to **use other services** (*Other
+  services*) and the owner asks for **permission** - as for every capability
+  the operator decides about: in the overview's tile, shown only while there
+  is something to ask, wait for or read, and in *What your app can do*.

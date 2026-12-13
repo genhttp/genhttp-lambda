@@ -144,6 +144,12 @@ export const workspace: KitMessages['workspace'] = {
     waitsFor: {
       /** The agent asked for the app to use other services on the internet; whoever runs this site decides. */
       connectivity: 'Wachten tot de sitebeheerder toegang tot andere diensten toestaat.',
+      capability: (name) => `Wachten tot de sitebeheerder toegang tot ${name} toestaat.`,
+      names: {
+        database: 'items',
+        workspace: 'opgeslagen bestanden',
+        secrets: 'sleutels en wachtwoorden',
+      },
       /** The names are those of the keys and passwords the app's code reads, such as WEATHER_API_KEY. */
       keys: (names) => `Wacht tot je ${names.join(', ')} invoert.`,
     },
@@ -156,6 +162,7 @@ export const workspace: KitMessages['workspace'] = {
       workspace: 'Bestanden opslaan ingeschakeld',
       source: 'Code gepubliceerd',
       connectivity: 'Toegang tot andere diensten aangevraagd',
+      requested: (name) => `Toegang tot ${name} aangevraagd`,
       discarded: 'Concept weggegooid',
       showcase: 'Toegevoegd aan de Showcase',
       view: 'Editorweergave bijgewerkt',

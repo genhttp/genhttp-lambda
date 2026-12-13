@@ -98,10 +98,10 @@ public sealed class CapabilityMigrationTests
         Assert.AreEqual(systemConnects, Connects(await ConnectivityAsync(fixture, "key-core")), "and the system");
         Assert.IsFalse(Connects(await ConnectivityAsync(fixture, "key-demo")), "a demo never connected");
 
-        var queue = await JsonAsync(fixture, "/api/v1/admin/connectivity", asOperator: true);
+        var queue = await JsonAsync(fixture, "/api/v1/admin/capabilities/requests?capability=connectivity", asOperator: true);
 
         CollectionAssert.AreEqual(new[] { "asked" }, Keys(queue["requested"]!), "the operator finds what waits as before");
-        CollectionAssert.AreEqual(new[] { "allowed" }, Keys(queue["allowed"]!), "and what was allowed");
+        CollectionAssert.AreEquivalent(new[] { "allowed", "declined" }, Keys(queue["decided"]!), "and what was decided");
 
         var switched = await DataAsync(fixture, "key-asked");
 

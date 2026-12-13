@@ -35,6 +35,6 @@ public sealed record LambdaSummaryResponse(
     SummaryLimits Limits,
     [Summary("What the documentation of the version the storage is about says, and which of its pages it has")]
     DocumentationSummary Documentation,
-    [Summary("Whether the code of the version online, or of the newest, connects to other servers - as far as what is written tells. It compiles only where `lambda.connectivity.allowed`.")]
-    bool Connects = false
+    [Summary("Where each capability stands for the lambda, and whether the code of the version online - or of the newest - uses it: code that uses one the lambda may not use does not compile")]
+    List<LambdaCapabilityResponse>? Capabilities = null
 );

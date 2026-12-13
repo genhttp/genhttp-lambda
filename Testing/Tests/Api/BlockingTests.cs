@@ -131,7 +131,7 @@ public sealed class BlockingTests
         Assert.IsFalse(pushed.Success, pushed.ToString());
         Assert.Contains("blocked by the operator", pushed.Said);
 
-        using (var allowed = await AsOperatorAsync(fixture, HttpMethod.Put, "/api/v1/admin/lambdas/phish/connectivity", new ConnectivityDecision(true)))
+        using (var allowed = await AsOperatorAsync(fixture, HttpMethod.Put, "/api/v1/admin/lambdas/phish/capabilities/connectivity", new CapabilityDecision(true)))
         {
             Assert.AreEqual(HttpStatusCode.Forbidden, allowed.StatusCode, "nothing about a blocked lambda changes but its block");
         }

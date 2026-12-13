@@ -17,47 +17,23 @@ export const data: EditorMessages['data'] = {
   kinds: {
     database: {
       name: 'Database',
-      what: 'Database dedicato per voci strutturate, accessibile tramite Database.GetConnectionAsync().',
       count: (items) => (items === 1 ? '1 tabella' : `${items} tabelle`),
-      confirmOff: 'Disattivare il database?',
-      switchedOn: 'Database attivato (vuoto). La tua lambda vi avrà accesso dalla prossima richiesta.',
-      switchedOff: 'Database disattivato e tutte le tabelle eliminate.',
     },
     workspace: {
       name: 'Workspace',
-      what: 'Spazio file scrivibile per caricamenti, esportazioni e file generati a runtime.',
       count: (items) => (items === 1 ? '1 file' : `${items} file`),
-      confirmOff: 'Disattivare il workspace?',
-      switchedOn: 'Workspace attivato. La tua lambda potrà usarlo dalla prossima richiesta.',
-      switchedOff: 'Workspace disattivato e tutti i file salvati eliminati.',
     },
     secrets: {
       name: 'Secret',
-      what: 'Chiavi API, password e token cifrati letti per nome. I valori salvati non vengono mai più mostrati né a te né agli agenti.',
       count: (items) => (items === 1 ? '1 secret' : `${items} secret`),
-      confirmOff: 'Disattivare i segreti?',
-      switchedOn: 'Segreti attivati. Aggiungi i valori richiesti dal tuo codice.',
-      switchedOff: 'Segreti disattivati e tutti i valori eliminati.',
     },
   },
-  on: 'Attivo',
-  off: 'Disattivato',
-  byDefault: 'Attivo di default',
-  offText: 'Attualmente disattivato. Non viene salvato alcun dato e qualsiasi codice che prova ad accedervi darà errore finché non lo riattivi.',
-  switchLabel: (name) => `Attiva o disattiva ${name}`,
-  confirmText: (what) => `Tutti i dati archiviati (${what}) verranno eliminati definitivamente. Questa azione non può essere annullata.`,
-  confirmEmpty: 'Al momento è vuoto, quindi non andrà perso alcun dato.',
-  inUse: 'La versione attualmente online usa questa archiviazione e darà errore finché non verrà riattivata.',
-  deleteAndOff: 'Disattiva ed elimina',
-  keep: 'Annulla',
-  switchFailed: 'Impossibile aggiornare questa impostazione.',
   readFailed: 'Impossibile caricare i dati.',
   demo: 'Dati della demo in sola lettura.',
   contents: 'File del workspace',
   browse: 'File',
   offBrowse: 'Il workspace è disattivato; non ci sono file archiviati.',
   missingDot: 'Il codice richiede un segreto che non è impostato',
-  offDot: 'Il codice richiede questa archiviazione, che al momento è disattivata',
 
   database: {
     contents: 'Tabelle',
@@ -68,7 +44,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Il database è disattivato',
     offText: 'Attiva il database per archiviare voci strutturate con Entity Framework Core o SQL.',
     offWanted: 'Il tuo codice usa il database, ma al momento è disattivato. Le chiamate al database falliranno finché non lo attivi.',
-    switchOn: 'Attiva database',
     howTo: 'Uso nel codice',
     howToText: (code) => (
       <>
@@ -175,7 +150,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'I secret sono disattivati',
     offText: 'Attiva i segreti per salvare chiavi API e password crittografate che solo il tuo codice può leggere.',
     offWanted: (names) => <>Il tuo codice richiama {names}. Attiva i segreti per configurarli.</>,
-    switchOn: 'Attiva i segreti',
     readFailed: 'Impossibile caricare i segreti.',
   },
 

@@ -11,6 +11,7 @@ using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Settings;
+using GenHTTP.Lambda.Services.Workspace;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -27,8 +28,8 @@ namespace GenHTTP.Lambda.Services.Capabilities;
 /// its tier's rule.
 /// </remarks>
 public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databases, ICapabilityCatalog catalog, ICapabilityRules rules,
-                                      ILambdaLookup lambdas, ILambdaVersioning versions, ILimitsService limits, IDataService data, LambdaOptions options,
-                                      IAgentJournal journal,
+                                      ILambdaLookup lambdas, ILambdaVersioning versions, ILambdaHosting hosting, ILimitsService limits, IDataService data,
+                                      LambdaOptions options, IAgentJournal journal,
                                       ILogger<CapabilityService> logger)
     : ICapabilityService
 {
@@ -74,7 +75,32 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
             ? await Offload.Run(() => CapabilityUse.UsedBy(catalog.Installed, LambdaSource.Compiled(files)), cancellation)
             : version != null ? versions.GetFacts(lambda.Id, version).Capabilities : null;
 
-        return [.. catalog.Installed.Select(c => Stand(c, lambda.Tier, decided.GetValueOrDefault(c.Id), kept.GetValueOrDefault(c.Id), used?.Contains(c.Id)))
+        return [.. catalog.Installed.Select(c => Stand(c, lambda.Tier, decided.GetValueOrDefault(c.Id), kept.GetValueOrDefault(c.Id)?.Enabled,
+                                                       kept.GetValueOrDefault(c.Id), used?.Contains(c.Id)))
+                                    .OfType<CapabilityStanding>()];
+    }
+
+    public async ValueTask<IReadOnlyList<CapabilityStanding>> StandingsAsync(string privateKey, int? version, CancellationToken cancellation = default)
+    {
+        LambdaEntity lambda;
+
+        Dictionary<string, CapabilityGrantEntity> decided;
+
+        await using (var database = await databases.CreateDbContextAsync(cancellation))
+        {
+            lambda = await LambdaGuard.RequireAsync(database, privateKey, cancellation);
+
+            decided = await database.CapabilityGrants.AsNoTracking()
+                                    .Where(g => g.LambdaId == lambda.Id)
+                                    .ToDictionaryAsync(g => g.Capability, cancellation);
+        }
+
+        var on = await data.SwitchedOnAsync(lambda.Id, cancellation);
+
+        var used = versions.GetFacts(lambda.Id, version).Capabilities;
+
+        return [.. catalog.Installed.Select(c => Stand(c, lambda.Tier, decided.GetValueOrDefault(c.Id), on.TryGetValue(c.Id, out var switched) ? switched : null,
+                                                       null, version != null ? used.Contains(c.Id) : null))
                                     .OfType<CapabilityStanding>()];
     }
 
@@ -248,7 +274,7 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
 
         var kept = capability is IStatefulCapability ? await data.GetAsync(privateKey, capability.Id, cancellation) : null;
 
-        return Stand(capability, tier, decided, kept, null, always: true)!;
+        return Stand(capability, tier, decided, kept?.Enabled, kept, null, always: true)!;
     }
 
     /// <summary>
@@ -261,12 +287,12 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
     /// switched on and holding data from before.
     /// </remarks>
     /// <param name="always">Whether to describe it even then</param>
-    private CapabilityStanding? Stand(ICapability capability, LambdaTier tier, CapabilityGrantEntity? decided, DataStoreInfo? kept, bool? uses,
-                                      bool always = false)
+    private CapabilityStanding? Stand(ICapability capability, LambdaTier tier, CapabilityGrantEntity? decided, bool? switched, DataStoreInfo? kept,
+                                      bool? uses, bool always = false)
     {
         var status = decided?.Status;
 
-        var on = kept?.Enabled == true;
+        var on = switched == true;
 
         if (!always && status == null && !on && !rules.IsOffered(capability.Id))
         {
@@ -288,7 +314,7 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
 
         IReadOnlyList<LambdaTier> elsewhere = state == CapabilityState.Unavailable ? OfferedIn(capability, tier) : [];
 
-        return new CapabilityStanding(capability.Id, capability.Info, state, rule, stateful, kept, status, decided?.Changed, decided?.Purpose,
+        return new CapabilityStanding(capability.Id, capability.Info, state, rule, stateful, stateful ? on : null, kept, status, decided?.Changed, decided?.Purpose,
                                       decided?.Note, elsewhere, uses);
     }
 
@@ -329,9 +355,36 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
 
     #region Operator
 
-    public async ValueTask<CapabilityGrantInfo> DecideAsync(string privateKey, string capability, bool allow, string? note, CancellationToken cancellation = default)
+    public IReadOnlyList<CapabilitySetting> Settings => [.. catalog.Installed.Select(Setting)];
+
+    public async ValueTask<CapabilityGrantInfo> DecideAsync(string privateKey, string capability, bool allow, string? note, long? dataBytes = null,
+                                                            CancellationToken cancellation = default)
     {
         var installed = catalog.Require(capability);
+
+        if (dataBytes != null && !allow)
+        {
+            throw LambdaException.Invalid("Room for the data is given allowing a capability, not declining one.");
+        }
+
+        // checked before anything is decided, so that a refusal changes nothing
+        if (dataBytes < WorkspaceLimits.Block)
+        {
+            throw LambdaException.Invalid($"The data of a lambda needs room for at least one block of {WorkspaceLimits.Block} bytes.");
+        }
+
+        var decided = await DecideOnlyAsync(privateKey, installed, allow, note, cancellation);
+
+        if (dataBytes != null)
+        {
+            await hosting.ChangeDataLimitAsync(privateKey, dataBytes, cancellation);
+        }
+
+        return decided;
+    }
+
+    private async ValueTask<CapabilityGrantInfo> DecideOnlyAsync(string privateKey, ICapability installed, bool allow, string? note, CancellationToken cancellation)
+    {
 
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
@@ -399,7 +452,6 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
         var listed = await database.CapabilityGrants.AsNoTracking()
-                                   .Where(g => g.Status == CapabilityGrantStatus.Requested || g.Status == CapabilityGrantStatus.Allowed)
                                    .Where(g => only == null || g.Capability == only)
                                    .Join(database.Lambdas.AsNoTracking(), g => g.LambdaId, l => l.Id, (g, l) => new { Grant = g, Lambda = l })
                                    .ToListAsync(cancellation);
@@ -408,17 +460,49 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
         // decide about it until it is back
         var installed = listed.Where(l => catalog.Find(l.Grant.Capability) != null).ToList();
 
+        var ids = installed.Select(l => l.Lambda.Id).Distinct().ToList();
+
+        var latest = await database.Deployments.AsNoTracking()
+                                   .Where(d => ids.Contains(d.LambdaId))
+                                   .GroupBy(d => d.LambdaId)
+                                   .Select(g => new { LambdaId = g.Key, Version = g.Max(d => d.Version) })
+                                   .ToDictionaryAsync(g => g.LambdaId, g => (int?)g.Version, cancellation);
+
+        // read off each version once and kept, since a version never changes
+        bool Uses(long lambdaId, string capability, int? live)
+        {
+            var newest = latest.GetValueOrDefault(lambdaId);
+
+            return versions.GetFacts(lambdaId, live).Capabilities.Contains(capability)
+                || (newest != live && versions.GetFacts(lambdaId, newest).Capabilities.Contains(capability));
+        }
+
         // the ones waiting first, the longest waiting at the top; then what
-        // was allowed, the newest first, to be looked at again
+        // was decided, the newest first, to be looked at again
         return [.. installed.Where(l => l.Grant.Status == CapabilityGrantStatus.Requested).OrderBy(l => l.Grant.Changed)
-                            .Concat(installed.Where(l => l.Grant.Status == CapabilityGrantStatus.Allowed).OrderByDescending(l => l.Grant.Changed))
+                            .Concat(installed.Where(l => l.Grant.Status != CapabilityGrantStatus.Requested).OrderByDescending(l => l.Grant.Changed))
                             .Select(l => new CapabilityGrantListing(l.Lambda.Id, l.Lambda.PublicKey, LambdaTierNames.Name(l.Lambda.Tier), l.Lambda.ActiveVersion,
-                                                                    l.Lambda.Blocked, rules.Describe(l.Grant.Capability, l.Lambda.Tier, l.Grant)))];
+                                                                    l.Lambda.Blocked, rules.Describe(l.Grant.Capability, l.Lambda.Tier, l.Grant),
+                                                                    catalog.Find(l.Grant.Capability)!.Info, catalog.Find(l.Grant.Capability) is IStatefulCapability,
+                                                                    Uses(l.Lambda.Id, l.Grant.Capability, l.Lambda.ActiveVersion)))];
     }
 
     #endregion
 
     #region Helpers
+
+    /// <summary>
+    /// A capability as the operator sets it up.
+    /// </summary>
+    private CapabilitySetting Setting(ICapability capability)
+    {
+        var set = rules.Rules.First(r => r.Capability == capability.Id);
+
+        var stateful = capability as IStatefulCapability;
+
+        return new CapabilitySetting(capability.Id, capability.Info, CapabilityIds.IsBuiltIn(capability.Id), stateful != null, stateful?.EnabledByDefault,
+                                     set.Rules, set.Saved, [.. TierPolicies.All.Where(t => limits.PolicyOf(t).Asks)], rules.IsOffered(capability.Id));
+    }
 
     /// <summary>
     /// An installed capability, as an owner or an agent names it.

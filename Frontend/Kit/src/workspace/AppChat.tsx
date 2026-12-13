@@ -386,16 +386,25 @@ export function AppChat({
     possible,
     open: openApp,
     // what still waits as the app is now: keys entered since, a decision the
-    // operator made since, are nothing to wait for any more
+    // operator made since, are nothing to wait for any more. A capability
+    // waits while it is asked for and undecided - connecting, for a message
+    // kept from before there were capabilities
     live: (blockers) => {
-      const lambda = summary?.lambda;
       const missing = summary?.storage.missingSecrets ?? [];
+      const capabilities = summary?.capabilities;
 
       const still = (blockers ?? [])
         .map((blocker) =>
           blocker.what === 'keys' ? { ...blocker, names: (blocker.names ?? []).filter((name) => missing.includes(name)) } : blocker)
-        .filter((blocker) =>
-          blocker.what === 'keys' ? (blocker.names ?? []).length > 0 : !lambda || lambda.connectivity?.status === 'Requested');
+        .filter((blocker) => {
+          if (blocker.what === 'keys') {
+            return (blocker.names ?? []).length > 0;
+          }
+
+          const id = blocker.what === 'connectivity' ? 'connectivity' : blocker.capability;
+
+          return !capabilities || capabilities.find((c) => c.id === id)?.state === 'Pending';
+        });
 
       return still.length > 0 ? still : null;
     },

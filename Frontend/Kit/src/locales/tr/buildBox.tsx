@@ -38,6 +38,7 @@ export const buildBox: KitMessages['buildBox'] = {
     removeFile: 'Dosya kaldırılıyor',
     files: 'Kaydedilen dosyalar kontrol ediliyor',
     services: 'Dış hizmetlere erişim izni isteniyor',
+    permission: 'Site operatöründen izin isteniyor',
     site: (site) => `${site} okunuyor`,
     search: 'Web’de arama yapılıyor',
     attachment: 'Eklediğiniz dosya okunuyor',

@@ -89,7 +89,7 @@ public static class ApiLayout
             admin.Add(Resource<AdminLambdaResource>(services, mode).Add(AdminAuthentication.Create(options)))
                  .Add(Resource<AdminOverviewResource>(services, mode).Add(AdminAuthentication.Create(options)))
                  .Add(Resource<AdminBlockingResource>(services, mode).Add(AdminAuthentication.Create(options)))
-                 .Add(Resource<AdminConnectivityResource>(services, mode).Add(AdminAuthentication.Create(options)))
+                 .Add(Resource<AdminCapabilityResource>(services, mode).Add(AdminAuthentication.Create(options)))
                  .Add(Resource<AdminSettingsResource>(services, mode).Add(AdminAuthentication.Create(options)));
 
             version.Add("admin", admin)

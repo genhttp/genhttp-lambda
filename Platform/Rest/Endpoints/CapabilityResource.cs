@@ -18,9 +18,9 @@ using Microsoft.Extensions.Logging;
 namespace GenHTTP.Lambda.Rest;
 
 /// <remarks>
-/// Whether a lambda may use a capability is the operator's to decide - for
-/// connectivity in <see cref="AdminConnectivityResource"/>, so far; here its
-/// owner reads, switches on and asks. What the capabilities are is read
+/// Whether a lambda may use a capability is the operator's to decide, in
+/// <see cref="AdminCapabilityResource"/>; here its owner reads, switches on
+/// and asks. What the capabilities are is read
 /// without a key, since agents are told of them before there is a lambda.
 /// </remarks>
 [Tag(ApiDocumentation.Capabilities)]

@@ -17,7 +17,7 @@ public static class LambdaDescription
         lambda.PublicKey,
         lambda.PrivateKey,
         lambda.Tier,
-        TierDescription.Of(lambda.Policy, lambda.Above, lambda.Connectivity?.Included ?? false),
+        TierDescription.Of(lambda.Policy, lambda.Above),
         lambda.Created,
         lambda.Modified,
         lambda.ActiveVersion,
@@ -34,6 +34,6 @@ public static class LambdaDescription
         PlatformRoutes.RepositoryOf(lambda.PrivateKey, lambda.PublicKey),
         lambda.Blocked,
         lambda.BlockReason,
-        ConnectivityResponse.Of(lambda.Connectivity)
+        lambda.DataBytes
     );
 }

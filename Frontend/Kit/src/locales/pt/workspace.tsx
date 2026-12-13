@@ -144,6 +144,12 @@ export const workspace: KitMessages['workspace'] = {
     waitsFor: {
       /** The agent asked for the app to use other services on the internet; whoever runs this site decides. */
       connectivity: 'Aguardando o operador do site permitir o uso de outros serviços.',
+      capability: (name) => `Aguardando o operador do site permitir o acesso a ${name}.`,
+      names: {
+        database: 'registros',
+        workspace: 'arquivos salvos',
+        secrets: 'chaves e senhas',
+      },
       /** The names are those of the keys and passwords the app's code reads, such as WEATHER_API_KEY. */
       keys: (names) => `Aguardando você informar ${names.join(', ')}.`,
     },
@@ -156,6 +162,7 @@ export const workspace: KitMessages['workspace'] = {
       workspace: 'Arquivos salvos ativados',
       source: 'Código publicado',
       connectivity: 'Permissão solicitada para usar outros serviços',
+      requested: (name) => `Acesso solicitado a ${name}`,
       discarded: 'Rascunho descartado',
       showcase: 'Adicionado à vitrine',
       view: 'Visualização do editor atualizada',

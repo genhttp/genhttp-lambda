@@ -78,6 +78,7 @@ export const change: EditorMessages['change'] = {
     records: 'Lecture de la base de données',
     secrets: 'Vérification des secrets',
     connectivity: 'Demande de connectivité externe',
+    capability: (capability) => <>Demande de la capacité {capability}</>,
     analytics: 'Consultation de l’audience',
     source: 'Publication du code source',
     web: (site) => <>Lecture de {site}</>,
@@ -134,6 +135,12 @@ export const change: EditorMessages['change'] = {
   },
   waitsFor: {
     connectivity: 'En attente de l’examen de la demande de connectivité par l’opérateur du site.',
+    capability: (name) => `En attente de l’examen de la demande pour ${name} par l’opérateur du site.`,
+    names: {
+      database: 'la base de données',
+      workspace: 'l’espace de travail',
+      secrets: 'les secrets',
+    },
     keys: (names) => (names.length === 1 ? `En attente de la saisie du secret ${names[0]}.` : `En attente de la saisie des secrets ${names.join(', ')}.`),
   },
   goOn: 'Continuer',

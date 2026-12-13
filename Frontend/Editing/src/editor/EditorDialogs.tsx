@@ -3,18 +3,20 @@ import { useEffect, useState } from 'react';
 import { aroundKey } from '@genhttp-lambda/kit/address';
 import {
   ApiError,
-  CONNECTIVITY_REFUSED,
+  CAPABILITY_REFUSED,
   api,
   isActive,
   type Feature,
   type FeatureMerge,
   type Lambda,
+  type LambdaCapability,
   type LambdaFile,
 } from '@genhttp-lambda/kit/api';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
 import { IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { Diagnostics } from '../components/Diagnostics';
-import { AskForServices } from '../control/ConnectivityTab';
+import { AskDialog } from '../control/capabilities/AskDialog';
+import { askable } from '../control/capabilities/words';
 import { useControl, type Rejection } from '../control/context';
 import { BaseDialog, DeleteFeatureDialog, MergeDialog, NewFeatureDialog, NotesDialog } from '../control/FeatureDialogs';
 import { useEditorT } from '../i18n';
@@ -22,7 +24,7 @@ import type { FeatureDialogKind } from './useEditorActions';
 
 /**
  * All editor-level dialogs: deployment/preview rejection diagnostics,
- * connectivity request, feature creation/merge/notes/rebase/delete, lambda
+ * asking for a capability, feature creation/merge/notes/rebase/delete, lambda
  * rename, and permanent lambda deletion.
  */
 export function EditorDialogs({
@@ -31,9 +33,8 @@ export function EditorDialogs({
   open,
   rejection,
   onCloseRejection,
-  askingServices,
-  onOpenAskingServices,
-  onCloseAskingServices,
+  askingFor,
+  onAskFor,
   creating,
   onCloseCreating,
   onFeatureCreated,
@@ -56,9 +57,8 @@ export function EditorDialogs({
   open: Feature | null | undefined;
   rejection: Rejection | null;
   onCloseRejection: () => void;
-  askingServices: boolean;
-  onOpenAskingServices: () => void;
-  onCloseAskingServices: () => void;
+  askingFor: LambdaCapability | null;
+  onAskFor: (capability: LambdaCapability | null) => void;
   creating: { base?: number; files?: LambdaFile[] } | null;
   onCloseCreating: () => void;
   onFeatureCreated: (feature: Feature, carried: boolean) => void;
@@ -77,7 +77,7 @@ export function EditorDialogs({
   onGo: (to: string) => boolean;
 }) {
   const control = useControl();
-  const { privateKey, lambda, features, agent, simple } = control;
+  const { privateKey, lambda, features, agent, simple, summary } = control;
   const t = useEditorT();
   const said = t.frame;
 
@@ -86,36 +86,40 @@ export function EditorDialogs({
   // the feature being put online, as last read - gone when it was merged or deleted meanwhile
   const putting = merging ? (features.find((f) => f.key === merging) ?? null) : null;
 
-  // a deployment or a preview refused for connecting to other servers, which
-  // the lambda may not do - said as such, with the way to ask for it
-  const connectivityRefused = rejection?.diagnostics.some((d) => d.id === CONNECTIVITY_REFUSED) === true && !lambda.connectivity.allowed;
+  // a deployment or a preview refused for using what the lambda may not use -
+  // said as such, with the way to ask for it
+  const capabilityRefused = rejection?.diagnostics.some((d) => CAPABILITY_REFUSED.includes(d.id)) === true;
+
+  // what the code uses that can be asked for now, the simple view asks for at
+  // once; the full view opens the capabilities, which say what each is
+  const askFor = (summary?.capabilities ?? []).find((c) => c.uses && askable(c)) ?? null;
 
   return (
     <>
       <Dialog
-        title={connectivityRefused
-          ? (simple ? t.simple.servicesRefused : t.connectivity.refused)
+        title={capabilityRefused
+          ? (simple ? t.capabilities.simple.refused : t.capabilities.refused)
           : rejection?.feature ? t.features.previewRejected : simple ? t.simple.refused : rejection?.version != null ? said.rejected(rejection.version) : said.refused}
         open={rejection !== null}
         onClose={onCloseRejection}
         footer={
           <>
-            {/* refused for connecting to other servers: asking is the way on, not the code */}
-            {connectivityRefused && lambda.connectivity.status !== 'Requested' && (
+            {/* refused for using what it may not: asking is the way on, not the code */}
+            {capabilityRefused && (
               <button
                 type="button"
                 className="btn-ghost"
                 onClick={() => {
                   onCloseRejection();
 
-                  if (simple) {
-                    onOpenAskingServices();
+                  if (simple && askFor) {
+                    onAskFor(askFor);
                   } else {
-                    onGo(`${base}/connectivity`);
+                    onGo(`${base}/capabilities`);
                   }
                 }}
               >
-                {simple ? t.simple.servicesAsk : t.connectivity.openConnectivity}
+                {simple ? (askFor ? t.capabilities.simple.ask : t.capabilities.simple.openCapabilities) : t.capabilities.openCapabilities}
               </button>
             )}
             {/* in the simple view, what is wrong with the code is the agent's to fix, not the owner's to read */}
@@ -159,8 +163,8 @@ export function EditorDialogs({
         }
       >
         <p className="text-slate-600 dark:text-slate-400">
-          {connectivityRefused
-            ? (simple ? t.simple.servicesRefusedText : t.connectivity.refusedText)
+          {capabilityRefused
+            ? (simple ? t.capabilities.simple.refusedText : t.capabilities.refusedText)
             : simple ? t.simple.refusedText : rejection?.feature ? t.features.previewNotCompiling : said.notCompiling}
         </p>
         {!simple && (
@@ -170,7 +174,7 @@ export function EditorDialogs({
         )}
       </Dialog>
 
-      <AskForServices open={askingServices} onClose={onCloseAskingServices} />
+      <AskDialog capability={askingFor} open={askingFor !== null} onClose={() => onAskFor(null)} />
 
       <NewFeatureDialog
         open={creating !== null}

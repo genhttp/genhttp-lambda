@@ -17,47 +17,23 @@ export const data: EditorMessages['data'] = {
   kinds: {
     database: {
       name: 'Datenbank',
-      what: 'Eigene Datenbank für strukturierte Einträge, erreichbar über Database.GetConnectionAsync().',
       count: (items) => (items === 1 ? '1 Tabelle' : `${items} Tabellen`),
-      confirmOff: 'Datenbank ausschalten?',
-      switchedOn: 'Datenbank aktiviert (leer). Ihr Lambda hat ab dem nächsten Request Zugriff darauf.',
-      switchedOff: 'Datenbank ausgeschaltet und alle Tabellen gelöscht.',
     },
     workspace: {
       name: 'Workspace',
-      what: 'Beschreibbarer Dateispeicher für Uploads, Exporte und zur Laufzeit erzeugte Dateien.',
       count: (items) => (items === 1 ? '1 Datei' : `${items} Dateien`),
-      confirmOff: 'Workspace ausschalten?',
-      switchedOn: 'Workspace aktiviert. Ihr Lambda kann ihn ab dem nächsten Request nutzen.',
-      switchedOff: 'Workspace ausgeschaltet und alle gespeicherten Dateien gelöscht.',
     },
     secrets: {
       name: 'Secrets',
-      what: 'Verschlüsselte API-Schlüssel, Passwörter und Tokens, die per Namen ausgelesen werden. Gespeicherte Werte werden weder Ihnen noch Agenten erneut angezeigt.',
       count: (items) => (items === 1 ? '1 Secret' : `${items} Secrets`),
-      confirmOff: 'Secrets ausschalten?',
-      switchedOn: 'Secrets aktiviert. Hinterlegen Sie die Werte, die Ihr Code benötigt.',
-      switchedOff: 'Secrets ausgeschaltet und alle Werte gelöscht.',
     },
   },
-  on: 'An',
-  off: 'Aus',
-  byDefault: 'Standardmäßig an',
-  offText: 'Derzeit ausgeschaltet. Es werden keine Daten gespeichert, und Code, der darauf zugreift, schlägt bis zur Aktivierung fehl.',
-  switchLabel: (name) => `${name} umschalten`,
-  confirmText: (what) => `Alle gespeicherten Daten (${what}) werden endgültig gelöscht. Dies lässt sich nicht rückgängig machen.`,
-  confirmEmpty: 'Der Speicher ist derzeit leer – es gehen keine Daten verloren.',
-  inUse: 'Die Version, die aktuell online ist, nutzt diesen Speicher und schlägt fehl, bis er wieder eingeschaltet wird.',
-  deleteAndOff: 'Ausschalten und löschen',
-  keep: 'Abbrechen',
-  switchFailed: 'Diese Einstellung konnte nicht geändert werden.',
   readFailed: 'Daten konnten nicht geladen werden.',
   demo: 'Schreibgeschützte Demodaten.',
   contents: 'Workspace-Dateien',
   browse: 'Dateien',
   offBrowse: 'Der Workspace ist ausgeschaltet – es sind keine Dateien gespeichert.',
   missingDot: 'Der Code benötigt ein Secret, das nicht gesetzt ist',
-  offDot: 'Der Code benötigt diesen Speicher, der derzeit ausgeschaltet ist',
 
   database: {
     contents: 'Tabellen',
@@ -68,7 +44,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Datenbank ist ausgeschaltet',
     offText: 'Aktivieren Sie die Datenbank, um strukturierte Einträge mit Entity Framework Core oder SQL zu speichern.',
     offWanted: 'Ihr Code nutzt die Datenbank, die derzeit ausgeschaltet ist. Datenbankaufrufe schlagen fehl, bis Sie sie aktivieren.',
-    switchOn: 'Datenbank aktivieren',
     howTo: 'Verwendung im Code',
     howToText: (code) => (
       <>
@@ -175,7 +150,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Secrets sind ausgeschaltet',
     offText: 'Aktivieren Sie Secrets, um API-Schlüssel und Passwörter verschlüsselt zu speichern, sodass nur Ihr Code sie lesen kann.',
     offWanted: (names) => <>Ihr Code referenziert {names}. Aktivieren Sie Secrets, um sie einzurichten.</>,
-    switchOn: 'Secrets aktivieren',
     readFailed: 'Secrets konnten nicht geladen werden.',
   },
 

@@ -135,6 +135,12 @@ export const workspace: KitMessages['workspace'] = {
     answerBelow: 'Risponda qui sotto e l’agente proseguirà da lì.',
     waitsFor: {
       connectivity: 'In attesa che il gestore del sito autorizzi l’accesso a servizi esterni.',
+      capability: (name) => `In attesa che il gestore del sito autorizzi l’accesso a ${name}.`,
+      names: {
+        database: 'le voci',
+        workspace: 'i file salvati',
+        secrets: 'le chiavi e password',
+      },
       keys: (names) => `In attesa che Lei inserisca ${names.join(', ')}.`,
     },
     goOn: 'Continua',
@@ -146,6 +152,7 @@ export const workspace: KitMessages['workspace'] = {
       workspace: 'File salvati attivati',
       source: 'Codice pubblicato',
       connectivity: 'Richiesto l’accesso a servizi esterni',
+      requested: (name) => `Richiesto l’accesso a ${name}`,
       discarded: 'Bozza eliminata',
       showcase: 'Aggiunta alla Vetrina',
       view: 'Vista dell’editor aggiornata',

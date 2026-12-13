@@ -52,35 +52,6 @@ export const simple = {
   ),
   enterKey: 'Enter value',
 
-  /**
-   * The tile that asks for the app to use other services - an API on the
-   * internet the agent wrote it to call - which the operator of the site
-   * allows, app by app.
-   */
-  servicesTitle: 'Your app needs external services',
-  servicesText:
-    'Your app connects to other services on the internet, which requires approval from the site operator. Send a short request explaining what it’s for.',
-  servicesAsk: 'Request permission',
-  servicesWaiting: 'Waiting for permission to use other services',
-  servicesWaitingText: 'The site operator will review your request. Features using those services won’t work until it’s approved.',
-  servicesDeclined: 'Permission to use other services was declined',
-  servicesDeclinedText: 'You can send another request with more detail on what your app needs them for.',
-  servicesAskAgain: 'Request again',
-  /** Above what the owner said, in the tile. */
-  servicesYouSaid: 'Your request',
-  /** Above the note of the operator, in the tile. */
-  servicesTheySaid: 'Operator note',
-  servicesDialog: 'Request access to other services',
-  servicesPurpose: 'What does your app need them for?',
-  servicesPurposeHint: 'Include the service names if you know them. The site operator reviews this to decide.',
-  servicesExample: 'Weather forecast on the home page, using open-meteo.com',
-  servicesSend: 'Send request',
-  servicesCancel: 'Cancel',
-  servicesAsked: 'Request sent. The site operator will review it.',
-  servicesFailed: 'Could not send the request. Please try again.',
-  /** In the dialog that says a change did not go online, when the reason is that it uses other services. */
-  servicesRefused: 'Your change uses external services',
-  servicesRefusedText: 'Your app doesn’t have permission for that yet. Request approval from the site operator first.',
 
   activity: 'Today',
   hits: 'Requests today',

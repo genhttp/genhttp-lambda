@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import type { Feature } from '@genhttp-lambda/kit/api';
 import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { AnalyticsTab } from '../control/analytics/AnalyticsTab';
+import { CapabilitiesTab } from '../control/capabilities/CapabilitiesTab';
 import { ChangeTab } from '../control/change/ChangeTab';
 import { CodeTab } from '../control/CodeTab';
-import { ConnectivityTab } from '../control/ConnectivityTab';
 import { useControl, type FeatureView } from '../control/context';
 import { ContextTab } from '../control/ContextTab';
 import { DataTab } from '../control/DataTab';
@@ -70,7 +70,7 @@ const SECTION_RENDERERS: Record<SectionId, (ctx: SectionRenderContext) => ReactN
   showcase: ({ demo, blocked }) => (!demo && !blocked ? <ShowcaseTab /> : null),
   source: ({ demo, blocked, onRefresh }) => (!demo && !blocked ? <SourceTab onChanged={() => onRefresh().catch(() => undefined)} /> : null),
   domain: ({ hidden }) => (!hidden ? <DomainTab /> : null),
-  connectivity: ({ demo, blocked }) => (!demo && !blocked ? <ConnectivityTab /> : null),
+  capabilities: () => <CapabilitiesTab />,
 };
 
 /**

@@ -8,6 +8,7 @@ using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Services.Branding;
 using GenHTTP.Lambda.Services.Agents;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Databases;
@@ -32,7 +33,8 @@ namespace GenHTTP.Lambda.Services.UsageReports;
 /// </remarks>
 public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, IDatabaseVault databaseVault, IWorkspaceVault workspaces,
                                 ITelemetryService telemetry, ISettingsService settings, ILimitsService limits, IBrandingService branding, ServerRegistry server,
-                                IIntegrationService integrations, IAgentService agents, LambdaOptions options)
+                                IIntegrationService integrations, IAgentService agents, ICapabilityCatalog capabilities, ICapabilityRules rules,
+                                LambdaOptions options)
 {
 
     /// <summary>
@@ -124,6 +126,8 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
 
         var installation = await InstallationAsync(database, cancellation);
 
+        var held = await CapabilitiesAsync(database, lambdas, cancellation);
+
         return new UsageReport(
             UsageReport.CurrentSchema,
             installation,
@@ -168,8 +172,43 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
                               byOption,
                               new UsageRuns(runs.Runs, runs.Builds, runs.Seconds,
                                             runs.Options.ToDictionary(o => o.Option,
-                                                                      o => (IReadOnlyDictionary<string, UsageRunTime>)o.Values.ToDictionary(v => v.Value, v => new UsageRunTime(v.Runs, v.Seconds)))))
+                                                                      o => (IReadOnlyDictionary<string, UsageRunTime>)o.Values.ToDictionary(v => v.Value, v => new UsageRunTime(v.Runs, v.Seconds))))),
+            held
         );
+    }
+
+    /// <summary>
+    /// How many of the lambdas hold each capability: the platform's own by
+    /// id, the installation's own together - a lambda holding two of those
+    /// counted once.
+    /// </summary>
+    private async ValueTask<UsageCapabilities> CapabilitiesAsync(LambdaDbContext database, IReadOnlyList<Row> lambdas, CancellationToken cancellation)
+    {
+        var ids = lambdas.Select(l => l.Id).ToHashSet();
+
+        var decided = (await database.CapabilityGrants.AsNoTracking().ToListAsync(cancellation))
+                      .Where(g => ids.Contains(g.LambdaId))
+                      .ToDictionary(g => (g.LambdaId, g.Capability), g => g.Status);
+
+        var switched = (await database.CapabilityActivations.AsNoTracking().ToListAsync(cancellation))
+                       .Where(s => ids.Contains(s.LambdaId))
+                       .ToDictionary(s => (s.LambdaId, s.Capability), s => s.Active);
+
+        var counted = lambdas.Select(l => (l.Id, l.Tier)).ToList();
+
+        CapabilityHolders.Holders Holders(ICapability capability) => CapabilityHolders.Of(capability, rules, counted, decided, switched);
+
+        UsageCapability Own(string id)
+            => capabilities.Find(id) is { } capability && Holders(capability) is var held
+                ? new UsageCapability(held.Granted.Count, held.Active.Count, held.Pending.Count, held.Declined.Count)
+                : new UsageCapability(0, 0, 0, 0);
+
+        var custom = capabilities.Installed.Where(c => !CapabilityIds.IsBuiltIn(c.Id)).Select(Holders).ToList();
+
+        int Any(Func<CapabilityHolders.Holders, HashSet<long>> of) => custom.SelectMany(of).Distinct().Count();
+
+        return new UsageCapabilities(Own(CapabilityIds.Database), Own(CapabilityIds.Workspace), Own(CapabilityIds.Secrets), Own(CapabilityIds.Connectivity),
+                                     new UsageCustomCapabilities(custom.Count, Any(h => h.Granted), Any(h => h.Active), Any(h => h.Pending)));
     }
 
     #endregion

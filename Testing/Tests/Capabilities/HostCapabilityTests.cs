@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Net;
+using System.Text.Json.Nodes;
 
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Capabilities;
@@ -8,7 +9,12 @@ using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Tests.Git;
 using GenHTTP.Lambda.Tests.Infrastructure;
 
+using GenHTTP.Lambda.Services.UsageReports;
+
 using GenHTTP.Testing;
+
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GenHTTP.Lambda.Tests.Capabilities;
 
@@ -98,6 +104,76 @@ public sealed class HostCapabilityTests
         Assert.Contains($"delete all {id}", orders.Calls, "a lambda that is deleted takes what it kept with it");
     }
 
+    /// <summary>
+    /// A host that no longer installs a capability leaves what was decided and
+    /// kept of it in the records: no door fails on it, none names it, and the
+    /// usage report does not count it.
+    /// </summary>
+    [TestMethod]
+    public async Task ACapabilityTheHostNoLongerHasIsLeftAloneThroughEveryDoor()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "genhttp-lambda-tests", Guid.NewGuid().ToString("n"));
+
+        string asking, having;
+
+        await using (var first = await LambdaFixture.CreateWithCapabilityAsync(new OrdersCapability(enabledByDefault: false), o => LambdaFixture.WithPanel(o) with { DataDirectory = directory }))
+        {
+            await SucceedsAsync(await first.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/capabilities/orders", new AdminCapabilityRules(new() { ["Sandbox"] = "Ask" })));
+
+            asking = (await first.CreateLambdaAsync("asking")).PrivateKey;
+            having = (await first.CreateLambdaAsync("having")).PrivateKey;
+
+            await SucceedsAsync(await first.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{asking}/capabilities/orders/request", new CapabilityRequest("the open orders")));
+            await SucceedsAsync(await first.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/lambdas/having/capabilities/orders", new CapabilityDecision(true)));
+            await SucceedsAsync(await first.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{having}/capabilities/orders"));
+
+            await first.DeployAsync(having, Counting);
+        }
+
+        SqliteConnection.ClearAllPools();
+
+        await using var collector = FakeCollector.Start();
+
+        await using var fixture = await LambdaFixture.CreateAsync(o => LambdaFixture.WithPanel(o) with { DataDirectory = directory, UsageReportUrl = collector.Url });
+
+        // the operator's doors
+        Assert.DoesNotContain("orders", await ReadAsync(fixture, "/api/v1/admin/capabilities", asOperator: true), "not listed among what is installed");
+        Assert.DoesNotContain("orders", await ReadAsync(fixture, "/api/v1/admin/capabilities/requests", asOperator: true), "nor among the requests");
+        Assert.DoesNotContain("\"requestsWaiting\":1", await ReadAsync(fixture, "/api/v1/admin/overview", asOperator: true), "nor waiting on the dashboard");
+        Assert.DoesNotContain("orders", await ReadAsync(fixture, "/api/v1/admin/lambdas", asOperator: true), "nor marked in the list");
+        Assert.Contains("\"matched\":0", await ReadAsync(fixture, "/api/v1/admin/lambdas?uses=requested", asOperator: true), "nor found asking for something");
+
+        foreach (var key in new[] { "asking", "having" })
+        {
+            Assert.DoesNotContain("\"orders\"", await ReadAsync(fixture, $"/api/v1/admin/lambdas/{key}", asOperator: true), $"nor on the page of {key}");
+        }
+
+        using (var decided = await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/lambdas/asking/capabilities/orders", new CapabilityDecision(true)))
+        {
+            Assert.AreEqual(HttpStatusCode.NotFound, decided.StatusCode, "and there is nothing to decide");
+        }
+
+        // the owner's
+        foreach (var key in new[] { asking, having })
+        {
+            Assert.DoesNotContain("\"orders\"", await ReadAsync(fixture, $"/api/v1/lambdas/{key}/capabilities"), "the owner is not offered it");
+            await ReadAsync(fixture, $"/api/v1/lambdas/{key}/summary");
+            await ReadAsync(fixture, $"/api/v1/lambdas/{key}/export");
+        }
+
+        using (var served = await fixture.GetAsync("/", host: "having.localhost"))
+        {
+            Assert.AreNotEqual(HttpStatusCode.OK, served.StatusCode, "code that uses what is not there does not compile");
+        }
+
+        // and the report
+        await fixture.Platform.Services.GetRequiredService<IUsageReportService>().SendAsync();
+
+        var report = collector.Reports.Last().Body;
+
+        Assert.AreEqual(0, JsonNode.Parse(report)!["capabilities"]!["custom"]!["installed"]!.GetValue<int>(), "the report counts what is installed");
+    }
+
     #region Scenarios
 
     /// <summary>
@@ -181,6 +257,28 @@ public sealed class HostCapabilityTests
     #endregion
 
     #region Helpers
+
+    private static async Task SucceedsAsync(HttpResponseMessage response)
+    {
+        using (response)
+        {
+            Assert.IsTrue(response.IsSuccessStatusCode, $"{response.RequestMessage?.RequestUri}: {await response.Content.ReadAsStringAsync()}");
+        }
+    }
+
+    /// <summary>
+    /// What a door answers, which must be an answer rather than a failure.
+    /// </summary>
+    private static async Task<string> ReadAsync(LambdaFixture fixture, string path, bool asOperator = false)
+    {
+        using var response = asOperator ? await fixture.GetAsOperatorAsync(path) : await fixture.GetAsync(path);
+
+        var said = await response.Content.ReadAsStringAsync();
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, $"{path}: {said}");
+
+        return said;
+    }
 
     private static async Task<DeploymentOutcomeResponse> DeployAsync(LambdaFixture fixture, string privateKey, string? code)
     {

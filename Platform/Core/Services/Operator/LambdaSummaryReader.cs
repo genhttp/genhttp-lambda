@@ -1,4 +1,4 @@
-using GenHTTP.Lambda.Services.Connectivity;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Logging;
 using GenHTTP.Lambda.Services.Meta;
@@ -16,7 +16,7 @@ namespace GenHTTP.Lambda.Services.Operator;
 /// </summary>
 public sealed class LambdaSummaryReader(ILambdaCatalog catalog, ILambdaLookup lambdas, ILambdaVersioning versions, IWorkspaceService workspace,
                                         ISecretService secrets, IDataService data, ITelemetryService telemetry, ILogService log,
-                                        ILimitsService limits, IConnectivityService connectivity) : ILambdaSummaryReader
+                                        ILimitsService limits, ICapabilityService capabilities) : ILambdaSummaryReader
 {
 
     /// <summary>
@@ -55,7 +55,8 @@ public sealed class LambdaSummaryReader(ILambdaCatalog catalog, ILambdaLookup la
 
         var database = await data.GetAsync(privateKey, DataKinds.DatabaseId, cancellation);
 
-        var connects = connectivity.Connects(id, live?.Version, latest?.Version);
+        // what it may use, and which of it the code of the measured version uses
+        var standings = await capabilities.StandingsAsync(privateKey, measured, cancellation);
 
         return new LambdaSummarySnapshot(
             lambda,
@@ -72,7 +73,7 @@ public sealed class LambdaSummaryReader(ILambdaCatalog catalog, ILambdaLookup la
             kept,
             database,
             limits.Get(),
-            connects,
+            standings,
             now
         );
     }

@@ -38,6 +38,7 @@ export const buildBox: KitMessages['buildBox'] = {
     removeFile: 'ファイルを削除しています',
     files: '保存されたファイルを確認しています',
     services: '他のサービスを使う許可を依頼しています',
+    permission: '運営者に許可を依頼しています',
     site: (site) => `${site}を読み込んでいます`,
     search: 'Webを検索しています',
     attachment: '添付ファイルを読み込んでいます',

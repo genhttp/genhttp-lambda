@@ -343,9 +343,10 @@ the operator.
   front end goes in the version. Keys and passwords go in secrets, nowhere
   else.
 - Every kind of data is switched on before use. An agent may switch one on
-  (`enable_capability`); **switching off deletes, so only the owner does it**. Each
-  kind is a section of its own in the editor, all drawn alike (`DataTab`); a
-  new kind joins `DataKinds`, the editor's `DATA_KINDS` and that group.
+  (`enable_capability`); **switching off deletes, so only the owner does it**,
+  in the editor's Capabilities. Each built-in kind is a section of its own,
+  shown while on and all drawn alike (`DataTab`); a new one joins
+  `DataKinds`, the editor's `DATA_KINDS` and that group.
 - Data outlives versions, so **agents find a compromise between compatibility
   across versions and its cost**: additive, tolerant formats over migrations,
   no machinery nobody needs.
@@ -453,8 +454,8 @@ system…) without the rules changing. Observability is not one, for now.
   out, never `ToString()`: stored names must not follow a code rename.
 
 - **A column of a few known values is an enum with explicit numbers, stored as
-  a small integer (owner)** - the tier, the editor view, connectivity, where a
-  version, deployment or feature came from, why an activation ended, an
+  a small integer (owner)** - the tier, the editor view, a capability's grant,
+  where a version, deployment or feature came from, why an activation ended, an
   event's kind, and the analytics' devices, browsers and systems
   (`AnalyticsCodes`). A member keeps its number for good; a new one takes the
   next. **The wire stays strings**: the API, MCP, editor and panel get each

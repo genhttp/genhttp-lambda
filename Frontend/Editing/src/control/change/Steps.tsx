@@ -105,6 +105,8 @@ export function StepText({ step, said }: { step: AgentStep; said: Words }) {
       return <>{words.secrets}</>;
     case 'connectivity':
       return <>{words.connectivity}</>;
+    case 'capability':
+      return <>{words.capability(<File name={step.data ?? ''} />)}</>;
     case 'analytics':
       return <>{words.analytics}</>;
     case 'source':

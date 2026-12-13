@@ -69,17 +69,20 @@ public sealed class LambdaLookup(IDbContextFactory<LambdaDbContext> databases, I
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
-        var tier = await database.Lambdas.AsNoTracking()
-                                 .Where(l => l.Id == lambdaId)
-                                 .Select(l => (LambdaTier?)l.Tier)
-                                 .FirstOrDefaultAsync(cancellation);
+        var lambda = await database.Lambdas.AsNoTracking()
+                                   .Where(l => l.Id == lambdaId)
+                                   .Select(l => new { l.Tier, l.DataBytes })
+                                   .FirstOrDefaultAsync(cancellation);
 
-        if (tier == null)
+        if (lambda == null)
         {
             return null;
         }
 
-        return limits.WorkspaceOf(tier.Value, await DataSwitches.IsEnabledAsync(database, lambdaId, DataKinds.Workspace, cancellation));
+        var enabled = await DataSwitches.IsEnabledAsync(database, lambdaId, DataKinds.Workspace, cancellation);
+
+        // the room the operator gave the lambda, where they did, as its database has it
+        return lambda.DataBytes is { } own ? new WorkspaceLimits(own, enabled) : limits.WorkspaceOf(lambda.Tier, enabled);
     }
 
     public async ValueTask<string?> GetPrivateKeyAsync(string publicKey, CancellationToken cancellation = default)

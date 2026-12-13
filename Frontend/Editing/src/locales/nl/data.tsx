@@ -17,47 +17,23 @@ export const data: EditorMessages['data'] = {
   kinds: {
     database: {
       name: 'Database',
-      what: 'Eigen database voor gestructureerde items, bereikbaar via Database.GetConnectionAsync().',
       count: (items) => (items === 1 ? '1 tabel' : `${items} tabellen`),
-      confirmOff: 'Database uitzetten?',
-      switchedOn: 'Database ingeschakeld (leeg). Je lambda heeft er toegang toe bij het volgende request.',
-      switchedOff: 'Database uitgezet en alle tabellen verwijderd.',
     },
     workspace: {
       name: 'Workspace',
-      what: 'Beschrijfbare bestandsopslag voor uploads, exports en bestanden die tijdens het draaien worden aangemaakt.',
       count: (items) => (items === 1 ? '1 bestand' : `${items} bestanden`),
-      confirmOff: 'Workspace uitzetten?',
-      switchedOn: 'Workspace ingeschakeld. Je lambda kan deze gebruiken bij het volgende request.',
-      switchedOff: 'Workspace uitgezet en alle opgeslagen bestanden verwijderd.',
     },
     secrets: {
       name: 'Secrets',
-      what: 'Versleutelde API-sleutels, wachtwoorden en tokens die op naam worden uitgelezen. Opgeslagen waarden worden nooit meer getoond, niet aan jou en niet aan agents.',
       count: (items) => (items === 1 ? '1 secret' : `${items} secrets`),
-      confirmOff: 'Secrets uitzetten?',
-      switchedOn: 'Secrets ingeschakeld. Voeg de waarden toe die je code nodig heeft.',
-      switchedOff: 'Secrets uitgezet en alle waarden verwijderd.',
     },
   },
-  on: 'Aan',
-  off: 'Uit',
-  byDefault: 'Standaard aan',
-  offText: 'Staat momenteel uit. Er wordt geen data opgeslagen en code die dit gebruikt mislukt tot het weer aanstaat.',
-  switchLabel: (name) => `${name} aan- of uitzetten`,
-  confirmText: (what) => `Alle opgeslagen data (${what}) wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt.`,
-  confirmEmpty: 'Er staat momenteel niets in, dus er gaat geen data verloren.',
-  inUse: 'De versie die nu online staat gebruikt deze opslag en zal falen totdat die weer wordt aangezet.',
-  deleteAndOff: 'Uitzetten en verwijderen',
-  keep: 'Annuleren',
-  switchFailed: 'De instelling kon niet worden bijgewerkt.',
   readFailed: 'De data kon niet worden geladen.',
   demo: 'Alleen-lezen demodata.',
   contents: 'Workspacebestanden',
   browse: 'Bestanden',
   offBrowse: 'De workspace staat uit; er zijn geen bestanden opgeslagen.',
   missingDot: 'De code vereist een secret dat niet is ingesteld',
-  offDot: 'De code vereist deze opslag, maar die staat momenteel uit',
 
   database: {
     contents: 'Tabellen',
@@ -68,7 +44,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'De database staat uit',
     offText: 'Zet de database aan om gestructureerde items op te slaan met Entity Framework Core of SQL.',
     offWanted: 'Je code gebruikt de database, maar die staat momenteel uit. Database-aanroepen mislukken tot je hem aanzet.',
-    switchOn: 'Database aanzetten',
     howTo: 'Gebruik in code',
     howToText: (code) => (
       <>
@@ -175,7 +150,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Secrets staan uit',
     offText: 'Schakel secrets in om API-sleutels en wachtwoorden versleuteld op te slaan, zodat alleen je code ze kan lezen.',
     offWanted: (names) => <>Je code gebruikt {names}. Schakel secrets in om ze in te stellen.</>,
-    switchOn: 'Secrets inschakelen',
     readFailed: 'Kon secrets niet laden.',
   },
 

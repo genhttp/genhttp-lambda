@@ -39,8 +39,6 @@ public sealed class LimitsTests
         Assert.AreEqual(fixture.Options.Production.DataBytes, limits.Production.DataBytes);
         Assert.AreEqual(fixture.Options.System.DataBytes, limits.System.DataBytes);
         Assert.AreEqual("Sandbox", limits.DefaultTier);
-        Assert.IsTrue(limits.Production.Connectivity, "production connects by default, as the premium tier did");
-        Assert.IsFalse(limits.Sandbox.Connectivity);
         Assert.AreEqual(36, limits.OfflineAfterHours);
         Assert.AreEqual(fixture.Options.RateLimit, limits.RequestsPerSecond);
         Assert.AreEqual(7, limits.Sandbox.AnalyticsDays);

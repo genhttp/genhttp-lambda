@@ -135,6 +135,12 @@ export const workspace: KitMessages['workspace'] = {
     answerBelow: 'Antworten Sie unten, dann macht der Agent dort weiter.',
     waitsFor: {
       connectivity: 'Wartet darauf, dass der Betreiber der Website die Nutzung anderer Dienste erlaubt.',
+      capability: (name) => `Wartet darauf, dass der Betreiber der Website den Zugriff auf ${name} erlaubt.`,
+      names: {
+        database: 'Einträge',
+        workspace: 'gespeicherte Dateien',
+        secrets: 'Schlüssel und Passwörter',
+      },
       keys: (names) => `Wartet darauf, dass Sie ${names.join(', ')} eingeben.`,
     },
     goOn: 'Fortsetzen',
@@ -146,6 +152,7 @@ export const workspace: KitMessages['workspace'] = {
       workspace: 'Dateispeicherung aktiviert',
       source: 'Code veröffentlicht',
       connectivity: 'Nutzung anderer Dienste angefragt',
+      requested: (name) => `Zugriff auf ${name} angefragt`,
       discarded: 'Entwurf verworfen',
       showcase: 'Zum Showcase hinzugefügt',
       view: 'Editor-Ansicht aktualisiert',

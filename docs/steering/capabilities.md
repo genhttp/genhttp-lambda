@@ -76,8 +76,12 @@ Read whole before changing what a lambda may use beyond its own code: the contra
 - **Never pretend (owner)**: agents say what needs the operator's permission
   and offer to ask, with the user's yes - in the guide, the MCP instructions,
   the build agent's brief and `AGENTS.md`, worded alike.
-- A request is recorded by the capability's id. What a run waits for names
-  connectivity and keys only, until `/build` speaks of capabilities.
+- A request is recorded by the capability's id, and so is what a run waits
+  for (`RunBlocker`, `capability` and the name an owner reads) and the step
+  that asked (`capability`). The pages say a built-in in their own words and
+  an installation's own by the name its host gives it - never an id to an
+  owner. Runs kept from before name `connectivity` instead, which the pages
+  still read.
 
 ## Compiling
 

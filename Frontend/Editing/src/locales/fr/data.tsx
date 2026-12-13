@@ -18,47 +18,23 @@ export const data: EditorMessages['data'] = {
   kinds: {
     database: {
       name: 'Base de données',
-      what: 'Base de données dédiée pour les entrées structurées, accessible via Database.GetConnectionAsync().',
       count: (items) => count(items, 'table', 'tables'),
-      confirmOff: 'Désactiver la base de données ?',
-      switchedOn: 'Base de données activée (vide). Votre lambda y aura accès dès la prochaine requête.',
-      switchedOff: 'Base de données désactivée et toutes les tables supprimées.',
     },
     workspace: {
       name: 'Workspace',
-      what: 'Stockage de fichiers en écriture pour les imports, les exports et les fichiers générés à l’exécution.',
       count: (items) => (items === 1 ? '1 fichier' : `${items} fichiers`),
-      confirmOff: 'Désactiver l’espace de travail ?',
-      switchedOn: 'Espace de travail activé. Votre lambda pourra l’utiliser dès la prochaine requête.',
-      switchedOff: 'Espace de travail désactivé et tous les fichiers stockés supprimés.',
     },
     secrets: {
       name: 'Secrets',
-      what: 'Clés API, mots de passe et jetons chiffrés, lus par leur nom. Les valeurs enregistrées ne sont plus jamais affichées, ni à vous ni aux agents.',
       count: (items) => (items === 1 ? '1 secret' : `${items} secrets`),
-      confirmOff: 'Désactiver les secrets ?',
-      switchedOn: 'Secrets activés. Ajoutez les valeurs dont votre code a besoin.',
-      switchedOff: 'Secrets désactivés et toutes les valeurs supprimées.',
     },
   },
-  on: 'Activé',
-  off: 'Désactivé',
-  byDefault: 'Activé par défaut',
-  offText: 'Actuellement désactivé. Aucune donnée n’est stockée et tout code qui y accède échouera tant qu’il ne sera pas activé.',
-  switchLabel: (name) => `Activer ou désactiver ${name}`,
-  confirmText: (what) => `Toutes les données stockées (${what}) seront définitivement supprimées. Cette action est irréversible.`,
-  confirmEmpty: 'Actuellement vide : aucune donnée ne sera perdue.',
-  inUse: 'La version actuellement en ligne utilise ce stockage et échouera tant qu’il ne sera pas réactivé.',
-  deleteAndOff: 'Désactiver et supprimer',
-  keep: 'Annuler',
-  switchFailed: 'Impossible de mettre à jour ce réglage.',
   readFailed: 'Impossible de charger les données.',
   demo: 'Données de démo en lecture seule.',
   contents: 'Fichiers de l’espace de travail',
   browse: 'Fichiers',
   offBrowse: 'L’espace de travail est désactivé ; aucun fichier n’est stocké.',
   missingDot: 'Le code requiert un secret qui n’est pas défini',
-  offDot: 'Le code requiert ce stockage, qui est actuellement désactivé',
 
   database: {
     contents: 'Tables',
@@ -69,7 +45,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'La base de données est désactivée',
     offText: 'Activez la base de données pour stocker des entrées structurées avec Entity Framework Core ou SQL.',
     offWanted: 'Votre code utilise la base de données, qui est actuellement désactivée. Les appels à la base de données échoueront tant que vous ne l’aurez pas activée.',
-    switchOn: 'Activer la base de données',
     howTo: 'Utilisation dans le code',
     howToText: (code) => (
       <>
@@ -177,7 +152,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Les secrets sont désactivés',
     offText: 'Activez les secrets pour stocker des clés d’API et des mots de passe chiffrés que seul votre code peut lire.',
     offWanted: (names) => <>Votre code référence {names}. Activez les secrets pour les configurer.</>,
-    switchOn: 'Activer les secrets',
     readFailed: 'Impossible de charger les secrets.',
   },
 

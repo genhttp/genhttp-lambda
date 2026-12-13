@@ -135,6 +135,12 @@ export const workspace: KitMessages['workspace'] = {
     answerBelow: 'Balas di bawah ini dan agen akan melanjutkan dari sana.',
     waitsFor: {
       connectivity: 'Menunggu izin dari operator situs untuk menggunakan layanan lain.',
+      capability: (name) => `Menunggu operator situs mengizinkan akses ke ${name}.`,
+      names: {
+        database: 'catatan',
+        workspace: 'file tersimpan',
+        secrets: 'kunci dan kata sandi',
+      },
       keys: (names) => `Menunggu Anda mengisi ${names.join(', ')}.`,
     },
     goOn: 'Lanjutkan',
@@ -146,6 +152,7 @@ export const workspace: KitMessages['workspace'] = {
       workspace: 'Penyimpanan file diaktifkan',
       source: 'Kode dipublikasikan',
       connectivity: 'Akses ke layanan lain diminta',
+      requested: (name) => `Akses ke ${name} diminta`,
       discarded: 'Draf dibuang',
       showcase: 'Ditambahkan ke Showcase',
       view: 'Tampilan editor diperbarui',

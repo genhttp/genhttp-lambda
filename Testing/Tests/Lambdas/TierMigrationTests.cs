@@ -2,6 +2,8 @@ using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Services.Capabilities;
+using GenHTTP.Lambda.Services.Capabilities.Model;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Tests.Infrastructure;
@@ -78,9 +80,9 @@ public sealed class TierMigrationTests
 
         Assert.AreEqual(0, (await fixture.Catalog.ListAsync(new LambdaQuery(Tier: LambdaTier.System))).Matched);
 
-        Assert.IsTrue((await fixture.Catalog.GetAsync("key-declined"))!.Connectivity!.Allowed, "what a premium lambda could do, it still can");
-        Assert.AreEqual(CapabilityGrantStatus.Requested, (await fixture.Catalog.GetAsync("key-asked"))!.Connectivity!.Status, "and a sandbox's request waits as before");
-        Assert.IsFalse((await fixture.Catalog.GetAsync("key-trying"))!.Connectivity!.Allowed);
+        Assert.IsTrue((await ConnectivityOfAsync(fixture, "key-declined")).Granted, "what a premium lambda could do, it still can");
+        Assert.AreEqual(CapabilityGrantStatus.Requested, (await ConnectivityOfAsync(fixture, "key-asked")).Status, "and a sandbox's request waits as before");
+        Assert.IsFalse((await ConnectivityOfAsync(fixture, "key-trying")).Granted);
 
         var limits = fixture.Limits.Get();
 
@@ -92,5 +94,8 @@ public sealed class TierMigrationTests
         Assert.AreEqual(12, limits.Features);
         Assert.AreEqual(fixture.Options.System.BuildBytes, limits.System.BuildBytes, "the system tier starts with the defaults");
     }
+
+    private static async Task<CapabilityStanding> ConnectivityOfAsync(LambdaFixture fixture, string privateKey)
+        => (await fixture.Capabilities.DescribeAsync(privateKey)).Single(c => c.Capability == CapabilityIds.Connectivity);
 
 }

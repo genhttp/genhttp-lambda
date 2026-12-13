@@ -42,6 +42,7 @@ export const buildBox: KitMessages['buildBox'] = {
     removeFile: 'Usuwanie pliku',
     files: 'Sprawdzanie zapisanych plików',
     services: 'Prośba o dostęp do innych usług',
+    permission: 'Prośba o zgodę do operatora strony',
     site: (site) => `Czytanie strony ${site}`,
     search: 'Przeszukiwanie internetu',
     attachment: 'Czytanie załączonego pliku',

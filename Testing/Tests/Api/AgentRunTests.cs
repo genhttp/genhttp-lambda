@@ -585,8 +585,10 @@ public sealed class AgentRunTests
         var waits = ended.Result!.WaitsFor!.Single();
 
         Assert.AreEqual("operator", waits.Who, "read from the lambda, not from what the agent said");
-        Assert.AreEqual("connectivity", waits.What);
-        Assert.Contains("connectivity", ended.Result.Settings!);
+        Assert.AreEqual("capability", waits.What, "a decision on a capability");
+        Assert.AreEqual("connectivity", waits.Capability, "named by its id, for a page to say in its words");
+        Assert.IsFalse(string.IsNullOrEmpty(waits.Name), "and by its name, for a page with no words of its own for it");
+        Assert.Contains("requested:connectivity", ended.Result.Settings!, "asked for, which is not switched on");
 
         await StartAsync(fixture, waiting.PrivateKey, new ChangeRequest(null, Continues: ended.Id));
 

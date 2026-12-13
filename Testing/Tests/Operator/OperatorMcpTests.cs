@@ -51,7 +51,7 @@ public sealed class OperatorMcpTests
         await fixture.DeleteEveryLambdaAsync();
         await AVersionIsReadAFileAtATimeAsync(fixture);
         await fixture.DeleteEveryLambdaAsync();
-        await TheOperatorDecidesWhatWaitsToConnectAsync(fixture);
+        await TheOperatorSetsWhatTiersAllowAndDecidesWhatWaitsAsync(fixture);
         await fixture.DeleteEveryLambdaAsync();
         await EverythingThePanelShowsIsReadAndBoundedAsync(fixture);
         await fixture.DeleteEveryLambdaAsync();
@@ -253,7 +253,8 @@ public sealed class OperatorMcpTests
         ["POST /admin/lambdas/{publicKey}/deployment/stop"] = "undeploy_lambda",
         ["PUT /admin/lambdas/{publicKey}/tier"] = "change_tier",
         ["PUT /admin/lambdas/{publicKey}/domain"] = "change_domain",
-        ["PUT /admin/lambdas/{publicKey}/connectivity"] = "decide_connectivity",
+        ["PUT /admin/lambdas/{publicKey}/capabilities/{capability}"] = "decide_capability",
+        ["PUT /admin/lambdas/{publicKey}/data-limit"] = "change_data_limit",
         ["POST /admin/lambdas/{publicKey}/block"] = "block_lambda",
         ["DELETE /admin/lambdas/{publicKey}/block"] = "unblock_lambda",
         ["DELETE /admin/lambdas/{publicKey}"] = "delete_lambda",
@@ -262,7 +263,9 @@ public sealed class OperatorMcpTests
         ["POST /admin/storage/measure"] = "read_storage",
         ["GET /admin/blocks"] = "list_address_blocks",
         ["DELETE /admin/blocks/{id}"] = "remove_address_block",
-        ["GET /admin/connectivity"] = "list_connectivity",
+        ["GET /admin/capabilities"] = "list_capabilities",
+        ["PUT /admin/capabilities/{capability}"] = "change_capability_rules",
+        ["GET /admin/capabilities/requests"] = "list_capability_requests",
         ["GET /admin/settings"] = "read_settings",
         ["PUT /admin/settings"] = "change_settings",
         ["GET /admin/limits"] = "read_limits",
@@ -464,8 +467,35 @@ public sealed class OperatorMcpTests
         Assert.IsTrue(missing["result"]!["isError"]!.GetValue<bool>());
     }
 
-    private static async Task TheOperatorDecidesWhatWaitsToConnectAsync(LambdaFixture fixture)
+    private static async Task TheOperatorSetsWhatTiersAllowAndDecidesWhatWaitsAsync(LambdaFixture fixture)
     {
+        // every capability, with what each tier allows of it
+        var listed = (await CallAsync(fixture, "list_capabilities"))["capabilities"]!.AsArray();
+
+        CollectionAssert.AreEqual(new[] { "database", "workspace", "secrets", "connectivity" }, listed.Select(c => c!["id"]!.GetValue<string>()).ToArray(),
+                                  "the platform's own, in their order");
+
+        var connectivity = listed.Single(c => c!["id"]!.GetValue<string>() == "connectivity")!;
+
+        Assert.AreEqual("Ask", connectivity["rules"]!["Sandbox"]!.GetValue<string>(), "a sandbox asks to connect");
+        Assert.AreEqual("Allow", connectivity["rules"]!["Production"]!.GetValue<string>(), "production connects");
+        Assert.IsFalse(connectivity["stateful"]!.GetValue<bool>(), "connecting keeps no data");
+        CollectionAssert.AreEquivalent(new[] { "Sandbox", "Production" }, connectivity["askable"]!.AsArray().Select(t => t!.GetValue<string>()).ToArray(),
+                                       "only where an owner could ask");
+
+        // what a tier allows is changed tier by tier, and Ask only where somebody could ask
+        var denied = await CallAsync(fixture, "change_capability_rules", new JsonObject { ["capability"] = "secrets", ["sandbox"] = "Deny" });
+
+        Assert.AreEqual("Deny", denied["capability"]!["rules"]!["Sandbox"]!.GetValue<string>());
+        Assert.AreEqual("Allow", denied["capability"]!["rules"]!["Production"]!.GetValue<string>(), "a tier left out keeps its rule");
+
+        var unaskable = await ToolAsync(fixture, "change_capability_rules", new JsonObject { ["capability"] = "secrets", ["system"] = "Ask" });
+
+        Assert.IsTrue(unaskable["result"]?["isError"]?.GetValue<bool>() == true || unaskable["error"] != null, "nobody asks for a lambda of the system");
+
+        await CallAsync(fixture, "change_capability_rules", new JsonObject { ["capability"] = "secrets", ["sandbox"] = "Allow" });
+
+        // a request waits, with what it is for, and is decided
         var lambda = await fixture.CreateLambdaAsync("weather");
 
         using (var asked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/connectivity/request", new CapabilityRequest("api.weather.example for the forecast")))
@@ -473,14 +503,52 @@ public sealed class OperatorMcpTests
             Assert.AreEqual(HttpStatusCode.OK, asked.StatusCode, await asked.Content.ReadAsStringAsync());
         }
 
-        var waiting = await CallAsync(fixture, "list_connectivity");
+        var waiting = (await CallAsync(fixture, "list_capability_requests"))["waiting"]!.AsArray().Single()!;
 
-        Assert.AreEqual("api.weather.example for the forecast", waiting["waiting"]![0]!["purpose"]!.GetValue<string>());
+        Assert.AreEqual("connectivity", waiting["capability"]!.GetValue<string>());
+        Assert.AreEqual("api.weather.example for the forecast", waiting["purpose"]!.GetValue<string>(), "the operator reads what it is for");
+        Assert.IsFalse(waiting["uses"]!.GetValue<bool>(), "and that no code of it connects yet");
 
-        var decided = await CallAsync(fixture, "decide_connectivity", new JsonObject { ["publicKey"] = "weather", ["allow"] = true, ["note"] = "Fine" });
+        Assert.IsEmpty((await CallAsync(fixture, "list_capability_requests", new JsonObject { ["capability"] = "database" }))["waiting"]!.AsArray(),
+                       "narrowed to one capability, the others are left out");
 
-        Assert.AreEqual("Allowed", decided["lambda"]!["connectivity"]!["status"]!.GetValue<string>());
-        Assert.AreEqual("weather", (await CallAsync(fixture, "list_connectivity"))["allowed"]![0]!["publicKey"]!.GetValue<string>());
+        var decided = await CallAsync(fixture, "decide_capability", new JsonObject { ["publicKey"] = "weather", ["capability"] = "connectivity", ["allow"] = true, ["note"] = "Fine" });
+
+        Assert.AreEqual("Allowed", decided["status"]!.GetValue<string>());
+        Assert.IsTrue(decided["granted"]!.GetValue<bool>());
+
+        var after = await CallAsync(fixture, "list_capability_requests");
+
+        Assert.IsEmpty(after["waiting"]!.AsArray(), "nothing waits any more");
+        Assert.AreEqual("weather", after["decided"]![0]!["publicKey"]!.GetValue<string>(), "what was decided stays listed, to be looked at again");
+
+        var read = await CallAsync(fixture, "read_lambda", new JsonObject { ["publicKey"] = "weather" });
+
+        var standing = read["capabilities"]!.AsArray().Single(c => c!["id"]!.GetValue<string>() == "connectivity")!;
+
+        Assert.AreEqual("Active", standing["state"]!.GetValue<string>(), "its page says it may connect");
+        Assert.AreEqual("Fine", standing["note"]!.GetValue<string>());
+
+        // the room its data may take, for it alone
+        var tiers = read["keeps"]!["dataAllowance"]!.GetValue<long>();
+
+        var given = await CallAsync(fixture, "change_data_limit", new JsonObject { ["publicKey"] = "weather", ["bytes"] = tiers * 2 });
+
+        Assert.AreEqual(tiers * 2, given["dataBytes"]!.GetValue<long>());
+
+        var keeps = (await CallAsync(fixture, "read_lambda", new JsonObject { ["publicKey"] = "weather" }))["keeps"]!;
+
+        Assert.AreEqual(tiers * 2, keeps["dataAllowance"]!.GetValue<long>(), "its own room is what it has");
+        Assert.IsTrue(keeps["dataAllowanceOwn"]!.GetValue<bool>(), "and said to be its own");
+
+        var tiny = await ToolAsync(fixture, "change_data_limit", new JsonObject { ["publicKey"] = "weather", ["bytes"] = 100 });
+
+        Assert.IsTrue(tiny["result"]?["isError"]?.GetValue<bool>() == true || tiny["error"] != null, "less than a block is refused");
+
+        var back = await CallAsync(fixture, "change_data_limit", new JsonObject { ["publicKey"] = "weather" });
+
+        Assert.IsNull(back["dataBytes"], "left out, it has its tier's again");
+        Assert.AreEqual(tiers, back["tierDataBytes"]!.GetValue<long>());
     }
 
     #endregion

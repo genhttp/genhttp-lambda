@@ -27,7 +27,7 @@ namespace GenHTTP.Lambda.Rest;
 /// integrations, for the operator.
 /// </summary>
 [Tag(ApiDocumentation.Administration)]
-public sealed class AdminSettingsResource(ISettingsService settings, ILimitsService limits, ICapabilityRules capabilities, IOptimizationService optimization,
+public sealed class AdminSettingsResource(ISettingsService settings, ILimitsService limits, IOptimizationService optimization,
                                           IQuietHoursService quietHours, IUsageReportService usageReports, IIntegrationService integrations,
                                           ILogger<AdminSettingsResource> logger)
 {
@@ -145,8 +145,8 @@ public sealed class AdminSettingsResource(ISettingsService settings, ILimitsServ
              Where the operator has not saved them yet, these are the defaults - the built in ones, or what the host of the
              installation sets. What a tier is for is fixed: the
              sandbox is taken offline once unused, production and system lambdas are kept and may answer at a domain of their
-             own, and system lambdas are the installation's own. What is set here is how much each may have, whether it
-             connects to other servers by default, and what it is called on the pages.
+             own, and system lambdas are the installation's own. What is set here is how much each may have and what it is
+             called on the pages; what each may use beyond its code is the capabilities' (`GET /admin/capabilities`).
              """)]
     [return: Summary("The limits of the installation")]
     public LimitsModel GetLimits() => Describe(limits.Get());
@@ -155,10 +155,11 @@ public sealed class AdminSettingsResource(ISettingsService settings, ILimitsServ
     [Summary("Replaces the limits, all of them")]
     [Remarks("""
              They apply to what is checked next - a save, an upload, a write to a workspace, a connection to a database, the next
-             sweep - and take nothing away that a lambda already has; nothing is built again, but where a tier's connectivity
-             default changes. Every number must be greater than zero, no tier may show more days of analytics than are kept (a
-             year), production must not allow less than the sandbox, a label is at most 24 characters, and a new lambda starts in
-             the sandbox or in production. An empty label is the tier's own name, which the pages translate.
+             sweep - and take nothing away that a lambda already has; nothing is built again. Every number must be greater than
+             zero, no tier may show more days of analytics than are kept (a year), production must not allow less than the
+             sandbox, a label is at most 24 characters, and a new lambda starts in the sandbox or in production. An empty label
+             is the tier's own name, which the pages translate. What a tier allows of each capability is set with the
+             capability (`PUT /admin/capabilities/{capability}`).
              """)]
     [Response(ResponseStatus.BadRequest, "A value is zero or less, more days of analytics than are kept, production would allow less than the sandbox, a label is too long, or new lambdas would start in a tier of the installation's own. Nothing was changed.",
               Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
@@ -181,46 +182,16 @@ public sealed class AdminSettingsResource(ISettingsService settings, ILimitsServ
 
         logger.LimitsChanged(previous, saved);
 
-        // whether a tier connects is the rule of the capability connectivity
-        // now, which the form still sends with the limits
-        var (rules, before) = await capabilities.SaveAsync(CapabilityIds.Connectivity, new Dictionary<LambdaTier, CapabilityRule>
-        {
-            [LambdaTier.Sandbox] = Connecting(LambdaTier.Sandbox, body.Sandbox.Connectivity),
-            [LambdaTier.Production] = Connecting(LambdaTier.Production, body.Production.Connectivity),
-            [LambdaTier.System] = Connecting(LambdaTier.System, body.System.Connectivity)
-        });
-
-        logger.CapabilityRulesChanged(before, rules);
-
         return Describe(saved);
-    }
-
-    /// <summary>
-    /// What a tier is to allow of connecting: allowed, or as it was where it
-    /// was not - asked for, or denied - and asked for where it was allowed and
-    /// the tier lets anybody ask.
-    /// </summary>
-    private CapabilityRule Connecting(LambdaTier tier, bool connects)
-    {
-        if (connects)
-        {
-            return CapabilityRule.Allow;
-        }
-
-        var current = capabilities.RuleOf(CapabilityIds.Connectivity, tier);
-
-        return current != CapabilityRule.Allow ? current : limits.PolicyOf(tier).Asks ? CapabilityRule.Ask : CapabilityRule.Deny;
     }
 
     private static TierSettings Tier(TierLimitsModel model)
         => new(model.BuildBytes, model.DataBytes, model.AnalyticsDays, model.Label);
 
-    private TierLimitsModel Describe(LambdaTier tier, TierSettings limits)
-        => new(limits.BuildBytes, limits.DataBytes, limits.AnalyticsDays, capabilities.RuleOf(CapabilityIds.Connectivity, tier) == CapabilityRule.Allow, limits.Label);
+    private static TierLimitsModel Describe(TierSettings limits) => new(limits.BuildBytes, limits.DataBytes, limits.AnalyticsDays, limits.Label);
 
-    private LimitsModel Describe(ProductLimits limits)
-        => new(LambdaTierNames.Name(limits.DefaultTier), Describe(LambdaTier.Sandbox, limits.Sandbox), Describe(LambdaTier.Production, limits.Production),
-               Describe(LambdaTier.System, limits.System), limits.Versions, limits.Features, (int)limits.OfflineAfter.TotalHours, (int)limits.RemovedAfter.TotalHours,
+    private static LimitsModel Describe(ProductLimits limits)
+        => new(LambdaTierNames.Name(limits.DefaultTier), Describe(limits.Sandbox), Describe(limits.Production), Describe(limits.System), limits.Versions, limits.Features, (int)limits.OfflineAfter.TotalHours, (int)limits.RemovedAfter.TotalHours,
                limits.ShowcaseImageBytes, limits.RequestsPerSecond, limits.BuildsPerDay);
 
     #endregion

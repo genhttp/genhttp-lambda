@@ -52,6 +52,9 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
         return stores;
     }
 
+    public async ValueTask<IReadOnlyDictionary<string, bool>> SwitchedOnAsync(long lambdaId, CancellationToken cancellation = default)
+        => (await ReadAsync(lambdaId, [.. capabilities.Installed.OfType<IStatefulCapability>()], cancellation)).ToDictionary(s => s.Key, s => s.Value.Enabled);
+
     public async ValueTask<DataStoreInfo> GetAsync(string privateKey, string kind, CancellationToken cancellation = default)
     {
         var wanted = Stateful(kind);

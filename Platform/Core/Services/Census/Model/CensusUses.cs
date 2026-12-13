@@ -25,6 +25,6 @@ public sealed record CensusUses(
     int Drafts,
     [Summary("How many may connect to other servers, by their tier's default or the operator's decision")]
     int Connects,
-    [Summary("How many ask to, and wait for a decision")]
+    [Summary("How many asked for a capability - any - and wait for a decision")]
     int Requested
 );

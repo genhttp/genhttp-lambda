@@ -82,8 +82,12 @@ function shared(step: AgentStep, words: Words): string | null {
       return words.records;
     case 'secrets':
       return words.keys;
+    // asking the operator for a capability: connecting is said as such, and
+    // anything else as asking - a step names it by its id, which no page shows
     case 'connectivity':
       return words.services;
+    case 'capability':
+      return step.data === 'connectivity' ? words.services : words.permission;
     case 'upload':
       return words.addFile;
     case 'delete':

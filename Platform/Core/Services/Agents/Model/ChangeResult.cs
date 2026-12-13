@@ -38,7 +38,7 @@ public sealed record ChangeResult(
     bool? Declined = null,
     [Summary("Whether the agent answered a question rather than change anything - it started no feature and saved nothing; `summary` is the answer")]
     bool? Answered = null,
-    [Summary("The settings it changed: `database`, `secrets` or `workspace` switched on, `analytics` switched on, `source` published, `connectivity` asked for, `discarded` (it deleted a feature), `showcase` (listed it there), `view` (how the editor opens)")]
+    [Summary("The settings it changed: `database`, `secrets` or `workspace` switched on, `analytics` switched on, `source` published, `requested:` and a capability's id where it asked for one (`requested:connectivity`), `discarded` (it deleted a feature), `showcase` (listed it there), `view` (how the editor opens)")]
     IReadOnlyList<string>? Settings = null,
     [Summary("Whether the agent needs to know something before it goes on: `question` is what it asks, and the next message the answer")]
     bool? Asked = null,

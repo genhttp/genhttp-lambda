@@ -22,7 +22,7 @@ import { sourceCalls } from './sources';
 import { telemetryCalls } from './telemetry';
 
 export { ApiError, followRun, refusedToken } from './client';
-export { CONNECTIVITY_REFUSED, TIERS, isDemo } from './lambdas';
+export { CAPABILITY_REFUSED, TIERS, isDemo } from './lambdas';
 export { isActive, isOver } from './agent';
 
 // every type of the domains; a value only where it is named above, so that a

@@ -64,6 +64,14 @@ public interface ICapabilityService
                                                              IReadOnlyList<VersionFile>? files = null, CancellationToken cancellation = default);
 
     /// <summary>
+    /// Where every capability stands for a lambda, as its summary shows it:
+    /// without measuring what those keeping data hold, which the summary
+    /// does itself.
+    /// </summary>
+    /// <param name="version">The version whose code tells which of them it uses, if any</param>
+    ValueTask<IReadOnlyList<CapabilityStanding>> StandingsAsync(string privateKey, int? version, CancellationToken cancellation = default);
+
+    /// <summary>
     /// What was decided about one capability of a lambda, and whether it may
     /// use it.
     /// </summary>
@@ -114,13 +122,28 @@ public interface ICapabilityService
     #region Operator
 
     /// <summary>
+    /// Every installed capability as the operator sets it up - offered or
+    /// not, the platform's own first.
+    /// </summary>
+    IReadOnlyList<CapabilitySetting> Settings { get; }
+
+    /// <summary>
     /// Allows a lambda a capability, or declines it - asked for or not.
     /// </summary>
-    ValueTask<CapabilityGrantInfo> DecideAsync(string privateKey, string capability, bool allow, string? note, CancellationToken cancellation = default);
+    /// <remarks>
+    /// Declining takes back what was allowed, and what its tier allows as
+    /// well: a decision about the lambda comes before its tier's rule. It
+    /// deletes nothing the lambda kept. Allowing may give its data other room
+    /// at once (<see cref="Meta.ILambdaHosting.ChangeDataLimitAsync"/>).
+    /// </remarks>
+    /// <param name="dataBytes">Allowing, the room its data may take from now on - its database and its workspace together; nothing leaves it as it is</param>
+    ValueTask<CapabilityGrantInfo> DecideAsync(string privateKey, string capability, bool allow, string? note, long? dataBytes = null,
+                                               CancellationToken cancellation = default);
 
     /// <summary>
     /// The lambdas that asked for a capability and wait, the longest waiting
-    /// first, then those the operator allowed one, the newest first.
+    /// first, then what the operator decided for one - allowed or declined -
+    /// the newest first, to be looked at again.
     /// </summary>
     /// <param name="capability">Only those of this capability, or of every one</param>
     ValueTask<IReadOnlyList<CapabilityGrantListing>> ListAsync(string? capability = null, CancellationToken cancellation = default);

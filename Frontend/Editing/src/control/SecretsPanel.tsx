@@ -105,10 +105,11 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
   const full = stored.length >= listing.limit;
   const deleting = stored.find((s) => s.name === removing) ?? null;
 
-  // off in the full view is said by the switch above, and a draft's copy is
-  // never off on its own; what is left to say is what the code would read
+  // off in the full view is the capabilities' to say and to switch, and a
+  // draft's copy is never off on its own; what is left to say is what the
+  // code would read
   if (!listing.enabled && !simple) {
-    // the switch above says they are off; nothing more to say unless the code wants some
+    // nothing more to say unless the code wants some
     if (listing.used.length === 0 && !feature) {
       return null;
     }
@@ -122,21 +123,10 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
             {listing.used.length > 0 ? said.offWanted(<Names names={listing.used} />) : said.offText}
           </p>
         </div>
-        {!readOnly && !feature && (
-          <button
-            type="button"
-            className="btn-primary !px-4 !py-1.5 text-[13px]"
-            onClick={async () => {
-              try {
-                await api.enableCapability(control.privateKey, 'secrets');
-                toast(t.data.kinds.secrets.switchedOn, 'success');
-                await Promise.all([onChanged(), control.refresh()]);
-              } catch (error) {
-                toast(error instanceof ApiError ? error.message : t.data.switchFailed, 'error');
-              }
-            }}
-          >
-            {said.switchOn}
+        {/* switched on where every capability is, not here: this is what it holds */}
+        {!feature && (
+          <button type="button" className="btn-ghost !px-3 !py-1.5 text-[13px]" onClick={control.openCapabilities}>
+            {t.capabilities.openCapabilities}
           </button>
         )}
       </div>

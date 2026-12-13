@@ -24,6 +24,12 @@ public interface IDataService
     ValueTask<IReadOnlyList<DataStoreInfo>> ListAsync(string privateKey, string? feature = null, CancellationToken cancellation = default);
 
     /// <summary>
+    /// Whether each capability keeping data is switched on for a lambda, by
+    /// its id - without measuring what it holds.
+    /// </summary>
+    ValueTask<IReadOnlyDictionary<string, bool>> SwitchedOnAsync(long lambdaId, CancellationToken cancellation = default);
+
+    /// <summary>
     /// One capability keeping data, as the lambda has it.
     /// </summary>
     ValueTask<DataStoreInfo> GetAsync(string privateKey, string kind, CancellationToken cancellation = default);

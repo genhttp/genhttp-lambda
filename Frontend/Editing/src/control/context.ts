@@ -44,6 +44,11 @@ export interface Control {
    */
   openData: (kind: DataKind, set?: string) => void;
   /**
+   * Opens what the lambda may use - its capabilities, which are the
+   * lambda's alone, so a feature leads there too.
+   */
+  openCapabilities: () => void;
+  /**
    * Asks for a new feature, starting from a version - the newest when none is
    * named - and holding the files given instead of that version's, if any.
    */

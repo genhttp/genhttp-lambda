@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
@@ -8,6 +10,7 @@ using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Settings;
+using GenHTTP.Lambda.Services.Workspace;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -247,6 +250,39 @@ public sealed class LambdaHosting(IDbContextFactory<LambdaDbContext> databases, 
 
             logger.LogInformation("Changed tier of lambda {Lambda} #{LambdaId} from {Previous} to {Tier}",
                                   lambda.PublicKey, lambda.Id, previous, tier);
+        }
+
+        return await describer.DescribeAsync(database, lambda, CancellationToken.None);
+    }
+
+    public async ValueTask<LambdaInfo> ChangeDataLimitAsync(string privateKey, long? bytes, CancellationToken cancellation = default)
+    {
+        if (bytes < WorkspaceLimits.Block)
+        {
+            throw LambdaException.Invalid($"The data of a lambda needs room for at least one block of {WorkspaceLimits.Block} bytes.");
+        }
+
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        var lambda = await LambdaGuard.RequireAsync(database, privateKey, cancellation);
+
+        if (limits.PolicyOf(lambda.Tier).ReadOnly)
+        {
+            throw LambdaException.Forbidden($"'{lambda.PublicKey}' is a demo, which the installation keeps: it has the room its tier gives it.");
+        }
+
+        if (lambda.DataBytes != bytes)
+        {
+            lambda.DataBytes = bytes;
+            lambda.Modified = DateTime.UtcNow;
+
+            await database.SaveChangesAsync(cancellation);
+
+            // from the next connection and the next write on, as a tier moving
+            databaseVault.Invalidate(lambda.Id);
+
+            logger.LogInformation("Changed data limit of lambda {Lambda} #{LambdaId} to {Bytes}", lambda.PublicKey, lambda.Id,
+                                  bytes?.ToString(CultureInfo.InvariantCulture) ?? "(its tier's)");
         }
 
         return await describer.DescribeAsync(database, lambda, CancellationToken.None);

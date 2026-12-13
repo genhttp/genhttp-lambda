@@ -7,7 +7,6 @@ using GenHTTP.Lambda.Services.Blocking;
 using GenHTTP.Lambda.Services.Branding;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Census;
-using GenHTTP.Lambda.Services.Connectivity;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Deployment;
@@ -97,7 +96,6 @@ internal static class PlatformServices
         services.AddSingleton<LambdaRateLimiter>();
         services.AddSingleton<AddressBlocks>();
         services.AddSingleton<IAddressBlocks>(provider => provider.GetRequiredService<AddressBlocks>());
-        services.AddSingleton<IConnectivityService, ConnectivityService>();
 
         return services;
     }

@@ -17,47 +17,23 @@ export const data: EditorMessages['data'] = {
   kinds: {
     database: {
       name: 'データベース',
-      what: '構造化された記録を保存する専用データベースです。Database.GetConnectionAsync()でアクセスします。',
       count: (items) => `${items}個のテーブル`,
-      confirmOff: 'データベースをオフにしますか？',
-      switchedOn: 'データベースを有効にしました（空の状態）。lambdaは次のリクエストからアクセスできます。',
-      switchedOff: 'データベースをオフにし、すべてのテーブルを削除しました。',
     },
     workspace: {
       name: 'ワークスペース',
-      what: 'アップロード、エクスポート、実行時に生成されるファイル用の書き込み可能なストレージです。',
       count: (items) => `${items}個のファイル`,
-      confirmOff: 'ワークスペースをオフにしますか？',
-      switchedOn: 'ワークスペースを有効にしました。lambdaは次のリクエストから利用できます。',
-      switchedOff: 'ワークスペースをオフにし、保存されていたすべてのファイルを削除しました。',
     },
     secrets: {
       name: 'シークレット',
-      what: '名前で参照できる暗号化済みのAPIキー、パスワード、トークンです。保存した値は、あなたにもエージェントにも二度と表示されません。',
       count: (items) => `${items}件のシークレット`,
-      confirmOff: 'シークレットをオフにしますか？',
-      switchedOn: 'シークレットを有効にしました。コードに必要な値を追加してください。',
-      switchedOff: 'シークレットをオフにし、すべての値を削除しました。',
     },
   },
-  on: 'オン',
-  off: 'オフ',
-  byDefault: '最初からオン',
-  offText: '現在オフになっています。データは保存されておらず、アクセスするコードは有効にするまで失敗します。',
-  switchLabel: (name) => `${name}のオン・オフを切り替え`,
-  confirmText: (what) => `保存されているすべてのデータ（${what}）は完全に削除されます。この操作は元に戻せません。`,
-  confirmEmpty: '現在空のため、データは失われません。',
-  inUse: '現在オンラインのバージョンがこのストレージを使用しているため、再びオンにするまで失敗します。',
-  deleteAndOff: 'オフにして削除',
-  keep: 'キャンセル',
-  switchFailed: '設定を更新できませんでした。',
   readFailed: 'データを読み込めませんでした。',
   demo: '読み取り専用のデモデータです。',
   contents: 'ワークスペースのファイル',
   browse: 'ファイル',
   offBrowse: 'ワークスペースがオフのため、ファイルは保存されていません。',
   missingDot: 'コードが必要とするシークレットが設定されていません',
-  offDot: 'コードがこのストレージを必要としていますが、現在オフになっています',
 
   database: {
     contents: 'テーブル',
@@ -68,7 +44,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'データベースはオフです',
     offText: 'データベースを有効にすると、Entity Framework CoreやSQLを使って構造化された記録を保存できます。',
     offWanted: 'コードがデータベースを使用していますが、現在オフになっています。有効にするまでデータベースへの呼び出しは失敗します。',
-    switchOn: 'データベースを有効にする',
     howTo: 'コードでの使い方',
     howToText: (code) => (
       <>
@@ -175,7 +150,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'シークレットはオフです',
     offText: 'シークレットを有効にすると、コードだけが読み取れる暗号化済みのAPIキーやパスワードを保存できます。',
     offWanted: (names) => <>コードが{names}を参照しています。設定するにはシークレットを有効にしてください。</>,
-    switchOn: 'シークレットを有効にする',
     readFailed: 'シークレットを読み込めませんでした。',
   },
 

@@ -17,47 +17,23 @@ export const data: EditorMessages['data'] = {
   kinds: {
     database: {
       name: 'Veritabanı',
-      what: 'Database.GetConnectionAsync() üzerinden erişilen, yapılandırılmış kayıtlar için özel veritabanı.',
       count: (items) => `${items} tablo`,
-      confirmOff: 'Veritabanı kapatılsın mı?',
-      switchedOn: 'Veritabanı etkinleştirildi (boş). Lambdanız bir sonraki istekte erişebilecek.',
-      switchedOff: 'Veritabanı kapatıldı ve tüm tablolar silindi.',
     },
     workspace: {
       name: 'Çalışma alanı',
-      what: 'Yüklemeler, dışa aktarımlar ve çalışma zamanında oluşturulan dosyalar için yazılabilir dosya depolama alanı.',
       count: (items) => `${items} dosya`,
-      confirmOff: 'Çalışma alanı kapatılsın mı?',
-      switchedOn: 'Çalışma alanı etkinleştirildi. Lambdanız bir sonraki istekten itibaren kullanabilir.',
-      switchedOff: 'Çalışma alanı kapatıldı ve depolanan tüm dosyalar silindi.',
     },
     secrets: {
       name: 'Gizli değerler',
-      what: 'Adıyla okunan şifrelenmiş API anahtarları, parolalar ve token’lar. Kaydedilen değerler bir daha ne size ne de ajanlara gösterilir.',
       count: (items) => `${items} gizli değer`,
-      confirmOff: 'Gizli değerler kapatılsın mı?',
-      switchedOn: 'Gizli değerler etkinleştirildi. Kodunuzun ihtiyaç duyduğu değerleri ekleyin.',
-      switchedOff: 'Gizli değerler kapatıldı ve tüm değerler silindi.',
     },
   },
-  on: 'Açık',
-  off: 'Kapalı',
-  byDefault: 'Varsayılan olarak açık',
-  offText: 'Şu anda kapalı. Hiçbir veri saklanmıyor ve etkinleştirilene kadar buraya erişen tüm kodlar hata verir.',
-  switchLabel: (name) => `${name} ayarını aç/kapat`,
-  confirmText: (what) => `Depolanan tüm veriler (${what}) kalıcı olarak silinir. Bu işlem geri alınamaz.`,
-  confirmEmpty: 'Şu anda boş olduğu için hiçbir veri kaybolmaz.',
-  inUse: 'Şu anda yayında olan sürüm bu depolama alanını kullanıyor; yeniden açılana kadar hata verir.',
-  deleteAndOff: 'Kapat ve sil',
-  keep: 'İptal',
-  switchFailed: 'Bu ayar güncellenemedi.',
   readFailed: 'Veriler yüklenemedi.',
   demo: 'Salt okunur demo verileri.',
   contents: 'Çalışma alanı dosyaları',
   browse: 'Dosyalar',
   offBrowse: 'Çalışma alanı kapalı; depolanan dosya yok.',
   missingDot: 'Kod, ayarlanmamış bir gizli değer gerektiriyor',
-  offDot: 'Kod, şu anda kapalı olan bu depolama alanını gerektiriyor',
 
   database: {
     contents: 'Tablolar',
@@ -68,7 +44,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Veritabanı kapalı',
     offText: 'Entity Framework Core veya SQL kullanarak yapılandırılmış kayıtları saklamak için veritabanını etkinleştirin.',
     offWanted: 'Kodunuz şu anda kapalı olan veritabanını kullanıyor. Siz etkinleştirene kadar veritabanı çağrıları başarısız olur.',
-    switchOn: 'Veritabanını etkinleştir',
     howTo: 'Kodda kullanım',
     howToText: (code) => (
       <>
@@ -176,7 +151,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Gizli değerler kapalı',
     offText: 'Yalnızca kodunuzun okuyabileceği şifrelenmiş API anahtarlarını ve parolaları saklamak için gizli değerleri etkinleştirin.',
     offWanted: (names) => <>Kodunuz {names} kullanıyor. Bunları yapılandırmak için gizli değerleri etkinleştirin.</>,
-    switchOn: 'Gizli değerleri etkinleştir',
     readFailed: 'Gizli değerler yüklenemedi.',
   },
 

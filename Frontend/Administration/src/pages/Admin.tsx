@@ -8,8 +8,8 @@ import { PhoneNav, SideNav, type NavEntry, type NavGroup } from '@genhttp-lambda
 import { AgentSection } from '../console/AgentSection';
 import { BlocksSection } from '../console/BlocksSection';
 import { BrandingSection } from '../console/BrandingSection';
+import { CapabilitiesSection } from '../console/CapabilitiesSection';
 import { diskState, type Access } from '../console/context';
-import { ConnectivitySection } from '../console/ConnectivitySection';
 import { DashboardSection } from '../console/DashboardSection';
 import { GuideSection } from '../console/GuideSection';
 import { IntegrationsSection } from '../console/IntegrationsSection';
@@ -18,6 +18,7 @@ import { LambdasSection } from '../console/LambdasSection';
 import { LimitsSection } from '../console/LimitsSection';
 import { LogSection } from '../console/LogSection';
 import { QuietHoursSection } from '../console/QuietHoursSection';
+import { RequestsSection } from '../console/RequestsSection';
 import { ServerSection } from '../console/ServerSection';
 import { SettingsSection } from '../console/SettingsSection';
 import { SharedFilesSection } from '../console/SharedFilesSection';
@@ -28,18 +29,21 @@ import { usePageMeta } from '@genhttp-lambda/kit/meta';
 import { askPlatform } from '@genhttp-lambda/kit/site';
 import type { Theme } from '@genhttp-lambda/kit/theme';
 
-type SectionId = 'dashboard' | 'statistics' | 'lambdas' | 'connectivity' | 'blocks' | 'server' | 'storage' | 'log' | 'settings' | 'limits' | 'branding' | 'shared'
-  | 'integrations' | 'usage' | 'quiet' | 'guide' | 'agent';
+type SectionId = 'dashboard' | 'statistics' | 'lambdas' | 'requests' | 'blocks' | 'server' | 'storage' | 'log' | 'settings' | 'limits' | 'capabilities' | 'branding'
+  | 'shared' | 'integrations' | 'usage' | 'quiet' | 'guide' | 'agent';
+
+/** Sections that were renamed or folded into another, by their old address. */
+const MOVED: Record<string, SectionId> = { connectivity: 'requests' };
 
 /*
  * The sections in groups, as the editor has them, because a dozen in one
  * list is a list nobody reads. The dashboard first, under no heading: what
  * waits and how the installation is doing, where the operator starts. Then
- * the lambdas - counted, and every one of them. Then what keeps the
- * installation safe from what runs on it: the lambdas that ask to connect
- * out, and the addresses refused. Then how the machine is doing: the
- * process, the room on its volume, and what it logs. Last, the platform
- * itself: the name, the logo, the colours and the fonts of its pages, where
+ * the lambdas - counted, every one of them, and what they ask for. Then
+ * what keeps the installation safe from what runs on it: the addresses
+ * refused. Then how the machine is doing: the process, the room on its
+ * volume, and what it logs. Last, the platform itself: what lambdas may use
+ * beyond their code, by tier; the name, the logo, the colours and the fonts of its pages, where
  * its host lets the operator choose them; the files shared across it, which
  * they and the guide use; the guide agents read first with the operator's own
  * rules in it; the build agent - whether it builds and changes apps, and on which
@@ -55,9 +59,9 @@ const GROUPS: { id: string; label: string | null; sections: { id: SectionId; lab
   { id: 'lambdas', label: 'Lambdas', sections: [
     { id: 'statistics', label: 'Statistics', note: 'Counts by state, tier, and enabled features' },
     { id: 'lambdas', label: 'All lambdas', note: 'Browse, filter, and inspect every lambda' },
+    { id: 'requests', label: 'Requests', note: 'Capabilities lambdas ask for, and your decisions' },
   ] },
   { id: 'security', label: 'Security', sections: [
-    { id: 'connectivity', label: 'Connectivity', note: 'Outbound network access requests from lambdas' },
     { id: 'blocks', label: 'Blocked addresses', note: 'IP ranges blocked site-wide for two weeks' },
   ] },
   { id: 'performance', label: 'Performance', sections: [
@@ -66,6 +70,7 @@ const GROUPS: { id: string; label: string | null; sections: { id: SectionId; lab
     { id: 'log', label: 'Log', note: 'Live server and lambda log stream' },
   ] },
   { id: 'platform', label: 'Platform', sections: [
+    { id: 'capabilities', label: 'Capabilities', note: 'What lambdas may use beyond their code, by tier' },
     { id: 'branding', label: 'Branding', note: 'Site name, logo, colors, and fonts' },
     { id: 'shared', label: 'Shared files', note: 'Fonts, images, and static files for branding, guides, and apps' },
     { id: 'guide', label: 'Guide', note: 'Platform guide for agents with your custom rules' },
@@ -100,7 +105,7 @@ export function Admin({ theme }: { theme: Theme }) {
 
   const [segment, detail] = rest.split('/');
   // the server's figures were what the panel opened on, before there was a dashboard
-  const section: SectionId = SECTIONS.find((s) => s.id === segment)?.id ?? 'dashboard';
+  const section: SectionId = SECTIONS.find((s) => s.id === segment)?.id ?? MOVED[segment] ?? 'dashboard';
 
   const [token, setToken] = useAdminToken();
   const [refused, setRefused] = useState(false);
@@ -233,8 +238,10 @@ export function Admin({ theme }: { theme: Theme }) {
             <LambdasSection access={access} />
           ) : section === 'statistics' ? (
             <StatisticsSection access={access} />
-          ) : section === 'connectivity' ? (
-            <ConnectivitySection access={access} />
+          ) : section === 'requests' ? (
+            <RequestsSection access={access} />
+          ) : section === 'capabilities' ? (
+            <CapabilitiesSection access={access} />
           ) : section === 'blocks' ? (
             <BlocksSection access={access} />
           ) : section === 'server' ? (
@@ -282,9 +289,9 @@ function mark(id: SectionId, overview: AdminOverview | null): Pick<NavEntry, 'ma
   const { attention, failing } = overview;
 
   switch (id) {
-    case 'connectivity':
-      return attention.connectivityWaiting > 0
-        ? { calls: 'wanted', marker: <Count tone="wanted" title={`${attention.connectivityWaiting} pending approval`}>{attention.connectivityWaiting}</Count> }
+    case 'requests':
+      return attention.requestsWaiting > 0
+        ? { calls: 'wanted', marker: <Count tone="wanted" title={`${attention.requestsWaiting} pending approval`}>{attention.requestsWaiting}</Count> }
         : {};
     case 'blocks':
       return attention.youAreBlocked

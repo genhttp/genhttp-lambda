@@ -28,9 +28,9 @@ question, a setting or a change.
   owner's message names it.
 - **A run may ask back, wait and go on.** A question ends a run; the next
   message answers it (`continues`). What the app waits for after a run and
-  whom (`waitsFor`: the operator's connectivity, keys to enter) is read from
-  the lambda, and the run goes on with a button, nothing retyped - as does one
-  cut short.
+  whom (`waitsFor`: the operator's permission for a capability, keys to
+  enter) is read from the lambda, and the run goes on with a button, nothing
+  retyped - as does one cut short.
 - **Simple, not the editor.** Above the conversation only what waits for the
   owner (an app offline, keys its code waits for - entered there through the
   REST API, never the agent - a draft to try, a block); under an answer: open

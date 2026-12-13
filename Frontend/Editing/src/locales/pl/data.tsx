@@ -18,47 +18,23 @@ export const data: EditorMessages['data'] = {
   kinds: {
     database: {
       name: 'Baza danych',
-      what: 'Dedykowana baza danych na uporządkowane wpisy, dostępna przez Database.GetConnectionAsync().',
       count: (items) => counted(items, 'tabela', 'tabele', 'tabel'),
-      confirmOff: 'Wyłączyć bazę danych?',
-      switchedOn: 'Baza danych włączona (pusta). Twoja lambda uzyska do niej dostęp przy następnym żądaniu.',
-      switchedOff: 'Baza danych wyłączona, a wszystkie tabele zostały usunięte.',
     },
     workspace: {
       name: 'Obszar roboczy',
-      what: 'Przestrzeń na pliki z prawem zapisu – dla przesłanych plików, eksportów i plików generowanych podczas działania.',
       count: (items) => `${items} ${items === 1 ? 'plik' : [2, 3, 4].includes(items % 10) && ![12, 13, 14].includes(items % 100) ? 'pliki' : 'plików'}`,
-      confirmOff: 'Wyłączyć przestrzeń roboczą?',
-      switchedOn: 'Przestrzeń robocza włączona. Twoja lambda może z niej korzystać od następnego żądania.',
-      switchedOff: 'Przestrzeń robocza wyłączona, a wszystkie zapisane pliki zostały usunięte.',
     },
     secrets: {
       name: 'Sekrety',
-      what: 'Zaszyfrowane klucze API, hasła i tokeny odczytywane po nazwie. Zapisane wartości nigdy nie są już pokazywane – ani tobie, ani agentom.',
       count: (items) => `${items} ${items === 1 ? 'sekret' : [2, 3, 4].includes(items % 10) && ![12, 13, 14].includes(items % 100) ? 'sekrety' : 'sekretów'}`,
-      confirmOff: 'Wyłączyć sekrety?',
-      switchedOn: 'Sekrety włączone. Dodaj wartości wymagane przez twój kod.',
-      switchedOff: 'Sekrety wyłączone, a wszystkie wartości zostały usunięte.',
     },
   },
-  on: 'Włączone',
-  off: 'Wyłączone',
-  byDefault: 'Domyślnie włączone',
-  offText: 'Obecnie wyłączone. Żadne dane nie są przechowywane, a kod próbujący z nich skorzystać nie zadziała, dopóki nie zostaną włączone.',
-  switchLabel: (name) => `Przełącz: ${name}`,
-  confirmText: (what) => `Wszystkie zapisane dane (${what}) zostaną trwale usunięte. Tego nie da się cofnąć.`,
-  confirmEmpty: 'Nie zawiera obecnie żadnych danych, więc nic nie przepadnie.',
-  inUse: 'Obecnie działająca online wersja korzysta z tej pamięci i przestanie działać, dopóki nie włączysz jej z powrotem.',
-  deleteAndOff: 'Wyłącz i usuń',
-  keep: 'Anuluj',
-  switchFailed: 'Nie udało się zmienić tego ustawienia.',
   readFailed: 'Nie udało się wczytać danych.',
   demo: 'Dane demonstracyjne (tylko do odczytu).',
   contents: 'Pliki w przestrzeni roboczej',
   browse: 'Pliki',
   offBrowse: 'Przestrzeń robocza jest wyłączona; żadne pliki nie są przechowywane.',
   missingDot: 'Kod wymaga sekretu, który nie jest ustawiony',
-  offDot: 'Kod wymaga tej pamięci, która jest obecnie wyłączona',
 
   database: {
     contents: 'Tabele',
@@ -69,7 +45,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Baza danych jest wyłączona',
     offText: 'Włącz bazę danych, aby przechowywać uporządkowane wpisy za pomocą Entity Framework Core lub SQL.',
     offWanted: 'Twój kod korzysta z bazy danych, która jest obecnie wyłączona. Zapytania do bazy nie powiodą się, dopóki jej nie włączysz.',
-    switchOn: 'Włącz bazę danych',
     howTo: 'Użycie w kodzie',
     howToText: (code) => (
       <>
@@ -185,7 +160,6 @@ export const data: EditorMessages['data'] = {
     offTitle: 'Sekrety są wyłączone',
     offText: 'Włącz sekrety, aby przechowywać zaszyfrowane klucze API i hasła, które odczytać może tylko twój kod.',
     offWanted: (names) => <>Twój kod odwołuje się do {names}. Włącz sekrety, aby je skonfigurować.</>,
-    switchOn: 'Włącz sekrety',
     readFailed: 'Nie udało się wczytać sekretów.',
   },
 

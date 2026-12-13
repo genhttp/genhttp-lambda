@@ -44,8 +44,8 @@ public sealed record AdminLambda(
     bool DomainServed,
     [Summary("Since when it is blocked; absent while it is not")]
     DateTime? Blocked = null,
-    [Summary("Whether it may connect to other servers, and where its request for that stands")]
-    ConnectivityResponse? Connectivity = null,
+    [Summary("Which capabilities keeping no data it may use, and which it asked for")]
+    AdminCapabilityMarks? Capabilities = null,
     [Summary("Which of the platform's features it uses")]
     AdminLambdaUses? Uses = null,
     [Summary("When it was last visited, as the platform writes it down - at most hourly, so it may be behind `lastSeen`; absent if it never was")]
@@ -75,7 +75,7 @@ public sealed record AdminLambda(
             l.Domain,
             l.Domain != null && l.Policy.OwnDomain,
             l.Blocked,
-            ConnectivityResponse.Of(l.Connectivity),
+            l.Capabilities == null ? null : AdminCapabilityMarks.Of(l.Capabilities),
             l.Uses == null ? null : AdminLambdaUses.Of(l.Uses),
             l.Visited
         );

@@ -44,6 +44,6 @@ public sealed record LambdaResponse(
     DateTime? Blocked = null,
     [Summary("Why the operator blocked it, in their words, as the editor shows it to the owner. Absent while it is not blocked, and when they gave no reason.")]
     string? BlockReason = null,
-    [Summary("Whether its code may connect to other servers, and where the request for that stands. Without it, code that does is refused as it compiles; see `PUT /lambdas/{privateKey}/connectivity`.")]
-    ConnectivityResponse? Connectivity = null
+    [Summary("The room its data may take - its database and its workspace together, in bytes - where the operator gave it other than its tier does (`tierPolicy.dataBytes`); absent where the tier's holds. What it may use beyond its code is `GET /lambdas/{privateKey}/capabilities`.")]
+    long? DataBytes = null
 );

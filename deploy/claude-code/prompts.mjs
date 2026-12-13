@@ -389,8 +389,9 @@ const CHANGE_SETTINGS_BULLET = {
   discarding a draft they name (delete_feature), publishing the code for
   anybody to read (open_source; MIT unless they named another license). Do
   it, and nothing else. What no tool here does - a domain, the showcase,
-  switching anything off, entering the value of a key or password - is the
-  owner's to do in the editor: say so, and in which section.`,
+  switching anything off (Capabilities; What your app can do in the simple
+  view), entering the value of a key or password - is the owner's to do in
+  the editor: say so, and in which section.`,
   v2: `- A setting the tools can change: counting visits from now on (analytics
   with enable: true), switching on records, keys and passwords or saved
   files (enable_capability), asking the operator for what needs their
@@ -400,8 +401,9 @@ const CHANGE_SETTINGS_BULLET = {
   anybody to read (open_source; MIT unless they named another license). Do
   it, and nothing else. Listing it in the showcase (showcase) or how its editor opens
   (update_lambda) you do when they ask. What no tool here does - a domain,
-  switching anything off, entering the value of a key or password - is the
-  owner's to do in the editor: say so, and in which section.`
+  switching anything off (Capabilities; What your app can do in the simple
+  view), entering the value of a key or password - is the owner's to do in
+  the editor: say so, and in which section.`
 };
 
 const changeIntentSection = protocol2 => `Then work out what their message is, and do only that:
