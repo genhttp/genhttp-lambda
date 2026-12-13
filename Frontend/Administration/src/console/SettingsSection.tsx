@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { ApiError, refusedToken, api, type AdminSettings, type AdminSettingsChange, type OptimizationOverview } from '@genhttp-lambda/kit/api';
-
 import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Ago, Section } from '@genhttp-lambda/kit/ui/ui';

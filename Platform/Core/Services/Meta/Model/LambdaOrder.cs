@@ -19,6 +19,16 @@ public enum LambdaOrder
     Visited,
 
     /// <summary>By public key, alphabetically.</summary>
-    Key
+    Key,
+
+    /// <summary>
+    /// The one that answered the most requests since the server came up first;
+    /// counted in memory, so ranked by the operator's overview rather than by
+    /// the catalog (see <c>IOperatorOverview.ListAsync</c>).
+    /// </summary>
+    Requests,
+
+    /// <summary>The one that failed the most requests since the server came up first, ranked as <see cref="Requests"/> is.</summary>
+    Errors
 
 }

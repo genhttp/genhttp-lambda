@@ -2803,8 +2803,11 @@ for - a restart ends the run they were measuring - but it does mean a redeploy
 starts the graph over.
 
 It also lists what each lambda has served, busiest first - since the server
-came up, and over its last hour and day. Only the public key identifies one
-there - the editor key, the code and the visitors are not part of it. What
+came up, and over its last hour and day (`/api/v1/telemetry/lambdas`). Only the
+public key identifies one there - the editor key, the code and the visitors are
+not part of it. The panel draws the busiest and the most failing under
+**Statistics**, and orders **All lambdas** by them; the **Server** section stays
+with the machine. What
 happened on the platform per day - lambdas created, versions saved and put
 online, lambdas deleted - comes with it (`days`), and is drawn under
 **Statistics** rather than **Server**, being about the lambdas rather than
@@ -3430,7 +3433,7 @@ the token. Its sections are in groups down a sidebar, the editor's navigation
 |---------------|-----------------------|----------------------------------------------------------------------------|
 |               | **Dashboard**         | what waits for the operator - a request to connect, lambdas that failed in the last hour, the volume running out of room, their own address blocked, a usage report that did not arrive, data beyond its allowance - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
 | Lambdas       | **Statistics**        | the lambdas counted and drawn: by state, tier and view, which of the platform's features they use, where their versions came from, what people did per day, the busiest, the most failing, the largest and what expires this week - each leading to the lambdas it counts |
-|               | **All lambdas**       | every lambda, narrowed by a search and by tier, state (online, offline, blocked, expiring this week), the features it uses, its view and its age, in an order; the filters are in the address, so the dashboards link into it |
+|               | **All lambdas**       | every lambda, narrowed by a search and by tier, state (online, offline, blocked, expiring this week), the features it uses, its view and its age, in an order chosen from a list or by pressing a heading - its key, its requests or errors since the server came up, when it was visited or created; the filters and the order are in the address, so the dashboards link into it |
 | Security      | **Connectivity**      | the lambdas that ask to connect to other servers, and those allowed to (see [Connectivity](#connectivity)) |
 |               | **Blocked addresses** | the addresses refused, and lifting them (see [Blocking](#blocking))        |
 | Performance   | **Server**            | what the process is holding and what the engine is carrying (see [Telemetry](#telemetry)) |
@@ -3463,7 +3466,7 @@ The routes the panel draws its dashboards from:
 |------------------------------------------|-----------------------------------------------------------------------|
 | `GET /admin/overview`                    | the lambdas counted (the demos apart and in nothing else), what waits for a decision, the volume's size and free space, the newest lambdas and those that failed in the last hour |
 | `GET /admin/storage`, `POST /admin/storage/measure` | the volume, and what the data directory holds by part and by lambda as last measured; measures again at once |
-| `GET /admin/lambdas`                     | a page of lambdas (`search`, `tier`, `state`, `uses`, `view`, `created`, `sort`, `page`), each with which features it uses; the demos are left out unless `tier=Demo` or `demos=true` asks for them, so every count of the overview leads to a list of as many |
+| `GET /admin/lambdas`                     | a page of lambdas (`search`, `tier`, `state`, `uses`, `view`, `created`, `sort`, `page`), each with which features it uses; the demos are left out unless `tier=Demo` or `demos=true` asks for them, so every count of the overview leads to a list of as many. `sort` is `newest` (the default), `oldest`, `changed`, `visited`, `key`, `requests` or `errors`: the last two are counted in memory, so every lambda the filters left is ranked by its counter before the page is cut, the newest first among equals |
 | `GET /admin/lambdas/{publicKey}`         | one lambda in full: the owner's summary, what it uses, its showcase entry, published source and drafts beside its versions and deployments |
 | `GET /admin/integrations`                | what keeps the database, the files and the secrets, where the log goes, and the agent: each one's name, the assembly it is in, and where it keeps what it keeps - never a password, a key or a connection string |
 | `GET /admin/quiet-hours`                 | the installation's typical day: the requests of each hour in UTC, the quietest three, and whether enough was counted to know them |
@@ -3534,7 +3537,8 @@ other's content, and a host that leaves it out has no endpoint.
 | `list_shared_files`, `read_shared_file`, `write_shared_file`, `delete_shared_file` | **Shared files** - a text or an SVG as it is, anything else base64 encoded, which only suits what is small: whoever can make requests sends a font to the API |
 | `read_agent_settings`, `change_agent_settings` | **Build agent** |
 | `list_integrations`, `read_usage_report`, `read_quiet_hours`, `read_optimization` | **Integrations**, **Usage report**, **Quiet hours**, the databases' optimization |
-| `read_telemetry`, `list_activity`, `read_logs`, `list_callers` | **Server**, **Log** |
+| `read_telemetry`, `read_logs`, `list_callers` | **Server**, **Log** |
+| `list_activity` | **Statistics** (the busiest and the most failing), **All lambdas** (ordered by requests or errors) |
 | `customize_installation` | **Branding**, only where the host lets the operator brand the installation |
 
 Every action is the one the panel's API takes, through the same services and

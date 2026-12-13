@@ -55,7 +55,7 @@ public sealed class LambdaOperatorTools(IOperatorOverview overview, IOperatorLam
                                          [Summary("Only lambdas that use every one of these: database, workspace, secrets, analytics, showcase, source (published), domain, drafts (a feature open), connects (may connect to other servers), requested (asks to, and waits).")] List<string>? uses = null,
                                          [Summary("Only lambdas whose editor opens in this view."), AllowedValues(null, "simple", "full")] string? view = null,
                                          [Summary("Only lambdas created in the last this many days."), Range(1, 3650)] int? created = null,
-                                         [Summary("The order."), AllowedValues("newest", "oldest", "changed", "visited", "key")] string sort = "newest",
+                                         [Summary("The order: requests and errors the most since the server came up first."), AllowedValues("newest", "oldest", "changed", "visited", "key", "requests", "errors")] string sort = "newest",
                                          [Summary("Whether the installation's demos are listed with the rest.")] bool demos = false,
                                          [Summary("The page, counting from 1."), Range(1, 100_000)] int page = 1)
         => Refusing.Async(() => ListAsync(search, tier, state, uses, view, created, sort, demos, page));
@@ -156,17 +156,15 @@ public sealed class LambdaOperatorTools(IOperatorOverview overview, IOperatorLam
     {
         var query = LambdaQueryParser.Parse(search, tier, state, uses, view, created, sort, demos);
 
-        var result = await catalog.ListAsync(query, (page - 1) * PageSize, PageSize);
+        var result = await overview.ListAsync(query, (page - 1) * PageSize, PageSize);
 
         var pages = Math.Max(1, (result.Matched + PageSize - 1) / PageSize);
-
-        var enriched = overview.EnrichListing(result.Lambdas);
 
         logger.LogInformation("Listed lambdas page {Page} by operator", page);
 
         return new
         {
-            lambdas = enriched.Select(OperatorFormat.Describe).ToList(),
+            lambdas = result.Lambdas.Select(OperatorFormat.Describe).ToList(),
             matched = result.Matched,
             total = result.Total,
             online = result.Deployed,

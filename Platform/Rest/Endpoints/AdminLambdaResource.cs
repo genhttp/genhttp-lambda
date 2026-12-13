@@ -59,7 +59,8 @@ public sealed class AdminLambdaResource(IOperatorOverview overview, IOperatorLam
              for, with which of the platform's features each uses and
              what it has been doing since the server came up, which is counted in memory. Every filter narrows what the others
              left: `uses=database,showcase` lists the lambdas that use both. Only what the platform keeps narrows it - the requests
-             and errors are not filters, since they are counted in memory.
+             and errors are not filters, since they are counted in memory - but they order it: `sort=requests` ranks every lambda
+             the filters left by its requests before the page is cut.
              """)]
     [Response(ResponseStatus.BadRequest, "There is no such tier, state, feature, view or order.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
     [return: Summary("A page of lambdas")]
@@ -69,7 +70,7 @@ public sealed class AdminLambdaResource(IOperatorOverview overview, IOperatorLam
                                            [Summary("Only lambdas that use every one of these, separated by commas: `database`, `workspace`, `secrets`, `analytics`, `showcase`, `source` (published), `domain`, `drafts` (a feature open), `connects` (may connect to other servers) and `requested` (asks to, and waits)")] string? uses,
                                            [Summary("Only lambdas whose editor opens in this view: `simple` or `full`")] string? view,
                                            [Summary("Only lambdas created in the last this many days")] int? created,
-                                           [Summary("The order: `newest` (the default), `oldest`, `changed`, `visited` or `key`")] string? sort,
+                                           [Summary("The order: `newest` (the default), `oldest`, `changed`, `visited`, `key`, or `requests` or `errors` - the most since the server came up first")] string? sort,
                                            [Summary("Whether the installation's demos are listed and counted with the rest; they are left out unless this or `tier=Demo` asks for them, as the overview's counts leave them out")] bool demos = false,
                                            [Summary("The page, counting from 1")] int page = 1)
     {
@@ -77,13 +78,11 @@ public sealed class AdminLambdaResource(IOperatorOverview overview, IOperatorLam
 
         var query = LambdaQueryParser.Parse(search, tier, state, uses, view, created, sort, demos);
 
-        var result = await catalog.ListAsync(query, (wanted - 1) * PageSize, PageSize);
+        var result = await overview.ListAsync(query, (wanted - 1) * PageSize, PageSize);
 
         var pages = Math.Max(1, (result.Matched + PageSize - 1) / PageSize);
 
-        var enriched = overview.EnrichListing(result.Lambdas);
-
-        return new AdminListingResponse([.. enriched.Select(AdminLambda.Of)], result.Total, result.Deployed, result.Matched, Math.Min(wanted, pages), pages);
+        return new AdminListingResponse([.. result.Lambdas.Select(AdminLambda.Of)], result.Total, result.Deployed, result.Matched, Math.Min(wanted, pages), pages);
     }
 
     #endregion

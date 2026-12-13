@@ -372,6 +372,10 @@ public sealed class OperatorMcpTests
         Assert.AreEqual("shop", narrowed["lambdas"]![0]!["publicKey"]!.GetValue<string>(), "every filter the panel has");
         Assert.AreEqual(1, narrowed["matched"]!.GetValue<int>());
 
+        var busiest = await CallAsync(fixture, "list_lambdas", new JsonObject { ["sort"] = "requests" });
+
+        Assert.AreEqual(1, busiest["matched"]!.GetValue<int>(), "ordered by what is counted in memory, as the panel orders it");
+
         var other = await CallAsync(fixture, "list_lambdas", new JsonObject { ["tier"] = "Sandbox" });
 
         Assert.AreEqual(0, other["matched"]!.GetValue<int>());

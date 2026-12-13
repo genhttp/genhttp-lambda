@@ -217,6 +217,13 @@ public sealed class AdminTests
         CollectionAssert.AreEqual(new[] { "keeping", "online", "plain" }, await Listed("sort=key"));
         CollectionAssert.AreEqual(new[] { "online", "keeping", "plain" }, await Listed("sort=oldest"));
 
+        // what is counted in memory orders it too, every lambda the filters
+        // left ranked before the page is cut: the one that was called first,
+        // the newest first among the rest
+        CollectionAssert.AreEqual(new[] { "online", "plain", "keeping" }, await Listed("sort=requests"), "the one with the most requests first");
+        CollectionAssert.AreEqual(new[] { "plain", "keeping", "online" }, await Listed("sort=errors"), "nothing failed, so the newest first");
+        CollectionAssert.AreEqual(new[] { "plain", "keeping" }, await Listed("sort=requests&state=offline"), "ranked within what the filters left");
+
         foreach (var query in new[] { "state=sleeping", "uses=database,magic", "sort=price", "view=2" })
         {
             using var refused = await fixture.GetAsOperatorAsync($"/api/v1/admin/lambdas?{query}");
