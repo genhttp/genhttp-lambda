@@ -17,8 +17,9 @@ entering a key switches secrets on.
 - **Files are browsed alike (open)** - the code, the tests, the
   documentation and the workspace, with `control/FileBrowser.tsx`: a tree
   beside the file open, folders first and closed until they hold what is
-  open **(owner)**; Markdown opens as its page, with a switch to its source
-  **(owner)**. Tests and
+  open **(owner)**; Markdown switches between its source and its page
+  **(owner)** - Code opens it as written, the documentation and the tests
+  as it reads. Tests and
   Docs open on their expected pages, which are pinned first and shown as
   missing where there is none.
 - **Two versions are compared in a view of their own (owner)** (Versions,
