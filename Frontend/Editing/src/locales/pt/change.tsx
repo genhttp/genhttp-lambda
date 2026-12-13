@@ -26,11 +26,6 @@ export const change: EditorMessages['change'] = {
     `Limite diário atingido. Você poderá enviar novos pedidos a partir ${time.startsWith('01') ? 'da' : 'das'} ${time}.`,
   ideas: ['Melhorar o visual no celular', 'Adicione um modo escuro', 'Deixar o visual mais refinado'],
   fixLog: 'Corrija os erros do log',
-  how: [
-    { title: 'Lê o contexto atual', text: 'Analisa o seu código e as notas de mudanças anteriores para que tudo o que já funciona continue funcionando.' },
-    { title: 'Testa em um rascunho', text: 'Trabalha em uma cópia de prévia separada para não afetar quem está acessando o app.' },
-    { title: 'Publica com segurança', text: 'Coloca no ar o que está funcionando ou salva um rascunho para revisão, com retorno à versão anterior em um clique.' },
-  ],
   asked: 'Você pediu',
   goesOnline: 'vai para o ar ao terminar',
   review: 'salvo como rascunho para revisar',

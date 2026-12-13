@@ -26,11 +26,6 @@ export const change: EditorMessages['change'] = {
     `Límite diario alcanzado. Podrás enviar más solicitudes a partir de ${time.startsWith('01') ? 'la' : 'las'} ${time}.`,
   ideas: ['Mejora el diseño para móvil', 'Añade un modo oscuro', 'Pule el diseño visual'],
   fixLog: 'Corrige los errores de los logs',
-  how: [
-    { title: 'Analiza el contexto actual', text: 'Revisa el código y las notas de cambios anteriores para que todo lo existente siga funcionando.' },
-    { title: 'Prueba en un borrador', text: 'Trabaja en una copia de vista previa aparte para no interrumpir a tus visitantes.' },
-    { title: 'Publica con seguridad', text: 'Pone en línea los cambios que funcionan o guarda un borrador para revisarlo; siempre puedes volver atrás con un clic.' },
-  ],
   asked: 'Tu solicitud',
   goesOnline: 'se pone en línea al terminar',
   review: 'guardado como borrador para revisar',

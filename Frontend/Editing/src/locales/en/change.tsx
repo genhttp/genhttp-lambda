@@ -30,11 +30,6 @@ export const change = {
   noneLeft: (time: string) => `Daily limit reached. You can send more requests starting at ${time}.`,
   ideas: ['Improve the mobile layout', 'Add a dark mode', 'Polish the visual design'],
   fixLog: 'Fix the errors in the log',
-  how: [
-    { title: 'Reads current context', text: 'Reviews your code and past change notes so existing features keep working.' },
-    { title: 'Tests in a draft', text: 'Works in a separate preview copy so live visitors aren’t disrupted.' },
-    { title: 'Publishes safely', text: 'Puts working changes online or saves a draft for review, with one-click rollback.' },
-  ],
   asked: 'You requested',
   goesOnline: 'goes online when done',
   review: 'saved as a draft to review',

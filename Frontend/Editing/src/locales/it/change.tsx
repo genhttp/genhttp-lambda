@@ -27,20 +27,6 @@ export const change: EditorMessages['change'] = {
   noneLeft: (time) => `Limite giornaliero raggiunto. Potrai inviare altre richieste dalle ${time}.`,
   ideas: ['Migliora la visualizzazione su smartphone', 'Aggiungi una modalità scura', 'Rifinisci l’aspetto grafico'],
   fixLog: 'Correggi gli errori nel log',
-  how: [
-    {
-      title: 'Esamina il contesto attuale',
-      text: 'Controlla il codice e le note delle modifiche precedenti così ciò che già funziona continua a funzionare.',
-    },
-    {
-      title: 'Prova in una bozza',
-      text: 'Lavora in una copia di anteprima separata, senza disturbare chi visita la tua app.',
-    },
-    {
-      title: 'Pubblica in sicurezza',
-      text: 'Mette online le modifiche funzionanti o salva una bozza da controllare, con ripristino in un clic.',
-    },
-  ],
   asked: 'Hai richiesto',
   goesOnline: 'va online a lavoro finito',
   review: 'salvata come bozza da controllare',

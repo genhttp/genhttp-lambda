@@ -5,7 +5,7 @@ import { AgentChoice, useAgentChoice } from '../components/AgentChoice';
 import { useAttachments } from '../components/useAttachments';
 import { useLanguage, useT } from '../i18n';
 import { Link } from '../i18n/links';
-import { Composer } from './Composer';
+import { Composer } from '../agent/Composer';
 import { Asked, BuildAnswer, type Following } from './Turns';
 import { keepTurn, pend, pendingOf, remember, saidIn, useWorkspace, type KnownApp, type Turn } from './store';
 
@@ -290,13 +290,9 @@ export function NewApp({
 
   const choosing = choice.options.some((option) => option.values.length > 1);
 
-  const footer =
-    choosing || allowance ? (
-      <>
-        <AgentChoice choice={choice} />
-        {allowance && <span className="ml-auto tabular-nums">{words.left(allowance.left, allowance.perDay)}</span>}
-      </>
-    ) : undefined;
+  // in the bar of the box: the options of a run beside the paper clip, how many are left before the button
+  const controls = choosing ? <AgentChoice choice={choice} /> : undefined;
+  const aside = allowance ? <span className="tabular-nums text-xs">{words.left(allowance.left, allowance.perDay)}</span> : undefined;
 
   /* ---------------------------------------------- before anything was asked */
 
@@ -318,7 +314,8 @@ export function NewApp({
                 busy={sending}
                 large
                 field={field}
-                footer={footer}
+                controls={controls}
+                aside={aside}
                 attachments={offer?.attachments ? attachments : null}
               />
 
@@ -396,7 +393,8 @@ export function NewApp({
             onStop={offer?.cancels === false ? undefined : stop}
             disabled={!offered}
             field={field}
-            footer={footer}
+            controls={controls}
+            aside={aside}
             attachments={offer?.attachments ? attachments : null}
           />
         </div>
