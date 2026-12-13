@@ -29,9 +29,8 @@ public sealed class WorkspaceVault(IFileProvider files) : IWorkspaceVault
 
     #region Functionality
 
-    public ILambdaWorkspace Bind(long lambdaId, long? featureId, Func<CancellationToken, ValueTask<long>> room, Func<CancellationToken, ValueTask<long>> beside,
-                                 bool enabled = true)
-        => new LambdaWorkspace(files, this, new DataScope(lambdaId, featureId), room, beside, enabled);
+    public ILambdaWorkspace Bind(long lambdaId, long? featureId, Func<CancellationToken, ValueTask<long>> room, Func<CancellationToken, ValueTask<long>> beside)
+        => new LambdaWorkspace(files, this, new DataScope(lambdaId, featureId), room, beside);
 
     public ValueTask<long> SizeOfAsync(long lambdaId, long? featureId, CancellationToken cancellation = default)
     {

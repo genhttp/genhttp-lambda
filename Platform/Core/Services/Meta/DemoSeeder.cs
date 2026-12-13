@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Deployment.Model;
@@ -237,15 +238,15 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
 
         var id = await database.Lambdas.Where(l => l.PublicKey == demo.Key).Select(l => l.Id).FirstAsync(cancellation);
 
-        var store = await database.DataStores.FirstOrDefaultAsync(s => s.LambdaId == id && s.Kind == DataKinds.SecretsId, cancellation);
+        var store = await database.CapabilityActivations.FirstOrDefaultAsync(s => s.LambdaId == id && s.Capability == DataKinds.SecretsId, cancellation);
 
         if (store == null)
         {
-            database.DataStores.Add(new DataStoreEntity { LambdaId = id, Kind = DataKinds.SecretsId, Enabled = true, Changed = DateTime.UtcNow });
+            database.CapabilityActivations.Add(new CapabilityActivationEntity { LambdaId = id, Capability = DataKinds.SecretsId, Active = true, Changed = DateTime.UtcNow });
         }
-        else if (!store.Enabled)
+        else if (!store.Active)
         {
-            store.Enabled = true;
+            store.Active = true;
             store.Changed = DateTime.UtcNow;
         }
 
@@ -282,9 +283,9 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
 
         var id = await database.Lambdas.Where(l => l.PublicKey == demo.Key).Select(l => l.Id).FirstAsync(cancellation);
 
-        var store = await database.DataStores.FirstOrDefaultAsync(s => s.LambdaId == id && s.Kind == DataKinds.DatabaseId, cancellation);
+        var store = await database.CapabilityActivations.FirstOrDefaultAsync(s => s.LambdaId == id && s.Capability == DataKinds.DatabaseId, cancellation);
 
-        if (store is { Enabled: true } && await stores.ExistsAsync(id, cancellation))
+        if (store is { Active: true } && await stores.ExistsAsync(id, cancellation))
         {
             return;
         }
@@ -293,11 +294,11 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
 
         if (store == null)
         {
-            database.DataStores.Add(new DataStoreEntity { LambdaId = id, Kind = DataKinds.DatabaseId, Enabled = true, Changed = DateTime.UtcNow });
+            database.CapabilityActivations.Add(new CapabilityActivationEntity { LambdaId = id, Capability = DataKinds.DatabaseId, Active = true, Changed = DateTime.UtcNow });
         }
         else
         {
-            store.Enabled = true;
+            store.Active = true;
             store.Changed = DateTime.UtcNow;
         }
 

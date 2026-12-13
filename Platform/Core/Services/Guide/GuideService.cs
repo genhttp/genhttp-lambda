@@ -14,6 +14,8 @@ using GenHTTP.Lambda.Services.SharedFiles;
 
 using Microsoft.EntityFrameworkCore;
 
+using GenHTTP.Lambda.Services.Capabilities;
+
 namespace GenHTTP.Lambda.Services.Guide;
 
 /// <summary>
@@ -30,7 +32,8 @@ namespace GenHTTP.Lambda.Services.Guide;
 /// not read: a copy of another installation's data would otherwise hand
 /// agents rules nobody here can see or take away.
 /// </remarks>
-public sealed class GuideService(IDbContextFactory<LambdaDbContext> databases, LambdaOptions options, ILimitsService tiers, ILambdaAddresses addresses,
+public sealed class GuideService(IDbContextFactory<LambdaDbContext> databases, LambdaOptions options, ILimitsService tiers, ICapabilityRules capabilities,
+                                 ILambdaAddresses addresses,
                                  IBrandingService branding, ISettingsService settings, IDatabaseProvider database, IFileProvider files,
                                  ISecretProvider secrets, ISharedFiles shared, ILogService log, IAgentProvider? agent = null) : IGuideService
 {
@@ -38,7 +41,7 @@ public sealed class GuideService(IDbContextFactory<LambdaDbContext> databases, L
 
     private const string TextKey = "guide.text";
 
-    private readonly GuideDocument _document = new(options, tiers, addresses, database, files, secrets, log, agent);
+    private readonly GuideDocument _document = new(options, tiers, capabilities, addresses, database, files, secrets, log, agent);
 
     /// <summary>
     /// Who is changing the section: one at a time, across the write.

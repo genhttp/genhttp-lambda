@@ -426,7 +426,7 @@ public sealed class LambdaOperatorTools(IOperatorOverview overview, IOperatorLam
             ? new
             {
                 allowed = c.Allowed,
-                status = c.Status is { } status ? ConnectivityStatusNames.Name(status) : null,
+                status = c.Status is { } status ? CapabilityGrantStatusNames.Name(status) : null,
                 changed = c.Changed,
                 purpose = c.Purpose,
                 note = c.Note

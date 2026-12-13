@@ -61,15 +61,18 @@ public sealed class ProjectPackerTests
         foreach (var wanted in (string[])
                  ["my-lambda/my-lambda.csproj", "my-lambda/Program.cs", "my-lambda/Project.cs", "my-lambda/Shelf.cs",
                   "my-lambda/Platform/Usings.cs", "my-lambda/Platform/LambdaEnvironment.cs", "my-lambda/Platform/Handlers.cs",
-                  "my-lambda/Platform/Capabilities/LocalWorkspace.cs", "my-lambda/Platform/Capabilities/LocalResources.cs",
-                  "my-lambda/Platform/Capabilities/LocalSecrets.cs", "my-lambda/Platform/Contracts/ILambdaWorkspace.cs",
-                  "my-lambda/Platform/Contracts/ILambdaDatabase.cs", "my-lambda/Dockerfile",
+                  "my-lambda/Platform/Capabilities/LocalFolder.cs", "my-lambda/Platform/Capabilities/LocalResources.cs",
+                  "my-lambda/Platform/Contracts/ILambdaWorkspace.cs", "my-lambda/Platform/Contracts/ILambdaDatabase.cs", "my-lambda/Dockerfile",
                   "my-lambda/resources/site/index.html", "my-lambda/resources/site/dot.gif"])
         {
             Assert.Contains(wanted, names);
         }
 
-        Assert.DoesNotContain("my-lambda/Platform/Capabilities/LocalDatabase.cs", names, "a lambda without a database takes none along");
+        // only what its code uses of the capabilities: this one serves its resources, which every lambda has
+        foreach (var unused in (string[]) ["LocalDatabase.cs", "LocalWorkspace.cs", "LocalSecrets.cs"])
+        {
+            Assert.DoesNotContain($"my-lambda/Platform/Capabilities/{unused}", names, $"a lambda that uses no capability takes no {unused} along");
+        }
 
         Assert.DoesNotContain("my-lambda/lambda.cs", names, "the snippet is Project.cs, not a file beside it");
         Assert.DoesNotContain("my-lambda/shelf.cs", names, "code files are named the .NET way");
@@ -320,6 +323,53 @@ public sealed class ProjectPackerTests
         foreach (var (demo, exit, output) in await Task.WhenAll(builds))
         {
             Assert.AreEqual(0, exit, $"The export of {demo} does not build:\n{output}");
+        }
+    }
+
+    /// <summary>
+    /// A capability a host adds goes with the project of a lambda that uses
+    /// it - its contract and what implements it there, as it ships them - and
+    /// the project builds; the clone of any lambda carries it, for code that
+    /// may use it next.
+    /// </summary>
+    [TestMethod]
+    public async Task AHostsCapabilityGoesWithTheProjectsOfItsLambdas()
+    {
+        var capabilities = (IReadOnlyList<ExportedCapability>)[.. ExportedCapability.BuiltIn, ExportedCapability.Of(new OrdersCapability())];
+
+        var files = VersionFile.FromSent([new LambdaFile(LambdaSource.EntryName, "return Inline.Create().Get(async () => OrderFormat.Of(await Orders.CountAsync()));")]);
+
+        var zip = ProjectPacker.Pack(Lambda with { PublicKey = "shop" }, files, capabilities: capabilities);
+
+        var names = Names(zip);
+
+        Assert.Contains("shop/Platform/Capabilities/Orders/IOrders.cs", names, "the contract, which has no package");
+        Assert.Contains("shop/Platform/Capabilities/Orders/LocalOrders.cs", names, "and what implements it in the project");
+        Assert.Contains("shop/Platform/Capabilities/Orders/OrderFormat.cs", names, "and the source of what it hands lambdas besides");
+
+        var directory = Path.Combine(Path.GetTempPath(), "genhttp-lambda-tests", Guid.NewGuid().ToString("n"));
+
+        try
+        {
+            await ZipFile.ExtractToDirectoryAsync(new MemoryStream(zip), directory);
+
+            var (_, exit, output) = await BuildAsync("shop", Path.Combine(directory, "shop"));
+
+            Assert.AreEqual(0, exit, $"The export of a lambda that uses a host's capability does not build:\n{output}");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+
+        var cloned = ProjectPacker.Repository(new RepositoryProject("quiet", "https://quiet.genhttp.run/", "https://genhttp.dev/", null),
+                                              LambdaFixture.Snippet("return Inline.Create();"), capabilities: capabilities)
+                                  .Select(f => f.Path)
+                                  .ToList();
+
+        foreach (var carried in (string[]) ["LocalDatabase.cs", "LocalWorkspace.cs", "LocalSecrets.cs", "Orders/IOrders.cs", "Orders/LocalOrders.cs"])
+        {
+            Assert.Contains($"Platform/Capabilities/{carried}", cloned, $"a clone carries every capability installed, {carried} too, whatever its code uses now");
         }
     }
 

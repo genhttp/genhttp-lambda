@@ -33,10 +33,7 @@ internal sealed class LambdaMapping : IEntityTypeConfiguration<LambdaEntity>
         lambdas.Property(l => l.SecretSalt).HasColumnName("secret_salt");
         lambdas.Property(l => l.Blocked).HasColumnName("blocked");
         lambdas.Property(l => l.BlockReason).HasColumnName("block_reason");
-        lambdas.Property(l => l.Connectivity).HasColumnName("connectivity").HasConversion<short>();
-        lambdas.Property(l => l.ConnectivityChanged).HasColumnName("connectivity_changed");
-        lambdas.Property(l => l.ConnectivityPurpose).HasColumnName("connectivity_purpose");
-        lambdas.Property(l => l.ConnectivityNote).HasColumnName("connectivity_note");
+        lambdas.Property(l => l.DataBytes).HasColumnName("data_bytes");
 
         lambdas.HasIndex(l => l.PublicKey).IsUnique();
         lambdas.HasIndex(l => l.PrivateKey).IsUnique();

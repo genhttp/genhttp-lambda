@@ -9,8 +9,10 @@ namespace GenHTTP.Lambda.Services.Connectivity;
 /// <remarks>
 /// The asymmetry of the platform once more: an owner, or their agent, says
 /// what the lambda connects to and why, and the operator - who answers for
-/// what the server does to others - decides. A lambda whose tier connects by default may without
-/// asking (see <see cref="ConnectivityRule"/>).
+/// what the server does to others - decides. A lambda whose tier allows it
+/// may without asking. Connectivity is a capability as any other
+/// (<c>ICapabilityService</c>); this is what the doors that speak of
+/// connecting take.
 ///
 /// Nothing here deploys or compiles anything. What a lambda is compiled with
 /// includes whether it may connect, so the next request after a decision

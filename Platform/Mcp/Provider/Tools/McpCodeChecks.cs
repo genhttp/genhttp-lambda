@@ -174,7 +174,7 @@ internal static partial class McpCodeChecks
     {
         var known = info ?? ConnectivityInfo.None;
 
-        return new { known.Allowed, known.Included, status = ConnectivityStatusNames.Name(known.Status), known.Changed, known.Purpose, known.Note };
+        return new { known.Allowed, known.Included, status = CapabilityGrantStatusNames.Name(known.Status), known.Changed, known.Purpose, known.Note };
     }
 
     /// <summary>

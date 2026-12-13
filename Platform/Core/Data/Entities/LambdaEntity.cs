@@ -1,3 +1,5 @@
+using GenHTTP.Lambda.Api;
+
 namespace GenHTTP.Lambda.Data.Entities;
 
 /// <summary>
@@ -115,33 +117,11 @@ public sealed class LambdaEntity
     public string? BlockReason { get; set; }
 
     /// <summary>
-    /// Where the owner's request for it to connect to other servers stands,
-    /// or nothing while nobody asked.
+    /// The room its data may take - its database and its workspace together,
+    /// in bytes - where the operator gave it other than its tier does, or
+    /// nothing where the tier says.
     /// </summary>
-    /// <remarks>
-    /// Without it, its code is compiled without the means to connect -
-    /// HttpClient, sockets, a WebSocket client, mail - and refused where it
-    /// reaches for them (see <c>CodeGuard</c>). A lambda whose tier connects by default may connect
-    /// whatever this says (see <c>ConnectivityRule</c>).
-    /// </remarks>
-    public ConnectivityStatus? Connectivity { get; set; }
-
-    /// <summary>
-    /// Since when <see cref="Connectivity"/> stands as it does: when it was asked
-    /// for, allowed or declined.
-    /// </summary>
-    public DateTime? ConnectivityChanged { get; set; }
-
-    /// <summary>
-    /// What the owner said it connects to, and why - kept once it is decided,
-    /// so the operator can read later what they allowed.
-    /// </summary>
-    public string? ConnectivityPurpose { get; set; }
-
-    /// <summary>
-    /// What the operator said deciding it, which the owner reads.
-    /// </summary>
-    public string? ConnectivityNote { get; set; }
+    public long? DataBytes { get; set; }
 
     public List<DeploymentEntity> Deployments { get; set; } = [];
 

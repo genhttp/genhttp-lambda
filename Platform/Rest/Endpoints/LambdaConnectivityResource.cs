@@ -91,6 +91,6 @@ public sealed class LambdaConnectivityResource(IConnectivityService connectivity
     /// <summary>
     /// Where a request stands, for a log line.
     /// </summary>
-    internal static string Said(ConnectivityInfo connectivity) => ConnectivityStatusNames.Name(connectivity.Status) ?? (connectivity.Included ? "Included" : "None");
+    internal static string Said(ConnectivityInfo connectivity) => CapabilityGrantStatusNames.Name(connectivity.Status) ?? (connectivity.Included ? "Included" : "None");
 
 }

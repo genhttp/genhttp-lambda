@@ -1,5 +1,6 @@
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Connectivity;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Meta.Model;
@@ -18,7 +19,7 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// two deadlines the sweep will act on (see <see cref="LambdaLifetime"/>), so
 /// the editor can say when rather than leaving it to be discovered.
 /// </remarks>
-public sealed class LambdaDescriber(LambdaLifetime lifetime, ILambdaAddresses addresses, ILimitsService limits)
+public sealed class LambdaDescriber(LambdaLifetime lifetime, ILambdaAddresses addresses, ILimitsService limits, ICapabilityRules capabilities)
 {
 
     /// <summary>
@@ -31,11 +32,14 @@ public sealed class LambdaDescriber(LambdaLifetime lifetime, ILambdaAddresses ad
 
         var policy = limits.PolicyOf(lambda.Tier);
 
+        var connectivity = await database.CapabilityGrants.AsNoTracking()
+                                         .FirstOrDefaultAsync(g => g.LambdaId == lambda.Id && g.Capability == CapabilityIds.Connectivity, cancellation);
+
         return new LambdaInfo(lambda.PublicKey, lambda.PrivateKey, LambdaTierNames.Name(lambda.Tier), policy, limits.Above(lambda.Tier), lambda.Created, lambda.Modified,
                               lambda.ActiveVersion, latest, lambda.Deployed, lifetime.DeployedUntil(lambda), lifetime.KeptUntil(lambda),
                               lambda.Domain, EditorViewNames.Name(lambda.View), addresses.Of(lambda.PublicKey),
                               addresses.Of(lambda.PublicKey, lambda.Tier, lambda.Domain), lambda.Blocked, lambda.BlockReason,
-                              ConnectivityRule.Describe(lambda, policy));
+                              ConnectivityInfo.Of(capabilities.Describe(CapabilityIds.Connectivity, lambda.Tier, connectivity)));
     }
 
     /// <summary>
@@ -43,7 +47,8 @@ public sealed class LambdaDescriber(LambdaLifetime lifetime, ILambdaAddresses ad
     /// </summary>
     /// <param name="latest">Its newest version, where it has one</param>
     /// <param name="versions">How many versions it keeps</param>
-    public LambdaOverview Overview(LambdaEntity lambda, int? latest, int versions)
+    /// <param name="connectivity">What was decided about its connectivity, where anything was</param>
+    public LambdaOverview Overview(LambdaEntity lambda, int? latest, int versions, CapabilityGrantEntity? connectivity)
         => new(lambda.PublicKey,
                lambda.PrivateKey,
                LambdaTierNames.Name(lambda.Tier),
@@ -57,6 +62,6 @@ public sealed class LambdaDescriber(LambdaLifetime lifetime, ILambdaAddresses ad
                lifetime.KeptUntil(lambda),
                lambda.Domain,
                lambda.Blocked,
-               ConnectivityRule.Describe(lambda, limits.PolicyOf(lambda.Tier)));
+               ConnectivityInfo.Of(capabilities.Describe(CapabilityIds.Connectivity, lambda.Tier, connectivity)));
 
 }

@@ -23,9 +23,11 @@ public interface IWorkspaceVault
     /// </summary>
     /// <param name="room">The room of the lambda's data, as its tier allows it now</param>
     /// <param name="beside">The room the rest of its data - its database - takes</param>
-    /// <param name="enabled">Whether its owner left the workspace on; one switched off refuses every call, saying how to switch it on</param>
-    ILambdaWorkspace Bind(long lambdaId, long? featureId, Func<CancellationToken, ValueTask<long>> room, Func<CancellationToken, ValueTask<long>> beside,
-                          bool enabled = true);
+    /// <remarks>
+    /// Only for a workspace that is switched on: one switched off is handed a
+    /// stand-in that refuses every call, saying how to switch it on.
+    /// </remarks>
+    ILambdaWorkspace Bind(long lambdaId, long? featureId, Func<CancellationToken, ValueTask<long>> room, Func<CancellationToken, ValueTask<long>> beside);
 
     /// <summary>
     /// The room the workspace of a lambda - or a feature's copy of it -

@@ -43,6 +43,7 @@
     </Folder>
     <Folder Name="/Testing/">
         <Project Path="Testing/Analyzers/GenHTTP.Lambda.Analyzers.csproj" />
+        <Project Path="Testing/Orders/Acme.Orders.Contracts.csproj" />
         <Project Path="Testing/Tests/GenHTTP.Lambda.Tests.csproj" />
     </Folder>
 </Solution>

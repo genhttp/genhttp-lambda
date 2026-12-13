@@ -2,9 +2,12 @@ using System.ComponentModel.DataAnnotations;
 
 using GenHTTP.Api.Content.Documentation;
 
+using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Integrations;
 using GenHTTP.Lambda.Services.Optimization;
 using GenHTTP.Lambda.Services.QuietHours;
@@ -26,7 +29,7 @@ namespace GenHTTP.Lambda.Mcp;
 /// which the API replaces as a whole - since an agent asked to raise one limit
 /// should not have to repeat every other.
 /// </remarks>
-public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsService limits, IIntegrationService integrations,
+public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsService limits, ICapabilityRules capabilities, IIntegrationService integrations,
                                           IUsageReportService usageReports, IQuietHoursService quietHours, IOptimizationService optimization,
                                           ILogger<SettingsOperatorTools> logger)
 {
@@ -206,7 +209,43 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
 
         logger.LimitsChanged(previous, saved);
 
+        // whether a tier connects is the rule of the capability connectivity
+        // now, which the tool still takes with the limits
+        var connecting = new Dictionary<LambdaTier, CapabilityRule>();
+
+        foreach (var (tier, tierChange) in new[] { (LambdaTier.Sandbox, change.Sandbox), (LambdaTier.Production, change.Production), (LambdaTier.System, change.System) })
+        {
+            if (tierChange?.Connectivity is { } connects)
+            {
+                connecting[tier] = Connecting(tier, connects);
+            }
+        }
+
+        if (connecting.Count > 0)
+        {
+            var (rules, before) = await capabilities.SaveAsync(CapabilityIds.Connectivity, connecting);
+
+            logger.CapabilityRulesChanged(before, rules);
+        }
+
         return Describe(saved);
+    }
+
+    /// <summary>
+    /// What a tier is to allow of connecting: allowed, or as it was where it
+    /// was not - asked for, or denied - and asked for where it was allowed and
+    /// the tier lets anybody ask.
+    /// </summary>
+    private CapabilityRule Connecting(LambdaTier tier, bool connects)
+    {
+        if (connects)
+        {
+            return CapabilityRule.Allow;
+        }
+
+        var current = capabilities.RuleOf(CapabilityIds.Connectivity, tier);
+
+        return current != CapabilityRule.Allow ? current : limits.PolicyOf(tier).Asks ? CapabilityRule.Ask : CapabilityRule.Deny;
     }
 
     private static TierSettings Over(TierSettings current, TierChange? change)
@@ -215,15 +254,14 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
          : new TierSettings(change.BuildBytes ?? current.BuildBytes,
                             change.DataBytes ?? current.DataBytes,
                             change.AnalyticsDays ?? current.AnalyticsDays,
-                            change.Connectivity ?? current.Connectivity,
                             change.Label == null ? current.Label : string.IsNullOrWhiteSpace(change.Label) ? null : change.Label.Trim());
 
-    private static object Describe(ProductLimits limits) => new
+    private object Describe(ProductLimits limits) => new
     {
         defaultTier = LambdaTierNames.Name(limits.DefaultTier),
-        sandbox = Describe(limits.Sandbox),
-        production = Describe(limits.Production),
-        system = Describe(limits.System),
+        sandbox = Describe(LambdaTier.Sandbox, limits.Sandbox),
+        production = Describe(LambdaTier.Production, limits.Production),
+        system = Describe(LambdaTier.System, limits.System),
         versions = limits.Versions,
         features = limits.Features,
         offlineAfterHours = (int)limits.OfflineAfter.TotalHours,
@@ -233,13 +271,13 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
         buildsPerDay = limits.BuildsPerDay
     };
 
-    private static object Describe(TierSettings tier) => new
+    private object Describe(LambdaTier tier, TierSettings values) => new
     {
-        buildBytes = tier.BuildBytes,
-        dataBytes = tier.DataBytes,
-        analyticsDays = tier.AnalyticsDays,
-        connectivity = tier.Connectivity,
-        label = tier.Label
+        buildBytes = values.BuildBytes,
+        dataBytes = values.DataBytes,
+        analyticsDays = values.AnalyticsDays,
+        connectivity = capabilities.RuleOf(CapabilityIds.Connectivity, tier) == CapabilityRule.Allow,
+        label = values.Label
     };
 
     #endregion

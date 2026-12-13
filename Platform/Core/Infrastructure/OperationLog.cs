@@ -1,4 +1,7 @@
+using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Configuration;
+using GenHTTP.Lambda.Services.Capabilities.Model;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Branding;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Features;
@@ -163,6 +166,16 @@ public static class OperationLog
         foreach (var (key, before, value) in LimitsService.Changes(previous, saved))
         {
             logger.LogInformation("Changed limit {Limit} from {Previous} to {Value} by operator", key, before ?? "(none)", value);
+        }
+    }
+
+    public static void CapabilityRulesChanged(this ILogger logger, TierRules previous, TierRules saved)
+    {
+        foreach (var (tier, rule) in saved.Rules.Where(r => !previous.Rules.TryGetValue(r.Key, out var before) || before != r.Value))
+        {
+            logger.LogInformation("Changed rule of capability {Capability} in tier {Tier} from {Previous} to {Value} by operator", saved.Capability,
+                                  LambdaTierNames.Name(tier), previous.Rules.TryGetValue(tier, out var before) ? CapabilityRuleNames.Name(before) : "(none)",
+                                  CapabilityRuleNames.Name(rule));
         }
     }
 

@@ -4,7 +4,6 @@ using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Files;
 using GenHTTP.Lambda.Capabilities;
-using GenHTTP.Lambda.Services.Data;
 
 namespace GenHTTP.Lambda.Services.Workspace;
 
@@ -39,9 +38,8 @@ namespace GenHTTP.Lambda.Services.Workspace;
 /// </remarks>
 /// <param name="room">The room of the lambda's data, as its tier allows it now</param>
 /// <param name="beside">The room the rest of its data - its database - takes</param>
-/// <param name="enabled">Whether its owner left the workspace on, as it was when the lambda was built</param>
 internal sealed class LambdaWorkspace(IFileProvider files, IWorkspaceVault vault, DataScope scope, Func<CancellationToken, ValueTask<long>> room,
-                                      Func<CancellationToken, ValueTask<long>> beside, bool enabled) : ILambdaWorkspace, ISeverable
+                                      Func<CancellationToken, ValueTask<long>> beside) : ILambdaWorkspace, ISeverable
 {
     private Bound? _bound = new(files, vault, room, beside);
 
@@ -100,23 +98,14 @@ internal sealed class LambdaWorkspace(IFileProvider files, IWorkspaceVault vault
     public void Sever() => _bound = null;
 
     /// <summary>
-    /// What the workspace works with - unless its owner switched it off, or
-    /// the platform it belonged to is gone.
+    /// What the workspace works with, unless the platform it belonged to is
+    /// gone.
     /// </summary>
     /// <remarks>
-    /// A workspace switched off is still there for the code that names it,
-    /// which compiles, but every member refuses with the reason and the way
-    /// to switch it on - which is what the stack trace in the log then says.
+    /// One whose owner switched it off is never made: the lambda is handed a
+    /// stand-in that refuses every call instead (see <c>SwitchedOff</c>).
     /// </remarks>
-    private Bound Live()
-    {
-        if (!enabled)
-        {
-            throw new InvalidOperationException(DataKinds.WorkspaceOff);
-        }
-
-        return _bound ?? throw new InvalidOperationException("The workspace of this lambda is not available here.");
-    }
+    private Bound Live() => _bound ?? throw new InvalidOperationException("The workspace of this lambda is not available here.");
 
     private async ValueTask<bool> ExistsInAsync(Bound bound, string name, CancellationToken cancellation)
         => await bound.Files.FindAsync(scope, Resolve(name), cancellation) is { Folder: false };

@@ -466,7 +466,7 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
 
         try
         {
-            if ((await connectivity.GetAsync(privateKey, cancellation)).Status == ConnectivityStatus.Requested)
+            if ((await connectivity.GetAsync(privateKey, cancellation)).Status == CapabilityGrantStatus.Requested)
             {
                 waits.Add(new RunBlocker("operator", "connectivity"));
             }

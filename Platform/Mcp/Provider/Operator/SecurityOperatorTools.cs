@@ -75,8 +75,8 @@ public sealed class SecurityOperatorTools(IAddressBlocks blocks, IConnectivitySe
 
         return new
         {
-            waiting = listed.Where(l => l.Connectivity.Status == ConnectivityStatus.Requested).Select(Describe),
-            allowed = listed.Where(l => l.Connectivity.Status == ConnectivityStatus.Allowed).Select(Describe)
+            waiting = listed.Where(l => l.Connectivity.Status == CapabilityGrantStatus.Requested).Select(Describe),
+            allowed = listed.Where(l => l.Connectivity.Status == CapabilityGrantStatus.Allowed).Select(Describe)
         };
     }
 

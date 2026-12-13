@@ -122,7 +122,7 @@ public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, 
 
         if (demo?.Database == true)
         {
-            database.DataStores.Add(new DataStoreEntity { LambdaId = lambda.Id, Kind = DataKinds.DatabaseId, Enabled = true, Changed = now });
+            database.CapabilityActivations.Add(new CapabilityActivationEntity { LambdaId = lambda.Id, Capability = DataKinds.DatabaseId, Active = true, Changed = now });
         }
     }
 

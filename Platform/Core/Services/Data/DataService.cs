@@ -1,5 +1,8 @@
+using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Agents;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Databases;
@@ -20,7 +23,7 @@ namespace GenHTTP.Lambda.Services.Data;
 /// </summary>
 public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, ILambdaLookup meta, IWorkspaceService workspace,
                                 IFeatureService features, ISecretVault secrets, IDatabaseVault stores, IDatabaseProvider provider, IDeploymentService deployments,
-                                IAgentJournal journal, ILogger<DataService> logger) : IDataService
+                                ICapabilityCatalog capabilities, IAgentJournal journal, ILogger<DataService> logger) : IDataService
 {
 
     #region Functionality
@@ -61,10 +64,7 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
         if (!(await ReadAsync(id, cancellation))[wanted.Id].Enabled)
         {
             // there before it is switched on, so the first request finds it
-            if (wanted.Id == DataKinds.DatabaseId)
-            {
-                await stores.CreateAsync(id, cancellation);
-            }
+            await Stateful(wanted).ActivateAsync(new DataScope(id), cancellation);
 
             // and switched on once it is there, whoever cancels
             await SwitchAsync(id, wanted, true);
@@ -89,7 +89,9 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
             // and the rest goes whoever cancels, or it would stay behind unseen
             await SwitchAsync(id, wanted, false);
 
-            await ClearAsync(id, wanted, CancellationToken.None);
+            // with the copies of the features: a copy is still the data,
+            // and switching it off leaves none of it
+            await Stateful(wanted).DeactivateAsync(id, CancellationToken.None);
 
             logger.LogInformation("Disabled and deleted {Kind} of lambda #{LambdaId}", wanted.Id, id);
         }
@@ -123,9 +125,7 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
                 }
             case DataKinds.DatabaseId:
                 {
-                    var tier = await TierAsync(lambdaId, cancellation);
-
-                    var room = await stores.RoomOfAsync(lambdaId, featureId, tier, cancellation);
+                    var room = await stores.RoomOfAsync(lambdaId, featureId, cancellation);
 
                     if (!state.Enabled)
                     {
@@ -144,50 +144,11 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
     }
 
     /// <summary>
-    /// Deletes everything a kind of data holds.
+    /// The capability that keeps a kind of data.
     /// </summary>
-    private async ValueTask ClearAsync(long lambdaId, DataKind kind, CancellationToken cancellation)
-    {
-        if (kind.Id == DataKinds.SecretsId)
-        {
-            // the copies of the features with them, in one go
-            await secrets.ClearAsync(lambdaId, cancellation);
-            return;
-        }
-
-        if (kind.Id == DataKinds.DatabaseId)
-        {
-            // the copies of the features with it
-            await stores.ClearAsync(lambdaId, cancellation);
-            return;
-        }
-
-        if (kind.Id != DataKinds.WorkspaceId)
-        {
-            return;
-        }
-
-        await workspace.ClearAsync(lambdaId, null, cancellation);
-
-        // a copy is still the data, and switching it off leaves none of it
-        foreach (var copy in await CopiesAsync(lambdaId, cancellation))
-        {
-            await workspace.ClearAsync(lambdaId, copy, cancellation);
-        }
-    }
-
-    /// <summary>
-    /// The features of a lambda, each of which has a copy of its data.
-    /// </summary>
-    private async ValueTask<List<long>> CopiesAsync(long lambdaId, CancellationToken cancellation)
-    {
-        await using var database = await databases.CreateDbContextAsync(cancellation);
-
-        return await database.Features.AsNoTracking()
-                             .Where(f => f.LambdaId == lambdaId)
-                             .Select(f => f.Id)
-                             .ToListAsync(cancellation);
-    }
+    private IStatefulCapability Stateful(DataKind kind)
+        => capabilities.Require(kind.Id) as IStatefulCapability
+        ?? throw new InvalidOperationException($"The capability '{kind.Id}' keeps no data.");
 
     #endregion
 
@@ -211,15 +172,15 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
     {
         await using var database = await databases.CreateDbContextAsync();
 
-        var row = await database.DataStores.FirstOrDefaultAsync(s => s.LambdaId == lambdaId && s.Kind == kind.Id);
+        var row = await database.CapabilityActivations.FirstOrDefaultAsync(s => s.LambdaId == lambdaId && s.Capability == kind.Id);
 
         if (row == null)
         {
-            database.DataStores.Add(new DataStoreEntity { LambdaId = lambdaId, Kind = kind.Id, Enabled = enabled, Changed = DateTime.UtcNow });
+            database.CapabilityActivations.Add(new CapabilityActivationEntity { LambdaId = lambdaId, Capability = kind.Id, Active = enabled, Changed = DateTime.UtcNow });
         }
         else
         {
-            row.Enabled = enabled;
+            row.Active = enabled;
             row.Changed = DateTime.UtcNow;
         }
 
@@ -236,13 +197,6 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
         {
             deployments.EvictAll(lambdaId);
         }
-    }
-
-    private async ValueTask<LambdaTier> TierAsync(long lambdaId, CancellationToken cancellation)
-    {
-        await using var database = await databases.CreateDbContextAsync(cancellation);
-
-        return await database.Lambdas.AsNoTracking().Where(l => l.Id == lambdaId).Select(l => l.Tier).FirstOrDefaultAsync(cancellation);
     }
 
     /// <summary>

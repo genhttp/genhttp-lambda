@@ -29,7 +29,7 @@ public interface IDeploymentService
     /// </remarks>
     /// <param name="files">The files to be checked</param>
     /// <param name="lambdaId">The lambda the code belongs to, if it is already stored</param>
-    /// <param name="settings">What the lambda is compiled with, the standard settings if not given</param>
+    /// <param name="settings">What the lambda is compiled with - where not given, what a new lambda of the default tier would be</param>
     ValueTask<CompilationOutcome> ValidateAsync(IReadOnlyList<VersionFile> files, long? lambdaId = null, BuildSettings? settings = null, CancellationToken cancellation = default);
 
     /// <summary>

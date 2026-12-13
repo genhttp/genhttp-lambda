@@ -4,6 +4,7 @@ using System.Text;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Api.Agents;
 using GenHTTP.Lambda.Api.Databases;
 using GenHTTP.Lambda.Api.Files;
@@ -16,6 +17,8 @@ using GenHTTP.Lambda.Services.Secrets;
 using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Services.SharedFiles;
 using GenHTTP.Lambda.Services.Showcase;
+
+using GenHTTP.Lambda.Services.Capabilities;
 
 namespace GenHTTP.Lambda.Services.Guide;
 
@@ -52,8 +55,8 @@ namespace GenHTTP.Lambda.Services.Guide;
 /// the same everywhere: a lambda names none of them.
 /// </para>
 /// </remarks>
-internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers, ILambdaAddresses addresses, IDatabaseProvider database, IFileProvider files,
-                                    ISecretProvider secrets, ILogService log, IAgentProvider? agent = null)
+internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers, ICapabilityRules capabilities, ILambdaAddresses addresses, IDatabaseProvider database,
+                                    IFileProvider files, ISecretProvider secrets, ILogService log, IAgentProvider? agent = null)
 {
     /// <summary>
     /// A file to read the headings with: the section of them is one of the
@@ -97,7 +100,8 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             ? $"<a href=\"{home}\">Made with {WebUtility.HtmlEncode(made)}</a> - no rel=\"nofollow\", since the lambdas here answer below this platform's address; a line that has it can stay as it is."
             : $"<a href=\"{home}\" rel=\"nofollow\">Made with {WebUtility.HtmlEncode(made)}</a>. A line that links without rel=\"nofollow\" is given it with your next change.";
 
-        var connecting = string.Join(" and ", tiers.TiersWhere(p => p.Connectivity && !p.ReadOnly).Select(Identifier).DefaultIfEmpty("no tier"));
+        var connecting = string.Join(" and ", tiers.TiersWhere(p => !p.ReadOnly && capabilities.RuleOf(CapabilityIds.Connectivity, p.Tier) == CapabilityRule.Allow)
+                                                   .Select(Identifier).DefaultIfEmpty("no tier"));
 
         var shown = string.Join(", ", tiers.TiersWhere(p => !p.ReadOnly).Select(t => $"{Identifier(t)} {tiers.PolicyOf(t).AnalyticsDays} days"));
 

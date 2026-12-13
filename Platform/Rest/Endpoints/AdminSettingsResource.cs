@@ -1,6 +1,9 @@
 using GenHTTP.Api.Content.Documentation;
 using GenHTTP.Api.Protocol;
 
+using GenHTTP.Lambda.Services.Capabilities;
+using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Rest.Infrastructure;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Configuration;
@@ -24,7 +27,7 @@ namespace GenHTTP.Lambda.Rest;
 /// integrations, for the operator.
 /// </summary>
 [Tag(ApiDocumentation.Administration)]
-public sealed class AdminSettingsResource(ISettingsService settings, ILimitsService limits, IOptimizationService optimization,
+public sealed class AdminSettingsResource(ISettingsService settings, ILimitsService limits, ICapabilityRules capabilities, IOptimizationService optimization,
                                           IQuietHoursService quietHours, IUsageReportService usageReports, IIntegrationService integrations,
                                           ILogger<AdminSettingsResource> logger)
 {
@@ -178,18 +181,47 @@ public sealed class AdminSettingsResource(ISettingsService settings, ILimitsServ
 
         logger.LimitsChanged(previous, saved);
 
+        // whether a tier connects is the rule of the capability connectivity
+        // now, which the form still sends with the limits
+        var (rules, before) = await capabilities.SaveAsync(CapabilityIds.Connectivity, new Dictionary<LambdaTier, CapabilityRule>
+        {
+            [LambdaTier.Sandbox] = Connecting(LambdaTier.Sandbox, body.Sandbox.Connectivity),
+            [LambdaTier.Production] = Connecting(LambdaTier.Production, body.Production.Connectivity),
+            [LambdaTier.System] = Connecting(LambdaTier.System, body.System.Connectivity)
+        });
+
+        logger.CapabilityRulesChanged(before, rules);
+
         return Describe(saved);
     }
 
+    /// <summary>
+    /// What a tier is to allow of connecting: allowed, or as it was where it
+    /// was not - asked for, or denied - and asked for where it was allowed and
+    /// the tier lets anybody ask.
+    /// </summary>
+    private CapabilityRule Connecting(LambdaTier tier, bool connects)
+    {
+        if (connects)
+        {
+            return CapabilityRule.Allow;
+        }
+
+        var current = capabilities.RuleOf(CapabilityIds.Connectivity, tier);
+
+        return current != CapabilityRule.Allow ? current : limits.PolicyOf(tier).Asks ? CapabilityRule.Ask : CapabilityRule.Deny;
+    }
+
     private static TierSettings Tier(TierLimitsModel model)
-        => new(model.BuildBytes, model.DataBytes, model.AnalyticsDays, model.Connectivity, model.Label);
+        => new(model.BuildBytes, model.DataBytes, model.AnalyticsDays, model.Label);
 
-    private static TierLimitsModel Describe(TierSettings limits)
-        => new(limits.BuildBytes, limits.DataBytes, limits.AnalyticsDays, limits.Connectivity, limits.Label);
+    private TierLimitsModel Describe(LambdaTier tier, TierSettings limits)
+        => new(limits.BuildBytes, limits.DataBytes, limits.AnalyticsDays, capabilities.RuleOf(CapabilityIds.Connectivity, tier) == CapabilityRule.Allow, limits.Label);
 
-    private static LimitsModel Describe(ProductLimits limits)
-        => new(LambdaTierNames.Name(limits.DefaultTier), Describe(limits.Sandbox), Describe(limits.Production), Describe(limits.System), limits.Versions, limits.Features,
-               (int)limits.OfflineAfter.TotalHours, (int)limits.RemovedAfter.TotalHours, limits.ShowcaseImageBytes, limits.RequestsPerSecond, limits.BuildsPerDay);
+    private LimitsModel Describe(ProductLimits limits)
+        => new(LambdaTierNames.Name(limits.DefaultTier), Describe(LambdaTier.Sandbox, limits.Sandbox), Describe(LambdaTier.Production, limits.Production),
+               Describe(LambdaTier.System, limits.System), limits.Versions, limits.Features, (int)limits.OfflineAfter.TotalHours, (int)limits.RemovedAfter.TotalHours,
+               limits.ShowcaseImageBytes, limits.RequestsPerSecond, limits.BuildsPerDay);
 
     #endregion
 

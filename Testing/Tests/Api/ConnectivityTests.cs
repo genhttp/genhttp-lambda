@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Workspace;
@@ -28,6 +30,12 @@ public sealed class ConnectivityTests
     private const string Connecting = "var http = new System.Net.Http.HttpClient();\nreturn Inline.Create().Get(() => $\"connects {http.Timeout.TotalSeconds}\");";
 
     private const string Quiet = "return Inline.Create().Get(() => \"quiet\");";
+
+    /// <summary>
+    /// Code that only the compiled lambda shows to connect: XML read from an
+    /// address, which names nothing that connects.
+    /// </summary>
+    private const string Feeding = "var feed = () => System.Xml.Linq.XDocument.Load(\"https://example.com/feed.xml\");\nreturn Inline.Create().Get(() => \"feeds\");";
 
     #region What is refused
 
@@ -94,7 +102,7 @@ public sealed class ConnectivityTests
             var feed = System.Xml.Linq.XDocument.Load("https://example.com/feed.xml");
 
             return Content.From(Resource.FromString("networking is available"));
-            """), settings: new BuildSettings(Connectivity: true));
+            """), settings: fixture.Rules.SettingsFor(LambdaTier.Sandbox).With(CapabilityIds.Connectivity));
 
         Assert.IsTrue(connecting.Success, string.Join("; ", connecting.Diagnostics.Select(d => d.Message)));
     }
@@ -203,6 +211,23 @@ public sealed class ConnectivityTests
         using (var stopped = await fixture.GetAsync("http://weather.localhost/"))
         {
             Assert.AreNotEqual(HttpStatusCode.OK, stopped.StatusCode, "built again without connectivity, it no longer compiles");
+        }
+
+        // what only the compiled code shows to connect stops as well: the
+        // build made while it could is never taken for one that may not
+        var feeds = await fixture.CreateLambdaAsync("feeds");
+
+        await AskAsync(fixture, feeds.PrivateKey, "example.com, for its feed");
+        await DecideAsync(fixture, "feeds", new ConnectivityDecision(true));
+
+        Assert.IsTrue((await DeployAsync(fixture, feeds.PrivateKey, Feeding)).Success, "XML from an address compiles where the lambda may connect");
+        Assert.AreEqual("feeds", await ServedAsync(fixture, "http://feeds.localhost/"));
+
+        await DecideAsync(fixture, "feeds", new ConnectivityDecision(false));
+
+        using (var stopped = await fixture.GetAsync("http://feeds.localhost/"))
+        {
+            Assert.AreNotEqual(HttpStatusCode.OK, stopped.StatusCode, "built again without connectivity, what reads XML from an address no longer compiles");
         }
 
         owner = await OwnerSeesAsync(fixture, lambda.PrivateKey);

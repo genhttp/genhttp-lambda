@@ -22,9 +22,9 @@ internal static class DataSwitches
     /// </summary>
     public static async ValueTask<bool> IsEnabledAsync(LambdaDbContext database, long lambdaId, DataKind kind, CancellationToken cancellation = default)
     {
-        var chosen = await database.DataStores.AsNoTracking()
-                                   .Where(s => s.LambdaId == lambdaId && s.Kind == kind.Id)
-                                   .Select(s => (bool?)s.Enabled)
+        var chosen = await database.CapabilityActivations.AsNoTracking()
+                                   .Where(s => s.LambdaId == lambdaId && s.Capability == kind.Id)
+                                   .Select(s => (bool?)s.Active)
                                    .FirstOrDefaultAsync(cancellation);
 
         return chosen ?? kind.Default;
@@ -35,9 +35,9 @@ internal static class DataSwitches
     /// </summary>
     public static async ValueTask<IReadOnlyDictionary<string, DataSwitch>> ReadAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation = default)
     {
-        var chosen = await database.DataStores.AsNoTracking()
+        var chosen = await database.CapabilityActivations.AsNoTracking()
                                    .Where(s => s.LambdaId == lambdaId)
-                                   .ToDictionaryAsync(s => s.Kind, s => new DataSwitch(s.Enabled, s.Changed), cancellation);
+                                   .ToDictionaryAsync(s => s.Capability, s => new DataSwitch(s.Active, s.Changed), cancellation);
 
         return DataKinds.All.ToDictionary(k => k.Id, k => chosen.GetValueOrDefault(k.Id) ?? new DataSwitch(k.Default, null));
     }

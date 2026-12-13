@@ -1,3 +1,4 @@
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
@@ -78,7 +79,7 @@ public sealed class TierMigrationTests
         Assert.AreEqual(0, (await fixture.Catalog.ListAsync(new LambdaQuery(Tier: LambdaTier.System))).Matched);
 
         Assert.IsTrue((await fixture.Catalog.GetAsync("key-declined"))!.Connectivity!.Allowed, "what a premium lambda could do, it still can");
-        Assert.AreEqual(ConnectivityStatus.Requested, (await fixture.Catalog.GetAsync("key-asked"))!.Connectivity!.Status, "and a sandbox's request waits as before");
+        Assert.AreEqual(CapabilityGrantStatus.Requested, (await fixture.Catalog.GetAsync("key-asked"))!.Connectivity!.Status, "and a sandbox's request waits as before");
         Assert.IsFalse((await fixture.Catalog.GetAsync("key-trying"))!.Connectivity!.Allowed);
 
         var limits = fixture.Limits.Get();

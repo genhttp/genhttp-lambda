@@ -194,8 +194,8 @@ public sealed class StorageSurvey(IDbContextFactory<LambdaDbContext> databases, 
                                     .Select(l => new { l.Id, l.PublicKey, l.Tier })
                                     .ToListAsync(cancellation);
 
-        var keeping = await database.DataStores.AsNoTracking()
-                                    .Where(s => s.Kind == DataKinds.DatabaseId && s.Enabled)
+        var keeping = await database.CapabilityActivations.AsNoTracking()
+                                    .Where(s => s.Capability == DataKinds.DatabaseId && s.Active)
                                     .Select(s => s.LambdaId)
                                     .ToHashSetAsync(cancellation);
 

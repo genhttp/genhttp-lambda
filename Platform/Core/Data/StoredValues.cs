@@ -1,3 +1,4 @@
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data.Entities;
 
 namespace GenHTTP.Lambda.Data;
@@ -14,7 +15,7 @@ namespace GenHTTP.Lambda.Data;
 /// columns that may be empty - a request to connect, an origin, an ending -
 /// read as the number they hold: the rules treat a number no member has as
 /// nothing decided (<c>ConnectivityRule</c>), and the names as nothing
-/// recorded (<see cref="ConnectivityStatusNames"/> and the like), which is
+/// recorded (<see cref="CapabilityGrantStatusNames"/> and the like), which is
 /// what an empty one means. EF converts no nulls itself.
 /// </remarks>
 internal static class StoredValues

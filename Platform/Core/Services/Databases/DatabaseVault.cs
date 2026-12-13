@@ -88,7 +88,7 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
             throw new InvalidOperationException(DataKinds.DatabaseOff);
         }
 
-        return await provider.ConnectAsync(scope, await RoomOfAsync(scope.LambdaId, scope.FeatureId, snapshot.Tier, cancellation), cancellation);
+        return await provider.ConnectAsync(scope, await RoomOfAsync(scope.LambdaId, scope.FeatureId, cancellation), cancellation);
     }
 
     /// <remarks>
@@ -133,19 +133,19 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     {
         await using var database = await databases.CreateDbContextAsync();
 
-        var enabled = await database.DataStores.AsNoTracking()
-                                    .Where(s => s.LambdaId == lambdaId && s.Kind == DataKinds.DatabaseId)
-                                    .Select(s => (bool?)s.Enabled)
+        var enabled = await database.CapabilityActivations.AsNoTracking()
+                                    .Where(s => s.LambdaId == lambdaId && s.Capability == DataKinds.DatabaseId)
+                                    .Select(s => (bool?)s.Active)
                                     .FirstOrDefaultAsync() ?? DataKinds.Database.Default;
 
-        var tier = await database.Lambdas.AsNoTracking()
-                                 .Where(l => l.Id == lambdaId)
-                                 .Select(l => (LambdaTier?)l.Tier)
-                                 .FirstOrDefaultAsync();
+        var lambda = await database.Lambdas.AsNoTracking()
+                                   .Where(l => l.Id == lambdaId)
+                                   .Select(l => new { l.Tier, l.DataBytes })
+                                   .FirstOrDefaultAsync();
 
         // a lambda that is gone has no database, and the least room of any
         // tier until whatever still holds it lets go
-        return new Snapshot(generation, enabled && tier != null, tier ?? LambdaTier.Sandbox);
+        return new Snapshot(generation, enabled && lambda != null, lambda?.Tier ?? LambdaTier.Sandbox, lambda?.DataBytes);
     }
 
     #endregion
@@ -268,26 +268,38 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     /// Never below nothing. A database already larger than this stays as it
     /// is and is read as before; only what would make it grow is refused.
     /// </remarks>
-    public async ValueTask<long> RoomOfAsync(long lambdaId, long? featureId, LambdaTier tier, CancellationToken cancellation = default)
-        => Math.Max(0, limits.PolicyOf(tier).MaxDataBytes - await workspaces.SizeOfAsync(lambdaId, featureId, cancellation));
+    public async ValueTask<long> RoomOfAsync(long lambdaId, long? featureId, CancellationToken cancellation = default)
+        => Math.Max(0, Allowance(await CurrentAsync(new DataScope(lambdaId, featureId))) - await workspaces.SizeOfAsync(lambdaId, featureId, cancellation));
 
     /// <summary>
     /// What the room of the data of a lambda is read with, its database and
     /// its workspace together - asked on every write to its workspace.
     /// </summary>
     /// <remarks>
-    /// Read through the tier the lambda has now rather than compiled in, so a
-    /// lambda moved to another tier, or one whose tier the operator gives more
-    /// room, keeps running as it is and writes into the new room from the next
-    /// write on. The tier is the one the connections read (see
-    /// <see cref="Invalidate"/>), held in memory.
+    /// Read through what the lambda has now rather than compiled in, so a
+    /// lambda moved to another tier, one whose tier the operator gives more
+    /// room, or one the operator gives room of its own, keeps running as it is
+    /// and writes into the new room from the next write on. Read as the
+    /// connections read it (see <see cref="Invalidate"/>), held in memory.
     /// </remarks>
     public Func<CancellationToken, ValueTask<long>> DataRoomFor(long lambdaId, long? featureId)
     {
         var scope = new DataScope(lambdaId, featureId);
 
-        return async _ => limits.PolicyOf((await CurrentAsync(scope)).Tier).MaxDataBytes;
+        return async _ => Allowance(await CurrentAsync(scope));
     }
+
+    /// <summary>
+    /// The room of the data of a lambda: what the operator gave it, or what
+    /// its tier allows.
+    /// </summary>
+    private long Allowance(Snapshot snapshot) => snapshot.DataBytes ?? limits.PolicyOf(snapshot.Tier).MaxDataBytes;
+
+    /// <summary>
+    /// The tier of a lambda, as the connections to its database read it -
+    /// from memory.
+    /// </summary>
+    public async ValueTask<LambdaTier> TierOfAsync(long lambdaId) => (await CurrentAsync(new DataScope(lambdaId))).Tier;
 
     /// <summary>
     /// Writes the database of a lambda into a SQLite file of its own, whole -
@@ -304,6 +316,7 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     #endregion
 
     /// <param name="Tier">The tier of its lambda, which decides how large it may grow</param>
-    private sealed record Snapshot(long Generation, bool Enabled, LambdaTier Tier);
+    /// <param name="DataBytes">The room the operator gave its lambda's data rather than its tier's, if they did</param>
+    private sealed record Snapshot(long Generation, bool Enabled, LambdaTier Tier, long? DataBytes);
 
 }

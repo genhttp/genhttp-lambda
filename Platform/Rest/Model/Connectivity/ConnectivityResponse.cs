@@ -26,7 +26,7 @@ public sealed record ConnectivityResponse(
     {
         var known = connectivity ?? ConnectivityInfo.None;
 
-        return new(known.Allowed, known.Included, ConnectivityStatusNames.Name(known.Status), known.Changed, known.Purpose, known.Note);
+        return new(known.Allowed, known.Included, CapabilityGrantStatusNames.Name(known.Status), known.Changed, known.Purpose, known.Note);
     }
 
 }

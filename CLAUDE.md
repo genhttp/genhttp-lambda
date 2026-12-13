@@ -76,9 +76,15 @@ reading it.
   visitor is kept.
 
 - [**Addresses, tiers, connectivity**](docs/steering/hosting.md) - addressing,
-  domains, unknown hosts, `TierPolicies`, `ILimitsService`, `ConnectivityRule`.
+  domains, unknown hosts, `TierPolicies`, `ILimitsService`, connectivity.
   Above all: addresses from `ILambdaAddresses`; only `TierPolicies.Of` compares
   a tier; a new way to connect is refused as it compiles.
+
+- [**Capabilities**](docs/steering/capabilities.md) - what a lambda may use
+  beyond its code: `GenHTTP.Lambda.Capabilities`, `ICapability`,
+  `Services/Capabilities`, the compile gate, what an export carries, the data
+  of each. Above all: the operator or the tier grants, the owner or an agent
+  switches on; fail closed; taking a grant away never deletes **(owner)**.
 
 - [**Blocking and the operator's doors**](docs/steering/operator.md) - blocking,
   the panel (`GenHTTP.Lambda.Administration`), `/admin/mcp` - and any new door,
@@ -235,8 +241,10 @@ needs is given to its builder, not read from the environment.
   `Mcp`, `Editing`, `Administration`, `Sources`, `Landing`), `Integrations/`
   (one project/package per integration: `ClaudeCode`, `Local`, `PostgreSql`,
   `Sqlite`), `Hosts/` (`Cloud`, `Community`), `Frontend/` (all Node/React
-  workspace files and `Kit/`), `Testing/` (`Tests`, `Analyzers`), `Resources/`
-  (`icon.png`, `BannedSymbols.txt`), `deploy/` (`cloud/`, `claude-code/`), and
+  workspace files and `Kit/`), `Testing/` (`Tests`, `Analyzers`, and `Orders`:
+  a host's contract the tests install, named as a host's would be, since no
+  lambda is handed an assembly of GenHTTP's), `Resources/` (`icon.png`,
+  `BannedSymbols.txt`), `deploy/` (`cloud/`, `claude-code/`), and
   `docs/` (including `docs/samples/`). A new project joins its role folder and
   keeps its `GenHTTP.Lambda.*` assembly/package name. Moving one moves every
   path that names it (project references, the slnx, the Dockerfiles, the npm

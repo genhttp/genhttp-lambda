@@ -103,7 +103,8 @@ internal static class SourceBuilder
     /// compilation unit so there is no single place that is. Line directives
     /// carry the file's own name, which is what a diagnostic then reports.
     /// </remarks>
-    internal static SyntaxTree WrapFile(SyntaxTree file, string scope, string name, DatabaseBinding binding)
+    /// <param name="imports">What every file of the lambda imports, see <see cref="ModuleCatalog.Imports"/></param>
+    internal static SyntaxTree WrapFile(SyntaxTree file, string scope, string name, IReadOnlyList<string> imports)
     {
         var root = (CompilationUnitSyntax)file.GetRoot();
 
@@ -111,7 +112,7 @@ internal static class SourceBuilder
 
         var builder = new StringBuilder();
 
-        foreach (var import in ModuleCatalog.ImportsFor(binding))
+        foreach (var import in imports)
         {
             builder.AppendLine($"using {import};");
         }
@@ -143,8 +144,8 @@ internal static class SourceBuilder
     /// <param name="snippet">The parsed snippet of the user</param>
     /// <param name="scope">The namespace everything generated for this lambda lives in</param>
     /// <param name="members">What the code reaches of the platform's by name, see <see cref="LambdaSurface"/></param>
-    /// <param name="binding">How the lambda is bound to its database, which its database integration decides</param>
-    internal static SyntaxTree Wrap(SyntaxTree snippet, string scope, IReadOnlyList<LambdaMember> members, DatabaseBinding binding)
+    /// <param name="imports">What every file of the lambda imports, see <see cref="ModuleCatalog.Imports"/></param>
+    internal static SyntaxTree Wrap(SyntaxTree snippet, string scope, IReadOnlyList<LambdaMember> members, IReadOnlyList<string> imports)
     {
         var root = (CompilationUnitSyntax)snippet.GetRoot();
 
@@ -162,7 +163,7 @@ internal static class SourceBuilder
 
         var builder = new StringBuilder();
 
-        foreach (var import in ModuleCatalog.ImportsFor(binding))
+        foreach (var import in imports)
         {
             builder.AppendLine($"using {import};");
         }
@@ -195,8 +196,14 @@ internal static class SourceBuilder
             builder.AppendLine($"    internal static {TypeName(member.Contract)} {member.Name} => {EnvironmentType}.{member.Name};");
         }
 
-        builder.AppendLine();
-        builder.AppendLine(ContextScaffold.Code);
+        // what configures a context of Entity Framework on the connection,
+        // where there is a database to connect to
+        if (members.Any(m => m.Name == LambdaSurface.Database))
+        {
+            builder.AppendLine();
+            builder.AppendLine(ContextScaffold.Code);
+        }
+
         builder.AppendLine("}");
         builder.AppendLine();
         builder.AppendLine($"internal static class {EntryType}");

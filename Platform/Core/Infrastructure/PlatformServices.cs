@@ -5,6 +5,7 @@ using GenHTTP.Lambda.Services.Analytics;
 using GenHTTP.Lambda.Services.Background;
 using GenHTTP.Lambda.Services.Blocking;
 using GenHTTP.Lambda.Services.Branding;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Census;
 using GenHTTP.Lambda.Services.Connectivity;
 using GenHTTP.Lambda.Services.Data;
@@ -117,6 +118,31 @@ internal static class PlatformServices
         services.AddSingleton<IDataService, DataService>();
         services.AddSingleton<ISecretService, SecretService>();
         services.AddSingleton<IDatabaseService, DatabaseService>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// What a lambda may use of the platform beyond its code: the platform's
+    /// own capabilities, the host's, and what the operator decided about them.
+    /// </summary>
+    /// <remarks>
+    /// The host's are built by the registry from what the host handed the
+    /// platform (<see cref="CapabilityHosting"/>), which the platform
+    /// registers as it builds the container.
+    /// </remarks>
+    internal static IServiceCollection AddCapabilities(this IServiceCollection services)
+    {
+        services.AddSingleton<DatabaseCapability>();
+        services.AddSingleton<WorkspaceCapability>();
+        services.AddSingleton<SecretsCapability>();
+        services.AddSingleton<ConnectivityCapability>();
+        services.AddSingleton<PlatformCapabilityLimits>();
+        services.AddSingleton<CapabilityRegistry>();
+        services.AddSingleton<ICapabilityCatalog>(provider => provider.GetRequiredService<CapabilityRegistry>());
+        services.AddSingleton<CapabilityRules>();
+        services.AddSingleton<ICapabilityRules>(provider => provider.GetRequiredService<CapabilityRules>());
+        services.AddSingleton<ICapabilityService, CapabilityService>();
 
         return services;
     }

@@ -92,7 +92,7 @@ public static class ReferenceProvider
 
     private static readonly Lazy<MetadataReference[]> References = new(Collect, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private static readonly ConcurrentDictionary<(string Clients, bool Connectivity), MetadataReference[]> Filtered = [];
+    private static readonly ConcurrentDictionary<(string Clients, string Gate), MetadataReference[]> Filtered = [];
 
     /// <summary>
     /// Every metadata reference that may be handed to a lambda, whatever
@@ -102,24 +102,54 @@ public static class ReferenceProvider
 
     /// <summary>
     /// The metadata references a lambda may be compiled against, at most:
-    /// those of one that may connect to other servers.
+    /// those of one that may use every capability of the platform's own -
+    /// what the editor completes and explains code with.
     /// </summary>
-    public static MetadataReference[] Resolve(DatabaseBinding binding) => Resolve(true, binding);
+    public static MetadataReference[] Resolve(DatabaseBinding binding)
+        => Filtered.GetOrAdd((string.Join(',', binding.Assemblies), string.Empty), _ => [.. References.Value.Where(r => IsHanded(r, binding))]);
 
     /// <summary>
-    /// The metadata references a lambda is compiled against, which leave out
-    /// what connects to other servers unless it may, and every client library
-    /// of a database but the one its integration names.
+    /// The metadata references a lambda is compiled against: every client
+    /// library of a database left out but the one its integration names, the
+    /// assemblies of what it may not use taken away, and those of what it may
+    /// use handed to it where the process has not.
     /// </summary>
     /// <remarks>
     /// The same references whatever is asked, filtered once per combination -
-    /// nothing is read twice.
+    /// nothing is read twice. What connects to other servers is the
+    /// capability connectivity's, taken away as any other's; it is left out
+    /// by its names as well, so a lambda that may not connect is not handed
+    /// it where the capability could not name an assembly of the process.
     /// </remarks>
-    /// <param name="connectivity">Whether the lambda may connect to other servers</param>
     /// <param name="binding">How the lambda is bound to its database</param>
-    public static MetadataReference[] Resolve(bool connectivity, DatabaseBinding binding)
-        => Filtered.GetOrAdd((string.Join(',', binding.Assemblies), connectivity),
-                             key => [.. References.Value.Where(r => (key.Connectivity || !IsNetwork(r)) && IsHanded(r, binding))]);
+    /// <param name="gate">What it is compiled with of the capabilities</param>
+    internal static MetadataReference[] Resolve(DatabaseBinding binding, CapabilityGate gate)
+        => Filtered.GetOrAdd((string.Join(',', binding.Assemblies), $"{gate.Connects}|{gate.References}"), _ => Filter(binding, gate));
+
+    private static MetadataReference[] Filter(DatabaseBinding binding, CapabilityGate gate)
+    {
+        var kept = References.Value.Where(r => IsHanded(r, binding) && (gate.Connects || !IsNetwork(r)) && !gate.Taken.Contains(NameOf(r))).ToList();
+
+        var known = kept.Select(NameOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // read as the rest are, the metadata alone
+        foreach (var location in gate.Handed.Where(l => !known.Contains(Path.GetFileNameWithoutExtension(l)) && File.Exists(l)))
+        {
+            kept.Add(Read(location));
+        }
+
+        return [.. kept];
+    }
+
+    private static string NameOf(MetadataReference reference)
+        => reference is PortableExecutableReference { FilePath: { } path } ? Path.GetFileNameWithoutExtension(path) : string.Empty;
+
+    /// <summary>
+    /// The assemblies of the framework that connect to other servers, as far
+    /// as the process has them: what a lambda is handed once it may connect.
+    /// </summary>
+    internal static IReadOnlyList<string> NetworkAssemblies()
+        => [.. GetPlatformAssemblies().Select(Path.GetFileNameWithoutExtension).OfType<string>().Where(n => Starts(n, Network)).Distinct().Order(StringComparer.Ordinal)];
 
     private static MetadataReference[] Collect()
     {

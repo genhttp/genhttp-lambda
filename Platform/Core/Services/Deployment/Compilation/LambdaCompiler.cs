@@ -99,7 +99,7 @@ internal static class LambdaCompiler
         // only looked at the snippet would be avoided by moving the code
         foreach (var node in roots)
         {
-            rejections.AddRange(CodeGuard.Inspect(node, declared, request.Settings.Connectivity));
+            rejections.AddRange(CodeGuard.Inspect(node, declared, request.Gate.Connects));
         }
 
         if (rejections.Count > 0)
@@ -115,19 +115,20 @@ internal static class LambdaCompiler
 
         var scope = $"Lambda_{request.Name}_{Guid.NewGuid():N}";
 
-        var trees = new List<SyntaxTree> { SourceBuilder.Wrap(snippet, scope, request.Members, request.Binding) };
+        var trees = new List<SyntaxTree> { SourceBuilder.Wrap(snippet, scope, request.Members, request.Imports) };
 
         foreach (var other in others)
         {
-            trees.Add(SourceBuilder.WrapFile(other.Tree, scope, other.File.Name, request.Binding));
+            trees.Add(SourceBuilder.WrapFile(other.Tree, scope, other.File.Name, request.Imports));
         }
 
-        // a lambda that may not connect to other servers is not handed the
-        // assemblies that would, so it cannot even name what is in them
+        // a lambda is not handed the assemblies of what it may not use - one
+        // that may not connect to other servers not those that would - so it
+        // cannot even name what is in them
         var compilation = CSharpCompilation.Create(
             scope,
             trees,
-            ReferenceProvider.Resolve(request.Settings.Connectivity, request.Binding),
+            ReferenceProvider.Resolve(request.Binding, request.Gate),
             CompilationOptions
         );
 
@@ -136,7 +137,7 @@ internal static class LambdaCompiler
         // Entity Framework that is not on the lambda's connection - and,
         // where it may not connect, what would fetch from another server on
         // its behalf
-        var constructed = CodeGuard.InspectCompilation(compilation, request.Settings.Connectivity);
+        var constructed = CodeGuard.InspectCompilation(compilation, request.Gate.Connects);
 
         if (constructed.Count > 0)
         {
@@ -150,7 +151,7 @@ internal static class LambdaCompiler
             var probe = compilation.Emit(check);
 
             return (probe.Success ? CompilationOutcome.Succeeded(Translate(probe.Diagnostics, DiagnosticSeverity.Warning))
-                                  : CompilationOutcome.Failed(Translate(probe.Diagnostics)), null);
+                                  : CompilationOutcome.Failed(Translate(probe.Diagnostics, gate: request.Gate)), null);
         }
 
         Directory.CreateDirectory(request.AssemblyDirectory);
@@ -163,7 +164,7 @@ internal static class LambdaCompiler
         {
             TryDelete(file);
 
-            return (CompilationOutcome.Failed(Translate(emitted.Diagnostics)), null);
+            return (CompilationOutcome.Failed(Translate(emitted.Diagnostics, gate: request.Gate)), null);
         }
 
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(file);
@@ -255,7 +256,10 @@ internal static class LambdaCompiler
 
         Append(hash, request.Resources);
         Append(hash, $"\n{request.Binding.Connection.FullName}\n{string.Join(',', request.Binding.Namespaces)}");
-        Append(hash, $"\n{request.Settings.Connectivity}");
+        // what it may use, which the guards decide by as well as the
+        // references: a build is never reused for a lambda that may less
+        Append(hash, $"\n{string.Join(',', request.Settings.Granted.Order(StringComparer.Ordinal))}|{request.Gate.Connects}");
+        Append(hash, $"\n{request.Gate.References}\n{string.Join(',', request.Imports)}");
 
         foreach (var member in request.Members)
         {
@@ -288,9 +292,12 @@ internal static class LambdaCompiler
     }
 
     /// <summary>
-    /// Maps compiler messages back onto the snippet the user wrote.
+    /// Maps compiler messages back onto the snippet the user wrote - an error
+    /// about a capability the lambda may not use as such, where the gate it
+    /// was compiled with is given.
     /// </summary>
-    private static List<CompilationDiagnostic> Translate(IEnumerable<Diagnostic> diagnostics, DiagnosticSeverity severity = DiagnosticSeverity.Error)
+    private static List<CompilationDiagnostic> Translate(IEnumerable<Diagnostic> diagnostics, DiagnosticSeverity severity = DiagnosticSeverity.Error,
+                                                         CapabilityGate? gate = null)
     {
         var result = new List<CompilationDiagnostic>();
 
@@ -309,10 +316,12 @@ internal static class LambdaCompiler
             var written = span.Path is { } path && path != SourceBuilder.GeneratedFile
                        && !path.EndsWith(".generated.cs", StringComparison.Ordinal);
 
+            var withheld = gate != null ? WithheldDiagnostics.Explain(diagnostic, gate) : null;
+
             result.Add(new CompilationDiagnostic(
                 severity == DiagnosticSeverity.Error ? "Error" : "Warning",
-                diagnostic.Id,
-                Describe(diagnostic),
+                withheld != null ? WithheldDiagnostics.Id : diagnostic.Id,
+                withheld ?? Describe(diagnostic),
                 written ? span.StartLinePosition.Line + 1 : 0,
                 written ? span.StartLinePosition.Character + 1 : 0,
                 written ? (span.Path!.Length > 0 ? span.Path : SourceBuilder.UserFile) : null

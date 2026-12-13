@@ -1033,18 +1033,94 @@ The demo `demo-registration` peppers its password hashes with a
 and a copy of it works without one (`Secret.ExistsAsync`). Its accounts remember
 whether they were peppered, so accounts made before still sign in.
 
+### Capabilities
+
+What a lambda may use beyond its own code and resources is a capability: its
+database, its workspace, its secrets, connecting to other servers - the four
+the platform brings - or a system of the organization that runs the
+installation, which its host adds (`.Capability(X.Create(...))` on
+`LambdaPlatform.Create()`, see [Adding a capability](#adding-a-capability)). A
+capability describes itself (`ICapability` in `GenHTTP.Lambda.Api`): what it is
+called and what it allows in each tier by default (`Info`), what a lambda is
+compiled with to use it (`Compilation`: assemblies, namespaces, and the member
+it is reached by with its contract, such as `Database`), what an exported
+project carries for it (`Export`), what agents are told (`Guide`), and what a
+lambda is handed (`Bind`). One that keeps data for each lambda
+(`IStatefulCapability`) is switched on before it is used, copied into a
+feature and deleted when it is switched off.
+
+- **Granted by the operator or the tier.** Each tier has a rule per
+  capability - `Allow`, `Ask` (its owner may ask the operator) or `Deny` - kept
+  in `settings` as `capabilities.{id}.{tier}` (`sandbox`, `production`,
+  `system`, `demo`) and held in memory (`CapabilityRules`). A missing row is the
+  capability's default, and without one `Deny`. Demos and system lambdas have
+  no owner to ask, so `Ask` reads as `Deny` there and cannot be saved. A
+  decision about a lambda comes first (`capability_grants`: `Requested`,
+  `Allowed`, `Declined`, since when, the purpose and the operator's note):
+  allowed is allowed in any tier, declined is declined even where the tier
+  allows it, and what waits is granted nothing. Taking a grant away deletes
+  nothing.
+- **Switched on by the owner or an agent.** Whether a capability that keeps
+  data is on is the lambda's (`capability_activations`; a capability says
+  whether it starts on). Switching one off deletes what it kept, the copies of
+  the features included, and only the owner does it.
+- **Compiled with what it may use, and nothing else.** A lambda is compiled
+  with the members, namespaces and assemblies of the capabilities granted to
+  it; the rest cannot be named. Code that names one withheld - its member, a
+  namespace or a type of its assemblies - is refused with `LAMBDA0004`, which
+  names the capability, says what it is and what to say asking for it. What a
+  lambda may use is part of its build (`BuildSettings`): granting more does not
+  build what is online again; taking one away, or switching one on or off,
+  builds the lambda and the previews of its features again on their next
+  request. A capability switched off is still there to be named and refuses
+  every call saying how to switch it on - the secrets answer that a secret does
+  not exist instead.
+- **Exported as the platform compiled it.** The download of a lambda and its
+  published source carry the capabilities its code uses; a clone of its
+  repository carries every capability installed, since the push is what checks
+  what the lambda may use. A capability is carried as the packages it names, or
+  as source files below `Platform/Capabilities/`, and its member is set in
+  `Platform/LambdaEnvironment.cs` to what implements it there (`LocalSetup`).
+- **Data follows the lambda through the capabilities.** A new feature gets a
+  copy from every capability switched on (a copy that fails refuses the
+  feature), and a feature that ends has its copy deleted by every capability; a
+  deleted lambda's data is deleted by each once its record is gone, and one that
+  fails is logged and keeps no other from deleting its own.
+- **The room of a lambda's data** - its database and its workspace together -
+  is its tier's allowance (see [Limits](#limits)), or what the operator set for
+  the lambda (`lambdas.data_bytes`).
+
+Stored since V36 (V11 in PostgreSQL), which moved what was decided about
+connectivity from the lambdas into `capability_grants`, renamed `data_stores`
+to `capability_activations` (`kind` to `capability`, `enabled` to `active`), and
+turned the tiers' connectivity into the rules of the capability `connectivity`.
+
+#### Adding a capability
+
+A host adds a capability with a builder (`ICapabilityBuilder`), which the
+platform builds once as it starts with what a capability may need
+(`CapabilityContext`: the data directory, logging, the host's services and the
+integrations). The platform refuses to start where a capability would break the
+lambdas that use it: an id that is not lower case letters, digits and dashes;
+a member that is not a capitalized identifier, is one of the platform's own
+names or is also a namespace a lambda imports; a contract that is not an
+interface, or lives in an assembly of GenHTTP's, of the host's or of the
+framework - a contract lives in an assembly of its own; a member without what
+sets it in an exported project; and anything another capability claimed.
+
 ### Connectivity
 
 Whether a lambda's code may connect to other servers - call an API with
 `HttpClient`, open a socket, a WebSocket or mail client, look up a name. Every
 lambda shares the server, and lambdas were used as proxies - an API of their
 own that fetched whatever address it was handed - so it is a grant of the
-lambda's, **decided by the operator**. The tier only says what holds while
-nothing was decided about the lambda (`TierPolicy.Connectivity`, as each
-installation sets it): production connects by default, the sandbox does not.
-A decision about the lambda comes first either way - allowed is allowed in any
-tier, declined is declined even in production - and a request that waits
-connects nothing until it is allowed (`ConnectivityRule`).
+lambda's, **decided by the operator**. It is the capability `connectivity` (see
+[Capabilities](#capabilities)): the tier only says what holds while nothing was
+decided about the lambda (its rule, as each installation sets it): production
+connects by default, the sandbox asks, demos never connect. A decision about
+the lambda comes first either way - allowed is allowed in any tier, declined is
+declined even in production - and a request that waits connects nothing until
+it is allowed.
 
 - **Refused as it compiles.** Without connectivity a lambda is compiled without the
   assemblies that connect - HTTP, sockets, WebSocket and QUIC clients, the
@@ -3758,7 +3834,9 @@ the lambdas (250), and builds and changes per address and day from the build
 agent (10).
 
 They are kept in the `settings` table beside the panel's switches, a row each
-(`limits.sandbox.build-bytes`, `limits.versions`, `limits.default-tier`, …),
+(`limits.sandbox.build-bytes`, `limits.versions`, `limits.default-tier`, …;
+whether a tier connects by default is the rule of the capability
+`connectivity`, `capabilities.connectivity.sandbox`),
 and held in memory. A missing row is the default - the table above, or what
 the host gives (`LambdaOptions`). Saving writes every value, refuses a number
 that is not greater than zero, production allowing less than the sandbox, a

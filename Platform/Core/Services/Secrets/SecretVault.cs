@@ -142,9 +142,9 @@ public sealed partial class SecretVault(IDbContextFactory<LambdaDbContext> datab
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
-        return await database.DataStores.AsNoTracking()
-                             .Where(s => s.LambdaId == lambdaId && s.Kind == DataKinds.SecretsId)
-                             .Select(s => (bool?)s.Enabled)
+        return await database.CapabilityActivations.AsNoTracking()
+                             .Where(s => s.LambdaId == lambdaId && s.Capability == DataKinds.SecretsId)
+                             .Select(s => (bool?)s.Active)
                              .FirstOrDefaultAsync(cancellation) ?? DataKinds.Secrets.Default;
     }
 

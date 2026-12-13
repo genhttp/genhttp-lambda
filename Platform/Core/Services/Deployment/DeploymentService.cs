@@ -1,16 +1,19 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 
 using GenHTTP.Api.Content;
 
 using GenHTTP.Lambda.Infrastructure;
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Databases;
-using GenHTTP.Lambda.Services.Databases;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;
-using GenHTTP.Lambda.Services.Secrets;
 using GenHTTP.Lambda.Services.Storage;
+using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Services.Workspace;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace GenHTTP.Lambda.Services.Deployment;
@@ -60,11 +63,11 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
     private ServerRegistry Servers { get; }
 
-    private ISecretVault Secrets { get; }
+    private ICapabilityCatalog Capabilities { get; }
 
-    private IDatabaseVault Databases { get; }
+    private ICapabilityRules Rules { get; }
 
-    private IWorkspaceVault Workspaces { get; }
+    private ILimitsService Limits { get; }
 
     private IDatabaseProvider Provider { get; }
 
@@ -74,16 +77,16 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
     #region Initialization
 
-    public DeploymentService(IStorageService storage, CompiledAssemblies assemblies, CompilationGate compiling, ServerRegistry servers, ISecretVault secrets,
-                             IDatabaseVault databases, IWorkspaceVault workspaces, IDatabaseProvider provider, ILogger<DeploymentService> logger)
+    public DeploymentService(IStorageService storage, CompiledAssemblies assemblies, CompilationGate compiling, ServerRegistry servers, ICapabilityCatalog capabilities,
+                             ICapabilityRules rules, ILimitsService limits, IDatabaseProvider provider, ILogger<DeploymentService> logger)
     {
         Storage = storage;
         Assemblies = assemblies;
         Compiling = compiling;
         Servers = servers;
-        Secrets = secrets;
-        Databases = databases;
-        Workspaces = workspaces;
+        Capabilities = capabilities;
+        Rules = rules;
+        Limits = limits;
         Provider = provider;
         Logger = logger;
 
@@ -99,6 +102,9 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
     {
         var id = lambdaId ?? 0;
 
+        // a lambda that does not exist yet would be made in the default tier
+        settings ??= Rules.SettingsFor(Limits.Get().DefaultTier);
+
         using var turn = await Compiling.CompileAsync(cancellation);
 
         try
@@ -107,8 +113,8 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
             // Offload) - the C# read for it as well, and nothing else
             var (outcome, _) = await Offload.Run(() => LambdaCompiler.CompileAsync(new CompilationRequest(LambdaSource.Compiled(files), Storage.GetResourceDirectory(id),
                                                                                                           Assemblies.DirectoryOf(id), $"check_{id}", false,
-                                                                                                          settings ?? BuildSettings.Standard, Provider.Binding,
-                                                                                                          LambdaSurface.Of(Provider.Binding))),
+                                                                                                          settings, Provider.Binding,
+                                                                                                          CapabilityGate.Of(Capabilities.Installed, settings))),
                                                   cancellation);
 
             return outcome;
@@ -210,18 +216,44 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
         var resources = Storage.GetResourceDirectory(lambdaId, featureId);
 
-        // what the code reaches of the platform's, each bound to this lambda - or this feature's copy of its data
+        // what the code reaches of the platform's: its resources, and what each
+        // capability hands it, bound to this lambda - or to this feature's
+        // copy of its data
         var bound = new Dictionary<string, object>
         {
-            [LambdaSurface.Workspace] = Workspaces.Bind(lambdaId, featureId, Databases.DataRoomFor(lambdaId, featureId),
-                                                        cancellation => Databases.SizeOfAsync(lambdaId, featureId, cancellation), settings.Workspace),
-            [LambdaSurface.Resources] = new LambdaResources(resources),
-            [LambdaSurface.Secret] = Secrets.Bind(lambdaId, featureId),
-            [LambdaSurface.Database] = Databases.Bind(lambdaId, featureId)
+            [LambdaSurface.Resources] = new LambdaResources(resources)
         };
 
+        var scope = new DataScope(lambdaId, featureId);
+
+        // only what it may use: nothing else is there to be named
+        foreach (var capability in Capabilities.Installed.Where(c => settings.Grants(c.Id)))
+        {
+            if (capability.Compilation.Binding is not { } binding)
+            {
+                continue;
+            }
+
+            // one its owner switched off is there for the code that names it,
+            // refusing every call - or answering as its contract says while off
+            var handed = !settings.IsSwitchedOff(capability.Id) ? capability.Bind(scope)
+                       : capability is ISwitchedOffBinding own ? own.SwitchedOff(scope, Capabilities.SwitchedOffReason(capability))
+                       : SwitchedOff.For(binding.ContractType, Capabilities.SwitchedOffReason(capability));
+
+            if (handed != null)
+            {
+                bound[binding.MemberName] = handed;
+            }
+        }
+
+        var gate = CapabilityGate.Of(Capabilities.Installed, settings);
+
+        // what configures a context of Entity Framework is generated where
+        // there is a database to connect to, and handed over only there
+        Action<DbContextOptionsBuilder, DbConnection>? context = gate.Members.Any(m => m.Name == LambdaSurface.Database) ? Provider.ConfigureContext : null;
+
         var request = new CompilationRequest(LambdaSource.Compiled(files), resources, Assemblies.DirectoryOf(lambdaId), name, true, settings,
-                                             Provider.Binding, LambdaSurface.Of(Provider.Binding), _connections, bound, Provider.ConfigureContext);
+                                             Provider.Binding, gate, _connections, bound, context);
 
         CompilationOutcome outcome;
 
@@ -371,15 +403,15 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
     /// that hold for these.
     /// </summary>
     /// <remarks>
-    /// A build compiled without connectivity serves where the lambda may
-    /// connect as well: it compiled without the means to, so it does not, and
-    /// building it again would only run its startup again - which a lambda
-    /// moved to a tier that connects by default should not notice. The other
-    /// way round it is built again, since code that connects must stop.
+    /// A build compiled without a capability serves where the lambda may use
+    /// it as well: it compiled without, so it does not use it, and building it
+    /// again would only run its startup again - which a lambda moved to a tier
+    /// that allows more should not notice. The other way round it is built
+    /// again, since code using what was taken away must stop
+    /// (<see cref="BuildSettings.Covers"/>).
     /// </remarks>
     private bool IsDeployed(Slot slot, int stamp, BuildSettings settings)
-        => _deployed.TryGetValue(slot, out var existing) && existing.Stamp == stamp && existing.Settings.Workspace == settings.Workspace
-        && (existing.Settings.Connectivity == settings.Connectivity || !existing.Settings.Connectivity);
+        => _deployed.TryGetValue(slot, out var existing) && existing.Stamp == stamp && existing.Settings.Covers(settings);
 
     /// <summary>
     /// Writes the resources of what is being deployed into the directory it

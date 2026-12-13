@@ -2,6 +2,7 @@ using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Agents;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Integrations.ClaudeCode;
 using GenHTTP.Lambda.Api.Databases;
 using GenHTTP.Lambda.Api.Files;
@@ -9,6 +10,7 @@ using GenHTTP.Lambda.Integrations.Local;
 using GenHTTP.Lambda.Api.Logging;
 using GenHTTP.Lambda.Api.Secrets;
 using GenHTTP.Lambda.Integrations.Sqlite;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Integrations;
 using GenHTTP.Lambda.Services.Logging;
@@ -39,6 +41,10 @@ public sealed class LambdaPlatformBuilder
     private IIntegrationBuilder<IAgentProvider>? _agent;
 
     private bool _agentChosen;
+
+    private readonly List<ICapabilityBuilder> _capabilities = [];
+
+    private IServiceProvider? _services;
 
     #region Functionality
 
@@ -134,6 +140,39 @@ public sealed class LambdaPlatformBuilder
     }
 
     /// <summary>
+    /// Adds a capability of the host's to the platform's own: something its
+    /// lambdas may use - a system of the organization, say - once the
+    /// operator allows it.
+    /// </summary>
+    /// <remarks>
+    /// Built once the platform's services are there, with what the host
+    /// registered in its own (<see cref="Services"/>). One that would break
+    /// what every lambda is compiled with, or another capability, stops the
+    /// platform as it starts. Its id names what was decided about it for good:
+    /// a capability removed later leaves that in the records, and lambdas
+    /// that used it stop compiling until it is back.
+    /// </remarks>
+    public LambdaPlatformBuilder Capability(ICapabilityBuilder capability)
+    {
+        _capabilities.Add(capability);
+        return this;
+    }
+
+    /// <summary>
+    /// The host's services, which the capabilities of the host take what they
+    /// need from - the client of another system, configured once.
+    /// </summary>
+    /// <remarks>
+    /// Never the platform's own services: a capability wraps what the host
+    /// and the integrations provide, and is handed nothing else.
+    /// </remarks>
+    public LambdaPlatformBuilder Services(IServiceProvider services)
+    {
+        _services = services;
+        return this;
+    }
+
+    /// <summary>
     /// Builds the integrations, migrates the database and builds the platform.
     /// </summary>
     /// <remarks>
@@ -202,7 +241,7 @@ public sealed class LambdaPlatformBuilder
 
             await Migrator.MigrateAsync(integrations.Database, loggers.CreateLogger<LambdaPlatform>(), cancellation);
 
-            platform = new LambdaPlatform(_options, loggers, log, runs, runtime, integrations);
+            platform = new LambdaPlatform(_options, loggers, log, runs, runtime, integrations, new CapabilityHosting([.. _capabilities], _services));
 
             await platform.PrepareAsync(cancellation);
 

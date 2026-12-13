@@ -7,6 +7,7 @@ using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Deployment;
@@ -43,7 +44,7 @@ namespace GenHTTP.Lambda.Rest;
          `address` is where to link to it - its own domain while it answers at one (where its tier has domains), `publicUrl` otherwise.
          """)]
 public sealed class LambdaResource(ILambdaCatalog catalog, ILambdaLookup lambdas, ILambdaHosting hosting, ILambdaVersioning versions, ISecretService secrets, ISourceService sources, IDatabaseService databases, LambdaOptions options,
-                                   ILogger<LambdaResource> logger)
+                                   ICapabilityCatalog capabilities, ILogger<LambdaResource> logger)
 {
 
     [ResourceMethod(Method.Post, "lambdas")]
@@ -226,7 +227,7 @@ public sealed class LambdaResource(ILambdaCatalog catalog, ILambdaLookup lambdas
                 {
                     using var stream = File.Create(target);
 
-                    ProjectPacker.Pack(exported, content.Files, stream, database);
+                    ProjectPacker.Pack(exported, content.Files, stream, database, capabilities: capabilities.Exports);
 
                     return target;
                 }

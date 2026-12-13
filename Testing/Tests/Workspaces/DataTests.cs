@@ -1,5 +1,6 @@
 using System.Net;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Services.Workspace;
 using GenHTTP.Lambda.Tests.Infrastructure;
@@ -50,7 +51,7 @@ public sealed class DataTests
         Assert.IsTrue(workspace.Enabled);
         Assert.IsTrue(workspace.Default);
         Assert.IsNull(workspace.Changed, "nobody chose anything yet");
-        Assert.AreEqual(fixture.Limits.WorkspaceOf(Data.Entities.LambdaTier.Sandbox).Quota, workspace.QuotaBytes);
+        Assert.AreEqual(fixture.Limits.WorkspaceOf(GenHTTP.Lambda.Api.LambdaTier.Sandbox).Quota, workspace.QuotaBytes);
     }
 
     private static async Task DataIsSharedByEveryVersionAndLeftAloneByDeployingAsync(LambdaFixture fixture)

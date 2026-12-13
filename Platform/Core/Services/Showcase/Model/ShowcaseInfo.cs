@@ -1,3 +1,4 @@
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data.Entities;
 
 namespace GenHTTP.Lambda.Services.Showcase;

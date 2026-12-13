@@ -1,6 +1,9 @@
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Api.Capabilities;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Meta.Model;
@@ -22,7 +25,7 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// answered, and the limits its database is opened with.
 /// </remarks>
 public sealed class LambdaHosting(IDbContextFactory<LambdaDbContext> databases, LambdaDescriber describer, IDatabaseVault databaseVault,
-                                  IDomainRegistry domains, ILimitsService limits, LambdaOptions options, ILogger<LambdaHosting> logger)
+                                  IDomainRegistry domains, ILimitsService limits, ICapabilityRules capabilities, LambdaOptions options, ILogger<LambdaHosting> logger)
     : ILambdaHosting
 {
 
@@ -224,13 +227,12 @@ public sealed class LambdaHosting(IDbContextFactory<LambdaDbContext> databases, 
             lambda.TierChanged = now;
             lambda.Modified = now;
 
-            // a request that waits for what the new tier allows by default
-            // has nothing left to wait for (see ConnectivityRule.Allows)
-            if (lambda.Connectivity == ConnectivityStatus.Requested && wanted.Connectivity)
-            {
-                lambda.Connectivity = null;
-                lambda.ConnectivityChanged = null;
-            }
+            // a request that waits for what the new tier allows has nothing
+            // left to wait for (see ICapabilityRules.Grants)
+            var waiting = await database.CapabilityGrants.Where(g => g.LambdaId == lambda.Id && g.Status == CapabilityGrantStatus.Requested)
+                                        .ToListAsync(cancellation);
+
+            database.CapabilityGrants.RemoveRange(waiting.Where(g => capabilities.RuleOf(g.Capability, tier) == CapabilityRule.Allow));
 
             await database.SaveChangesAsync(cancellation);
 

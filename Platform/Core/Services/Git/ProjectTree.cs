@@ -43,7 +43,8 @@ public static class ProjectTree
     /// in a way of its own, and putting the snippet back into the class again would change that for nothing
     /// </param>
     /// <param name="gitIds">The git blob id of each file, by the SHA-256 of what it holds</param>
-    public static LaidTree Lay(IReadOnlyList<VersionFile> files, RepositoryProject project, StoredCommit? previous, IReadOnlyDictionary<string, string> gitIds)
+    public static LaidTree Lay(IReadOnlyList<VersionFile> files, RepositoryProject project, StoredCommit? previous, IReadOnlyDictionary<string, string> gitIds,
+                               IReadOnlyList<ExportedCapability>? capabilities = null)
     {
         var entries = new List<StoredEntry>();
 
@@ -76,7 +77,7 @@ public static class ProjectTree
 
         var binary = files.Where(f => f.Binary).Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
 
-        foreach (var file in ProjectPacker.Repository(project, files))
+        foreach (var file in ProjectPacker.Repository(project, files, capabilities: capabilities))
         {
             string blob;
 

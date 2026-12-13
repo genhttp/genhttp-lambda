@@ -7,6 +7,7 @@ using GenHTTP.Modules.Mcp;
 
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Connectivity;
 using GenHTTP.Lambda.Services.Data;
@@ -69,7 +70,7 @@ internal sealed class DataMcpTools(McpToolRunner runner, ILambdaLookup meta, IFe
     [Tool("request_connectivity", Title = "Ask to connect to other servers", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Ask the operator of the installation to let a lambda's code connect to other servers - call an API with HttpClient, open a socket, a WebSocket or mail client - or read where that stands. Without it, code that connects does not compile (LAMBDA0003); a lambda whose tier connects by default (production, usually) may anyway, and read_lambda says connectivity.allowed. Ask only where the server has to make the call - a key that must not reach the browser, an API browsers may not call - and fetch a public API from the lambda's page otherwise. Say what it connects to and why. The operator decides, which takes a while: tell the user it was asked, and build what does not connect meanwhile. withdraw: true takes the request back, or gives up what was allowed - only when the user asks. With only privateKey it returns where it stands.")]
     public ValueTask<object> RequestConnectivity(IRequest request, [Summary(McpToolFields.PrivateKey)] string privateKey,
-                                                 [Summary("What it connects to and why, for the operator who decides: the addresses or services and what the lambda does with them - 'api.stripe.com, to take payments for the shop', not 'HTTP calls'. Needed to ask; left out, it returns where it stands."), MaxLength(ConnectivityRule.MaxPurpose)] string? purpose = null,
+                                                 [Summary("What it connects to and why, for the operator who decides: the addresses or services and what the lambda does with them - 'api.stripe.com, to take payments for the shop', not 'HTTP calls'. Needed to ask; left out, it returns where it stands."), MaxLength(ICapabilityService.MaxPurpose)] string? purpose = null,
                                                  [Summary("Take the request back, or give up what was allowed - code that connects then no longer compiles. Only when the user asks.")] bool withdraw = false)
         => runner.RecordingAsync(request, "request_connectivity", RunSteps.Of("connectivity"), author => ConnectivityAsync(privateKey, purpose, withdraw, author));
 
@@ -265,7 +266,7 @@ internal sealed class DataMcpTools(McpToolRunner runner, ILambdaLookup meta, IFe
             info = await connectivity.RequestAsync(privateKey, purpose, author);
 
             logger.LogInformation("Requested connectivity for lambda {Lambda} status {Status}", await meta.PublicKeyOfAsync(privateKey),
-                                  ConnectivityStatusNames.Name(info.Status) ?? (info.Included ? "Included" : "None"));
+                                  CapabilityGrantStatusNames.Name(info.Status) ?? (info.Included ? "Included" : "None"));
         }
         else
         {
@@ -282,8 +283,8 @@ internal sealed class DataMcpTools(McpToolRunner runner, ILambdaLookup meta, IFe
             {
                 { Included: true } => "Its tier includes it: the code may connect to other servers. Give every request a timeout - the lambda runs in the shared server process.",
                 { Allowed: true } => "The operator allowed it: code that connects compiles from now on - deploy what was refused before. Give every request a timeout.",
-                { Status: ConnectivityStatus.Requested } => "Asked. The operator of the installation decides, which may take a while, and nothing tells you when: tell the user it waits for the operator, who reads what you said it is for. Meanwhile build what does not connect, or make the calls a browser may make from the page; once read_lambda says connectivity.allowed, deploy the code that connects.",
-                { Status: ConnectivityStatus.Declined } => "The operator declined it" + (info.Note != null ? $": \"{info.Note}\"" : ".") + " Tell the user. Make the calls a browser may make from the page instead; ask again only if the user wants to, with what the operator would need to know.",
+                { Status: CapabilityGrantStatus.Requested } => "Asked. The operator of the installation decides, which may take a while, and nothing tells you when: tell the user it waits for the operator, who reads what you said it is for. Meanwhile build what does not connect, or make the calls a browser may make from the page; once read_lambda says connectivity.allowed, deploy the code that connects.",
+                { Status: CapabilityGrantStatus.Declined } => "The operator declined it" + (info.Note != null ? $": \"{info.Note}\"" : ".") + " Tell the user. Make the calls a browser may make from the page instead; ask again only if the user wants to, with what the operator would need to know.",
                 _ => "Nothing is asked for: code that connects to other servers does not compile. request_connectivity with purpose asks for it."
             }
         });

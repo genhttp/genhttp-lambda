@@ -1,0 +1,258 @@
+using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
+using GenHTTP.Lambda.Data;
+using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Services.Capabilities.Model;
+using GenHTTP.Lambda.Services.Deployment.Model;
+using GenHTTP.Lambda.Services.Meta;
+using GenHTTP.Lambda.Services.Settings;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace GenHTTP.Lambda.Services.Capabilities;
+
+/// <summary>
+/// Keeps what each tier allows of the capabilities, and answers what a lambda
+/// may use of them.
+/// </summary>
+/// <remarks>
+/// A rule nobody saved is what the capability comes with
+/// (<see cref="CapabilityInfo.Defaults"/>), and a tier it says nothing about
+/// is denied: a capability somebody installs is offered where they said, and
+/// nowhere else. What the operator saved is kept per capability and tier
+/// (<c>capabilities.{id}.{tier}</c>), every tier as it was in the form, so a
+/// later release changing what a capability comes with changes nothing the
+/// operator decided.
+/// </remarks>
+public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases, ICapabilityCatalog catalog, ILimitsService limits) : ICapabilityRules
+{
+    private const string Prefix = "capabilities.";
+
+    // what the operator saves is written one at a time, so a save does not
+    // start from what another is replacing
+    private readonly SemaphoreSlim _turn = new(1, 1);
+
+    private volatile IReadOnlyDictionary<string, TierRules>? _current;
+
+    #region Reading
+
+    public IReadOnlyList<TierRules> Rules
+    {
+        get
+        {
+            var current = Current();
+            return [.. catalog.Installed.Select(c => current[c.Id])];
+        }
+    }
+
+    public CapabilityRule RuleOf(string capability, LambdaTier tier)
+        => Current().TryGetValue(capability, out var rules) && rules.Rules.TryGetValue(tier, out var rule) ? rule : CapabilityRule.Deny;
+
+    /// <remarks>
+    /// What the operator decided about the lambda comes first, either way. A
+    /// request that waits grants nothing until it is allowed - in a tier that
+    /// allows the capability, an owner only asks after a decline, which asking
+    /// again does not undo.
+    /// </remarks>
+    public bool Grants(string capability, LambdaTier tier, CapabilityGrantStatus? status)
+    {
+        if (catalog.Find(capability) == null)
+        {
+            return false;
+        }
+
+        return status switch
+        {
+            CapabilityGrantStatus.Allowed => true,
+            CapabilityGrantStatus.Requested or CapabilityGrantStatus.Declined => false,
+            _ => RuleOf(capability, tier) == CapabilityRule.Allow
+        };
+    }
+
+    public CapabilityGrantInfo Describe(string capability, LambdaTier tier, CapabilityGrantEntity? decided)
+        => new(capability, Grants(capability, tier, decided?.Status), RuleOf(capability, tier), decided?.Status, decided?.Changed, decided?.Purpose, decided?.Note);
+
+    public async ValueTask<BuildSettings> SettingsOfAsync(LambdaDbContext database, long lambdaId, LambdaTier tier, CancellationToken cancellation = default)
+    {
+        var decided = await database.CapabilityGrants.AsNoTracking()
+                                    .Where(g => g.LambdaId == lambdaId)
+                                    .ToDictionaryAsync(g => g.Capability, g => g.Status, cancellation);
+
+        var switched = await SwitchedAsync(database, lambdaId, cancellation);
+
+        var granted = catalog.Installed.Where(c => Grants(c.Id, tier, decided.TryGetValue(c.Id, out var status) ? status : null));
+
+        // whether it is granted or not: being granted later does not build
+        // it again for that alone
+        var off = catalog.Installed.OfType<IStatefulCapability>().Where(c => !IsActive(c, switched));
+
+        return new BuildSettings(granted.Select(c => c.Id), off.Select(c => c.Id));
+    }
+
+    public async ValueTask<IReadOnlyList<IStatefulCapability>> ActiveAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation = default)
+    {
+        var switched = await SwitchedAsync(database, lambdaId, cancellation);
+
+        return [.. catalog.Installed.OfType<IStatefulCapability>().Where(c => IsActive(c, switched))];
+    }
+
+    private static async ValueTask<Dictionary<string, bool>> SwitchedAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation)
+        => await database.CapabilityActivations.AsNoTracking()
+                         .Where(a => a.LambdaId == lambdaId)
+                         .ToDictionaryAsync(a => a.Capability, a => a.Active, cancellation);
+
+    private static bool IsActive(IStatefulCapability capability, Dictionary<string, bool> switched)
+        => switched.TryGetValue(capability.Id, out var active) ? active : capability.EnabledByDefault;
+
+    public BuildSettings SettingsFor(LambdaTier tier)
+        => new(catalog.Installed.Where(c => RuleOf(c.Id, tier) == CapabilityRule.Allow).Select(c => c.Id),
+               catalog.Installed.OfType<IStatefulCapability>().Where(c => !c.EnabledByDefault).Select(c => c.Id));
+
+    private IReadOnlyDictionary<string, TierRules> Current()
+        => _current ?? throw new InvalidOperationException("The rules of the capabilities are read as the platform starts, which it has not.");
+
+    /// <summary>
+    /// Reads the rules into memory, before anything is served and after the
+    /// limits, which say which tiers have owners to ask.
+    /// </summary>
+    public async ValueTask LoadAsync(CancellationToken cancellation = default)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        var stored = await database.Settings.AsNoTracking()
+                                   .Where(s => s.Key.StartsWith(Prefix))
+                                   .ToDictionaryAsync(s => s.Key, s => s.Value, cancellation);
+
+        _current = catalog.Installed.ToDictionary(c => c.Id, c => Read(c, stored));
+    }
+
+    private TierRules Read(ICapability capability, Dictionary<string, string> stored)
+    {
+        var saved = false;
+
+        var rules = new Dictionary<LambdaTier, CapabilityRule>();
+
+        foreach (var tier in TierPolicies.All)
+        {
+            if (stored.TryGetValue(Key(capability.Id, tier), out var value) && CapabilityRuleNames.TryRead(value, out var rule))
+            {
+                saved = true;
+            }
+            else
+            {
+                rule = capability.Info.Defaults?.TryGetValue(tier, out var given) == true ? given : CapabilityRule.Deny;
+            }
+
+            rules[tier] = Effective(tier, rule);
+        }
+
+        return new TierRules(capability.Id, rules, saved);
+    }
+
+    /// <summary>
+    /// Ask where nobody could: the installation's own lambdas have no owner,
+    /// so what they are not allowed they do not have.
+    /// </summary>
+    private CapabilityRule Effective(LambdaTier tier, CapabilityRule rule)
+        => rule == CapabilityRule.Ask && !limits.PolicyOf(tier).Asks ? CapabilityRule.Deny : rule;
+
+    #endregion
+
+    #region Writing
+
+    public async ValueTask<(TierRules Saved, TierRules Previous)> SaveAsync(string capability, IReadOnlyDictionary<LambdaTier, CapabilityRule> rules,
+                                                                          CancellationToken cancellation = default)
+    {
+        var installed = catalog.Require(capability);
+
+        foreach (var (tier, rule) in rules)
+        {
+            if (!Enum.IsDefined(rule))
+            {
+                throw LambdaException.Invalid("A rule is Allow, Ask or Deny.");
+            }
+
+            if (rule == CapabilityRule.Ask && !limits.PolicyOf(tier).Asks)
+            {
+                throw LambdaException.Invalid($"A lambda of the tier {LambdaTierNames.Name(tier)} has nobody who could ask for '{installed.Id}': allow or deny it there.");
+            }
+        }
+
+        await _turn.WaitAsync(cancellation);
+
+        try
+        {
+            var current = Current();
+
+            var previous = current[installed.Id];
+
+            var merged = TierPolicies.All.ToDictionary(t => t, t => rules.TryGetValue(t, out var given) ? given : previous.Rules[t]);
+
+            var saved = new TierRules(installed.Id, merged, true);
+
+            // in memory before it is written, as the limits are: the write
+            // makes what serving holds about each lambda stale, and what it
+            // reads again then has to be what was saved
+            _current = new Dictionary<string, TierRules>(current) { [installed.Id] = saved };
+
+            try
+            {
+                await WriteAsync(saved, cancellation);
+            }
+            catch
+            {
+                _current = current;
+                throw;
+            }
+
+            return (saved, previous);
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }
+
+    private async ValueTask WriteAsync(TierRules rules, CancellationToken cancellation)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        foreach (var (tier, rule) in rules.Rules)
+        {
+            var key = Key(rules.Capability, tier);
+
+            var value = CapabilityRuleNames.Name(rule);
+
+            if (await database.Settings.FindAsync([key], cancellation) is { } existing)
+            {
+                existing.Value = value;
+            }
+            else
+            {
+                database.Settings.Add(new SettingEntity { Key = key, Value = value });
+            }
+        }
+
+        await database.SaveChangesAsync(cancellation);
+    }
+
+    #endregion
+
+    #region Helpers
+
+    /// <summary>
+    /// The key a rule is saved under, the tier spelled out so that it never
+    /// follows a rename in code.
+    /// </summary>
+    private static string Key(string capability, LambdaTier tier) => Prefix + capability + "." + tier switch
+    {
+        LambdaTier.Sandbox => "sandbox",
+        LambdaTier.Production => "production",
+        LambdaTier.System => "system",
+        LambdaTier.Demo => "demo",
+        _ => throw new ArgumentOutOfRangeException(nameof(tier))
+    };
+
+    #endregion
+
+}

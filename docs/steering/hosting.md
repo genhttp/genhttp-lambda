@@ -1,6 +1,6 @@
 # Addresses, tiers and connectivity
 
-Read whole before changing where or how a lambda answers (addressing, domains, `www.`, unknown hosts, certificates, `ILambdaAddresses`), its tier and limits (`LambdaTier`, `TierPolicies`, `ILimitsService`, the panel's Limits), or whether it may connect (`ConnectivityRule`, `ConnectivityGuard`, `request_connectivity`). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+Read whole before changing where or how a lambda answers (addressing, domains, `www.`, unknown hosts, certificates, `ILambdaAddresses`), its tier and limits (`LambdaTier`, `TierPolicies`, `ILimitsService`, the panel's Limits), or whether it may connect (the capability `connectivity`, `ConnectivityGuard`, `request_connectivity`). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
 
 ## Where the lambdas answer
 
@@ -102,8 +102,8 @@ Whether a lambda's code may connect to other servers (`HttpClient`, sockets,
 WebSockets, mail, DNS). **Called connectivity everywhere (owner)**, not egress.
 Lambdas were used as proxies, so **it is a grant per lambda, not a property of
 its tier (owner)**: the operator allows or declines it; the tier only says what
-holds while nothing was decided (`ConnectivityRule`,
-`TierPolicy.Connectivity`).
+holds while nothing was decided. It is the built-in capability `connectivity`,
+decided as every capability is - see [capabilities.md](capabilities.md).
 
 - **Production connects by default (owner)**; the sandbox asks. A decision
   about the lambda comes first either way. Demos never connect; a blocked

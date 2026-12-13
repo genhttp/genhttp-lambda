@@ -27,7 +27,9 @@ public sealed class LambdaDbContext(DbContextOptions<LambdaDbContext> options) :
 
     public DbSet<SettingEntity> Settings => Set<SettingEntity>();
 
-    public DbSet<DataStoreEntity> DataStores => Set<DataStoreEntity>();
+    public DbSet<CapabilityActivationEntity> CapabilityActivations => Set<CapabilityActivationEntity>();
+
+    public DbSet<CapabilityGrantEntity> CapabilityGrants => Set<CapabilityGrantEntity>();
 
     public DbSet<FeatureEntity> Features => Set<FeatureEntity>();
 

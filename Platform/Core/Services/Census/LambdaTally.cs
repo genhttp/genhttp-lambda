@@ -1,6 +1,8 @@
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Agents;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Settings;
@@ -20,7 +22,7 @@ namespace GenHTTP.Lambda.Services.Census;
 /// policy, which the database does not hold. Awaited, like every query of the
 /// platform's records, one after another on the one context.
 /// </remarks>
-public sealed class LambdaTally(IDbContextFactory<LambdaDbContext> databases, ILimitsService limits, IAgentService agents)
+public sealed class LambdaTally(IDbContextFactory<LambdaDbContext> databases, ILimitsService limits, ICapabilityRules capabilities, IAgentService agents)
 {
 
     /// <summary>
@@ -38,8 +40,14 @@ public sealed class LambdaTally(IDbContextFactory<LambdaDbContext> databases, IL
 
         var rows = await database.Lambdas.AsNoTracking()
                                  .Select(l => new Row(l.Id, l.Tier, l.ActiveVersion, l.Blocked, l.Created, l.Modified, l.LastSeen, l.TierChanged, l.View,
-                                                      l.Domain, l.AnalyticsSince, l.Connectivity, l.ConnectivityChanged))
+                                                      l.Domain, l.AnalyticsSince))
                                  .ToListAsync(cancellation);
+
+        var connectivity = await database.CapabilityGrants.AsNoTracking()
+                                         .Where(g => g.Capability == CapabilityIds.Connectivity)
+                                         .ToDictionaryAsync(g => g.LambdaId, cancellation);
+
+        CapabilityGrantStatus? Connectivity(Row lambda) => connectivity.TryGetValue(lambda.Id, out var decided) ? decided.Status : null;
 
         var tiers = rows.GroupBy(l => l.Tier).ToDictionary(g => g.Key, g => g.Count());
 
@@ -47,8 +55,8 @@ public sealed class LambdaTally(IDbContextFactory<LambdaDbContext> databases, IL
 
         var ids = lambdas.Select(l => l.Id).ToHashSet();
 
-        var switched = (await database.DataStores.AsNoTracking()
-                                      .Select(s => new { s.LambdaId, s.Kind, s.Enabled })
+        var switched = (await database.CapabilityActivations.AsNoTracking()
+                                      .Select(s => new { s.LambdaId, Kind = s.Capability, Enabled = s.Active })
                                       .ToListAsync(cancellation))
                        .Where(s => ids.Contains(s.LambdaId))
                        .ToList();
@@ -129,10 +137,9 @@ public sealed class LambdaTally(IDbContextFactory<LambdaDbContext> databases, IL
                 published,
                 lambdas.Count(l => l.Domain != null),
                 drafting,
-                // as ConnectivityRule.Allows reads it: the operator's decision
-                // first, the tier's default where there is none
-                lambdas.Count(l => l.Connectivity == ConnectivityStatus.Allowed || (l.Connectivity == null && limits.PolicyOf(l.Tier).Connectivity)),
-                lambdas.Count(l => l.Connectivity == ConnectivityStatus.Requested)
+                // the operator's decision first, the tier's rule where there is none
+                lambdas.Count(l => capabilities.Grants(CapabilityIds.Connectivity, l.Tier, Connectivity(l))),
+                lambdas.Count(l => Connectivity(l) == CapabilityGrantStatus.Requested)
             ),
             lambdas.Count(l => l.View == EditorView.Simple),
             lambdas.Count(l => l.View == EditorView.Full),
@@ -140,7 +147,7 @@ public sealed class LambdaTally(IDbContextFactory<LambdaDbContext> databases, IL
             saved,
             models,
             efforts,
-            lambdas.Where(l => l.Connectivity == ConnectivityStatus.Requested).Min(l => l.ConnectivityChanged),
+            lambdas.Where(l => Connectivity(l) == CapabilityGrantStatus.Requested).Min(l => (DateTime?)connectivity[l.Id].Changed),
             options
         );
     }
@@ -158,8 +165,7 @@ public sealed class LambdaTally(IDbContextFactory<LambdaDbContext> databases, IL
            ?? new Dictionary<string, IReadOnlyList<string>>();
 
     private sealed record Row(long Id, LambdaTier Tier, int? ActiveVersion, DateTime? Blocked, DateTime Created, DateTime Modified,
-                              DateTime? LastSeen, DateTime? TierChanged, EditorView View, string? Domain, DateTime? AnalyticsSince,
-                              ConnectivityStatus? Connectivity, DateTime? ConnectivityChanged)
+                              DateTime? LastSeen, DateTime? TierChanged, EditorView View, string? Domain, DateTime? AnalyticsSince)
     {
 
         /// <summary>

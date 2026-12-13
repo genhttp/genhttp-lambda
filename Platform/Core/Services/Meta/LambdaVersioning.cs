@@ -3,7 +3,7 @@ using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Logging;
 using GenHTTP.Lambda.Services.Agents;
-using GenHTTP.Lambda.Services.Connectivity;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Deployment.Model;
@@ -23,7 +23,8 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// version facts of lambdas.
 /// </summary>
 public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> databases, IStorageService storage, IDeploymentService deployments,
-                                     LambdaOptions options, ILimitsService limits, ILogService log, LambdaHistory history, LambdaDescriber describer,
+                                     LambdaOptions options, ILimitsService limits, ICapabilityRules capabilities, ILogService log, LambdaHistory history,
+                                     LambdaDescriber describer,
                                      VersionFactsCache facts, LambdaTurns turns, IAgentJournal journal, ILogger<LambdaVersioning> logger)
     : ILambdaVersioning
 {
@@ -353,12 +354,11 @@ public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> database
         => AuthorOptions(deployment.Writer, deployment.AgentOptions, deployment.AgentModel, deployment.AgentEffort);
 
     /// <summary>
-    /// What the lambda is compiled with: whether it has a workspace, and
-    /// whether it may connect to other servers.
+    /// What the lambda is compiled with: the capabilities it may use, and
+    /// those its owner switched off.
     /// </summary>
-    private async ValueTask<BuildSettings> SettingsOfAsync(LambdaDbContext database, LambdaEntity lambda, CancellationToken cancellation)
-        => new(await DataSwitches.IsEnabledAsync(database, lambda.Id, DataKinds.Workspace, cancellation),
-               ConnectivityRule.Allows(limits.PolicyOf(lambda.Tier), lambda.Connectivity));
+    private ValueTask<BuildSettings> SettingsOfAsync(LambdaDbContext database, LambdaEntity lambda, CancellationToken cancellation)
+        => capabilities.SettingsOfAsync(database, lambda.Id, lambda.Tier, cancellation);
 
     #endregion
 

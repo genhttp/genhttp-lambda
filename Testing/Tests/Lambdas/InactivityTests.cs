@@ -1,5 +1,6 @@
 using System.Net;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Tests.Infrastructure;

@@ -9,6 +9,7 @@ using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Services.Branding;
 using GenHTTP.Lambda.Services.Agents;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Integrations;
@@ -78,14 +79,20 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
         var lambdas = await database.Lambdas.AsNoTracking()
                                     .Where(l => !demos.Contains(l.Tier))
                                     .Select(l => new Row(l.Id, l.Tier, l.ActiveVersion, l.Blocked, l.Created, l.Modified, l.LastSeen, l.View,
-                                                         l.Domain, l.AnalyticsSince, l.Connectivity))
+                                                         l.Domain, l.AnalyticsSince))
                                     .ToListAsync(cancellation);
+
+        // what the operator decided, as before connecting was one capability among others
+        var connectivity = await database.CapabilityGrants.AsNoTracking()
+                                         .Where(g => g.Capability == CapabilityIds.Connectivity && !demos.Contains(g.Lambda!.Tier))
+                                         .Select(g => g.Status)
+                                         .ToListAsync(cancellation);
 
         var ids = lambdas.Select(l => l.Id).ToHashSet();
 
-        var stores = await database.DataStores.AsNoTracking()
-                                   .Where(s => s.Enabled && !demos.Contains(s.Lambda!.Tier))
-                                   .Select(s => new { s.LambdaId, s.Kind })
+        var stores = await database.CapabilityActivations.AsNoTracking()
+                                   .Where(s => s.Active && !demos.Contains(s.Lambda!.Tier))
+                                   .Select(s => new { s.LambdaId, Kind = s.Capability })
                                    .ToListAsync(cancellation);
 
         var withDatabase = stores.Where(s => s.Kind == DataKinds.DatabaseId).Select(s => s.LambdaId).ToHashSet();
@@ -162,8 +169,8 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
                 showcased,
                 published,
                 lambdas.Count(l => l.Domain != null),
-                lambdas.Count(l => l.Connectivity == ConnectivityStatus.Allowed),
-                lambdas.Count(l => l.Connectivity == ConnectivityStatus.Requested),
+                connectivity.Count(s => s == CapabilityGrantStatus.Allowed),
+                connectivity.Count(s => s == CapabilityGrantStatus.Requested),
                 CountRepositories(ids)
             ),
             new UsageActivity(RecentDays, CountOrigins(origins.Select(o => (o.Origin, o.Count))), written.Sum(w => w.Count),
@@ -181,7 +188,7 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
     #region Helpers
 
     private sealed record Row(long Id, LambdaTier Tier, int? ActiveVersion, DateTime? Blocked, DateTime Created, DateTime Modified,
-                              DateTime? LastSeen, EditorView View, string? Domain, DateTime? AnalyticsSince, ConnectivityStatus? Connectivity);
+                              DateTime? LastSeen, EditorView View, string? Domain, DateTime? AnalyticsSince);
 
     /// <summary>
     /// The installation's identifier, made the first time a report is.

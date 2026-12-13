@@ -17,7 +17,7 @@ public static class LambdaDescription
         lambda.PublicKey,
         lambda.PrivateKey,
         lambda.Tier,
-        TierDescription.Of(lambda.Policy, lambda.Above),
+        TierDescription.Of(lambda.Policy, lambda.Above, lambda.Connectivity?.Included ?? false),
         lambda.Created,
         lambda.Modified,
         lambda.ActiveVersion,

@@ -1,4 +1,4 @@
-namespace GenHTTP.Lambda.Data.Entities;
+namespace GenHTTP.Lambda.Api;
 
 /// <summary>
 /// What a lambda is for, which decides what it may have and how it is kept.
@@ -6,12 +6,13 @@ namespace GenHTTP.Lambda.Data.Entities;
 /// <remarks>
 /// Named by purpose rather than by price: who pays is the installation's
 /// business, how much a lambda matters is the lambda's. What each tier means
-/// is said once, in <c>TierPolicies</c>; nothing else compares a tier with one
-/// of these values. Assigned by the operator, never chosen by the owner.
+/// is said once, in the platform's <c>TierPolicies</c>; nothing else compares a
+/// tier with one of these values. Assigned by the operator, never chosen by the owner.
 /// Stored as its number, so a tier keeps its number for good and a new one
 /// takes the next; what the API, MCP and the pages call it is
-/// <see cref="LambdaTierNames"/>. A number no member has reads as the sandbox,
-/// the tier that allows the least.
+/// <c>LambdaTierNames</c>. A number no member has reads as the sandbox,
+/// the tier that allows the least. Part of the contracts since a capability
+/// says what it allows in each (<c>CapabilityInfo.Defaults</c>).
 /// </remarks>
 public enum LambdaTier
 {

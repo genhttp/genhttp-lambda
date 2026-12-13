@@ -39,8 +39,8 @@ public sealed class AdminConnectivityResource(IOperatorLambdas details, ILambdaL
     {
         var listed = await connectivity.ListAsync();
 
-        return new AdminConnectivityListing([.. listed.Where(l => l.Connectivity.Status == ConnectivityStatus.Requested).Select(Describe)],
-                                            [.. listed.Where(l => l.Connectivity.Status == ConnectivityStatus.Allowed).Select(Describe)]);
+        return new AdminConnectivityListing([.. listed.Where(l => l.Connectivity.Status == CapabilityGrantStatus.Requested).Select(Describe)],
+                                            [.. listed.Where(l => l.Connectivity.Status == CapabilityGrantStatus.Allowed).Select(Describe)]);
     }
 
     [ResourceMethod(Method.Put, "lambdas/:publicKey/connectivity")]
