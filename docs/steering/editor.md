@@ -14,10 +14,11 @@ entering a key switches secrets on.
 - **No Stats section (owner)**: the overview sums the traffic up in a line;
   the figures are under Analytics. The overview does not repeat what was
   asked for a version: Versions does, beside the change.
-- **Files are browsed alike (owner)** - the code, the tests, the
+- **Files are browsed alike (open)** - the code, the tests, the
   documentation and the workspace, with `control/FileBrowser.tsx`: a tree
   beside the file open, folders first and closed until they hold what is
-  open; Markdown opens as its page, with a switch to its source. Tests and
+  open **(owner)**; Markdown opens as its page, with a switch to its source
+  **(owner)**. Tests and
   Docs open on their expected pages, which are pinned first and shown as
   missing where there is none.
 - **Two versions are compared in a view of their own (owner)** (Versions,
@@ -49,9 +50,9 @@ entering a key switches secrets on.
   scrolling row **(owner)** (`components/Navigation.tsx`, shared with the
   panel). The sidebar is drawn above the content (`z-20`), so a menu it
   opens is never under the page.
-- **Loading is said alike (owner)**, in the editor and the panel: the kit's
-  `ui/Loading`, which shows itself only after a quarter of a second, so a
-  quick answer does not flicker.
+- **Loading is said alike (open)**, in the editor and the panel: the kit's
+  `ui/Loading`, which shows itself only after a quarter of a second - a
+  quick answer must not flicker **(owner)**.
 
 ## What the editor shares
 
@@ -68,10 +69,10 @@ entering a key switches secrets on.
   (`useAllowanceReset`), what a box for the agent does - growing, the keys
   that send, files pasted, dropped or picked (`usePromptComposer`,
   `AttachedFiles`) - and how a change ended (`classifyChangeOutcome`). **The
-  box is one (owner)** (`agent/Composer`): the words, then a bar with the
-  file to attach, what a page adds (going online, the agent's options), the
-  allowance and send - or stop while a run is under way. The Change section
-  draws it as a surface, `/build` as a studio object. Each page says an
+  box is one (owner)** (`agent/Composer`), in the look the Change section
+  had. Its layout is open: the words, then a bar with the file to attach,
+  what a page adds (going online, the agent's options), the allowance and
+  send - or stop while a run is under way. Each page says an
   outcome's kind in its own words and tone (`control/change/verdict.ts`, `workspace/Turns.tsx`, and
   the editor's toast when a change ends, `editor/finishedToast.ts`, tested
   under node beside it as the classifier is): a rule about what a run's

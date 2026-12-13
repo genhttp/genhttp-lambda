@@ -23,7 +23,7 @@ question, a setting or a change.
   Questions are answered from the tools and start no feature; settings the
   tools can change are changed without one; the result says which
   (`answered`, `settings`). What no tool does (a domain, switching anything
-  off, a secret's value) the agent sends to the editor. The agent has nothing
+  off, a secret's value, a record corrected by hand) the agent sends to the editor. The agent has nothing
   that deletes data or sets a secret, and discards a draft only where the
   owner's message names it.
 - **A run may ask back, wait and go on.** A question ends a run; the next
