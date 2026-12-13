@@ -81,7 +81,6 @@ export const data: EditorMessages['data'] = {
     copy: '복사',
     rows: (count) => `행 ${count.toLocaleString()}개`,
     notCounted: '세지 않음',
-    view: '뷰',
     migrations: '마이그레이션',
     migrationsHint: '앱 기록이 아니라 Evolve가 추적하는 내부 마이그레이션 기록이에요.',
     columns: '열',

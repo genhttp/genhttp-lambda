@@ -80,7 +80,6 @@ export const data: EditorMessages['data'] = {
     copy: 'Kopyala',
     rows: (count) => `${count.toLocaleString()} satır`,
     notCounted: 'sayılmadı',
-    view: 'görünüm',
     migrations: 'Migration’lar',
     migrationsHint: 'Evolve tarafından tutulan dahili migration geçmişidir; uygulama kayıtları değildir.',
     columns: 'Sütunlar',

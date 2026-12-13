@@ -80,7 +80,6 @@ export const data: EditorMessages['data'] = {
     copy: 'Copia',
     rows: (count) => (count === 1 ? '1 riga' : `${count.toLocaleString()} righe`),
     notCounted: 'non contate',
-    view: 'vista',
     migrations: 'Migrazioni',
     migrationsHint: 'Cronologia interna delle migrazioni gestita da Evolve, non voci dell’app.',
     columns: 'Colonne',

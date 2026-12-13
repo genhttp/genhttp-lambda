@@ -80,7 +80,6 @@ export const data: EditorMessages['data'] = {
     copy: 'コピー',
     rows: (count) => `${count.toLocaleString()}行`,
     notCounted: '未集計',
-    view: 'ビュー',
     migrations: 'マイグレーション',
     migrationsHint: 'Evolveが追跡する内部のマイグレーション履歴であり、アプリの記録ではありません。',
     columns: '列',

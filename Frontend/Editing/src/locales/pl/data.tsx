@@ -81,7 +81,6 @@ export const data: EditorMessages['data'] = {
     copy: 'Kopiuj',
     rows: (count) => `${count.toLocaleString()} ${plural(count, 'wiersz', 'wiersze', 'wierszy')}`,
     notCounted: 'nie policzono',
-    view: 'widok',
     migrations: 'Migracje',
     migrationsHint: 'Wewnętrzna historia migracji śledzona przez Evolve, a nie wpisy aplikacji.',
     columns: 'Kolumny',

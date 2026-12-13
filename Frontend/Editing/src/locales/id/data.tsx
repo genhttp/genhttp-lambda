@@ -80,7 +80,6 @@ export const data: EditorMessages['data'] = {
     copy: 'Salin',
     rows: (count) => `${count.toLocaleString()} baris`,
     notCounted: 'tidak dihitung',
-    view: 'view',
     migrations: 'Migrasi',
     migrationsHint: 'Riwayat migrasi internal yang dicatat oleh Evolve, bukan catatan aplikasi.',
     columns: 'Kolom',

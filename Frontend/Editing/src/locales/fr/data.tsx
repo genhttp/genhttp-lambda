@@ -81,7 +81,6 @@ export const data: EditorMessages['data'] = {
     copy: 'Copier',
     rows: (rows) => `${rows.toLocaleString()} ${rows < 2 ? 'ligne' : 'lignes'}`,
     notCounted: 'non comptées',
-    view: 'vue',
     migrations: 'Migrations',
     migrationsHint: 'Historique interne des migrations suivi par Evolve, et non les entrées de l’application.',
     columns: 'Colonnes',
