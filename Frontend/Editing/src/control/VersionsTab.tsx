@@ -5,16 +5,20 @@ import { ApiError, api, isDemo, type LambdaFile, type VersionContent, type Versi
 import { IconChevronDown } from '@genhttp-lambda/kit/components/Icons';
 import { useEditorT } from '../i18n';
 import { ChangeList } from './Changes';
+import { Compare } from './Compare';
 import { useControl, type Control } from './context';
 import { AgentMark, Ago, Empty, Quote, Section } from '@genhttp-lambda/kit/ui/ui';
 import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /**
  * Every version, newest first: what it changed in a line, and - opened - what
- * was asked for and the difference to the one before.
+ * was asked for and which files it changed.
  *
- * A link can name the version to open, with ?version= - which is how the
- * Change section shows what the agent just did.
+ * What the lines of those files are is the comparison's (Compare.tsx), which
+ * shows any two versions side by side rather than a version against the one
+ * before it in a row of the list: ?compare= names the newer side, ?from= the
+ * older - the one before it where none is named - and ?file= the file to
+ * show. A link can name the version to open instead, with ?version=.
  *
  * Versions never change once saved, so each opened one offers to start a
  * feature from it: that is where a change is worked on, and a feature
@@ -24,7 +28,7 @@ export function VersionsTab() {
   const control = useControl();
   const t = useEditorT();
   const { versions, lambda } = control;
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const asked = Number(params.get('version')) || null;
   const [open, setOpen] = useState<number | null>(asked);
 
@@ -35,9 +39,34 @@ export function VersionsTab() {
     }
   }, [asked]);
 
+  const to = Number(params.get('compare')) || null;
+  const before = to != null ? versions[versions.findIndex((v) => v.version === to) + 1]?.version : undefined;
+  const from = Number(params.get('from')) || before || to;
+
+  const comparing = (next: { from: number; to: number; file?: string | null }) => {
+    const query = new URLSearchParams({ compare: String(next.to), from: String(next.from) });
+
+    if (next.file) {
+      query.set('file', next.file);
+    }
+
+    setParams(query, { replace: true });
+  };
+
   return (
     <Section title={t.frame.sections.versions} hint={t.versions.hint(control.summary?.limits.versions ?? 50)}>
-      {versions.length === 0 ? (
+      {to != null && from != null && versions.length > 0 ? (
+        <Compare
+          from={from}
+          to={to}
+          file={params.get('file')}
+          onPick={comparing}
+          onBack={() => {
+            setOpen(to);
+            setParams({ version: String(to) }, { replace: true });
+          }}
+        />
+      ) : versions.length === 0 ? (
         <Empty>{t.versions.none}</Empty>
       ) : (
         <ol className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-ink-800 dark:border-ink-800">
@@ -52,6 +81,7 @@ export function VersionsTab() {
               open={open === version.version}
               onToggle={() => setOpen((was) => (was === version.version ? null : version.version))}
               reveal={asked === version.version}
+              onCompare={(file) => comparing({ from: versions[index + 1]?.version ?? version.version, to: version.version, file })}
             />
           ))}
         </ol>
@@ -69,6 +99,7 @@ function Row({
   open,
   onToggle,
   reveal,
+  onCompare,
 }: {
   control: Control;
   version: VersionInfo;
@@ -79,6 +110,8 @@ function Row({
   onToggle: () => void;
   /** Whether the address asked for this version, so it is scrolled to. */
   reveal: boolean;
+  /** Opens the comparison of this version with the one before, at a file where one is named. */
+  onCompare: (file?: string) => void;
 }) {
   const said = useEditorT().versions;
   const row = useRef<HTMLLIElement>(null);
@@ -94,7 +127,7 @@ function Row({
       <div className="group flex items-center gap-3 py-3">
         <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-expanded={open}>
           <IconChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? '' : '-rotate-90'}`} />
-          <span className="w-8 shrink-0 text-[13px] tabular-nums text-slate-500">{version.version}</span>
+          <span className="w-8 shrink-0 text-[13px] tabular-nums text-slate-500" title={said.versionLabel(version.version, false)}>{version.version}</span>
           <span className="min-w-0 flex-1 truncate text-[15px]" title={version.change ?? undefined}>
             {version.change ?? <span className="text-slate-400">{said.noDescription}</span>}
           </span>
@@ -126,12 +159,17 @@ function Row({
         </span>
       </div>
 
-      {open && <Detail control={control} version={version} previous={previous} />}
+      {open && <Detail control={control} version={version} previous={previous} onCompare={onCompare} />}
     </li>
   );
 }
 
-function Detail({ control, version, previous }: { control: Control; version: VersionInfo; previous?: VersionInfo }) {
+function Detail({ control, version, previous, onCompare }: {
+  control: Control;
+  version: VersionInfo;
+  previous?: VersionInfo;
+  onCompare: (file?: string) => void;
+}) {
   const said = useEditorT().versions;
   const [sides, setSides] = useState<{ before: LambdaFile[]; after: LambdaFile[] } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -153,17 +191,32 @@ function Detail({ control, version, previous }: { control: Control; version: Ver
 
   return (
     <div className="space-y-4 pb-5 pl-7 sm:pl-[3.75rem]">
-      {version.specification && <Quote>{version.specification}</Quote>}
+      {/* what was asked for, in the words of whoever asked - the overview names only the change */}
+      {version.specification && (
+        <div>
+          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-400">{said.asked}</p>
+          <Quote>{version.specification}</Quote>
+        </div>
+      )}
 
+      {/* which files it changed, named only: their lines are the comparison's */}
       {failure ? (
         <p className="text-sm text-red-500">{failure}</p>
       ) : sides === null ? (
         <Loading>{said.comparing}</Loading>
       ) : (
-        <ChangeList before={sides.before} after={sides.after} theme={control.theme} empty={previous ? said.unchanged : said.first} />
+        <div className="max-w-3xl">
+          <ChangeList before={sides.before} after={sides.after} theme={control.theme} empty={previous ? said.unchanged : said.first}
+                      onOpen={previous ? (file) => onCompare(file) : undefined} folded={!previous} />
+        </div>
       )}
 
       <div className="flex flex-wrap gap-4 text-[13px]">
+        {previous && (
+          <button type="button" onClick={() => onCompare()} className="text-accent-500 hover:underline">
+            {said.compare(previous.version)}
+          </button>
+        )}
         {/* to read, or to change from - which saves a new version */}
         <button type="button" onClick={() => control.edit(version.version)} className="text-accent-500 hover:underline">
           {said.files}

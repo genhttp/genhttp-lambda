@@ -133,7 +133,7 @@ export function Outcome({ control, job, choice, onAgain }: { control: Control; j
           )}
 
           {version != null && !simple && (
-            <Link to={`/editor/${control.privateKey}/versions?version=${version}`} className="btn-ghost !px-3 !py-1.5 text-[13px]">
+            <Link to={`/editor/${control.privateKey}/versions?compare=${version}`} className="btn-ghost !px-3 !py-1.5 text-[13px]">
               {said.seeChanges}
             </Link>
           )}
