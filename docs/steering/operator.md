@@ -51,6 +51,14 @@ timer).
   editor gains gets its line there (`console/uses.tsx`) and a census count.
 - **The operator's actions**: online, tier, domain, connectivity, block,
   remove. Nothing that is the owner's (data, analytics, showcase, source).
+- **The lambdas are listed in one place (owner)**: **All lambdas**, ordered
+  by a heading pressed or the list of orders - requests and errors among
+  them, ranked across every lambda before the page is cut. Other sections
+  name a few and lead there; **Server** is about the machine.
+- **For people, not callers (owner)**: no cards on the API or MCP in a
+  section, and the guide shown rendered - what agents read is the
+  reference's and the guide's own. The dashboard names the lambdas created
+  today before what expires.
 - **Dashboards are drawn from counts**, never a walk while a request waits
   (`ICensusService`; storage walked hourly by `StorageCensusJob`). Demos are
   counted and listed apart. Free space is read every time and warned about

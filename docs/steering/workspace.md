@@ -44,6 +44,6 @@ question, a setting or a change.
   the sidebar appears once the browser knows an app.
 - **What it shares with the editor's Change section is the kit's**
   (`Frontend/Kit/src/agent/`, listed in [editor.md](editor.md)): following a run,
-  the go-online switch, the box's behaviour and how a change ended - said
+  the go-online switch, the box itself (`agent/Composer`) and how a change ended - said
   here in the workspace's words, which tell what happened to the change,
   never which version it became.

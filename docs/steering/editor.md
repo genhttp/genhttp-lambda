@@ -9,6 +9,31 @@ Keys and passwords) only once the app keeps something there or, for keys,
 its code waits for one. No switches, folders, code or column types there;
 entering a key switches secrets on.
 
+## What the sections show
+
+- **No Stats section (owner)**: the overview sums the traffic up in a line;
+  the figures are under Analytics. The overview does not repeat what was
+  asked for a version: Versions does, beside the change.
+- **Files are browsed alike (owner)** - the code, the tests, the
+  documentation and the workspace, with `control/FileBrowser.tsx`: a tree
+  beside the file open, folders first and closed until they hold what is
+  open; Markdown opens as its page, with a switch to its source. Tests and
+  Docs open on their expected pages, which are pinned first and shown as
+  missing where there is none.
+- **Two versions are compared in a view of their own (owner)** (Versions,
+  `?compare=&from=&file=`): the files changed beside one diff, two pickers
+  and a swap. A version's row lists its files and leads there; it draws no
+  diff itself. Kept to that - not an IDE.
+- **The Change section is the box and the runs (owner)**: no hints or
+  explanations around it.
+- **The clone menu is the address and one line (owner)**: what the address
+  holds, or the draft it clones; the rest is the documentation's.
+- A deployment names its version as `vN`, under headings that say which
+  number is which.
+- **The records are read first (owner)**: the tables are a list above the
+  rows of the one open; a row opens whole, and only then offers to change
+  or delete it (see [data.md](data.md)).
+
 ## Code and the sidebar
 
 - **The editor loads Monaco where code is shown, nowhere else**: through
@@ -22,7 +47,11 @@ entering a key switches secrets on.
   program and data; run). A new section joins its group, not the end. On a
   phone the sections are a bar that opens all of them, never a sideways
   scrolling row **(owner)** (`components/Navigation.tsx`, shared with the
-  panel).
+  panel). The sidebar is drawn above the content (`z-20`), so a menu it
+  opens is never under the page.
+- **Loading is said alike (owner)**, in the editor and the panel: the kit's
+  `ui/Loading`, which shows itself only after a quarter of a second, so a
+  quick answer does not flicker.
 
 ## What the editor shares
 
@@ -38,9 +67,12 @@ entering a key switches secrets on.
   (`useRememberedOnline`), when the allowance starts again
   (`useAllowanceReset`), what a box for the agent does - growing, the keys
   that send, files pasted, dropped or picked (`usePromptComposer`,
-  `AttachedFiles`) - and how a change ended (`classifyChangeOutcome`). Each
-  page draws its own box around it and says an outcome's kind in its own
-  words and tone (`control/change/verdict.ts`, `workspace/Turns.tsx`, and
+  `AttachedFiles`) - and how a change ended (`classifyChangeOutcome`). **The
+  box is one (owner)** (`agent/Composer`): the words, then a bar with the
+  file to attach, what a page adds (going online, the agent's options), the
+  allowance and send - or stop while a run is under way. The Change section
+  draws it as a surface, `/build` as a studio object. Each page says an
+  outcome's kind in its own words and tone (`control/change/verdict.ts`, `workspace/Turns.tsx`, and
   the editor's toast when a change ends, `editor/finishedToast.ts`, tested
   under node beside it as the classifier is): a rule about what a run's
   records mean goes into the classifier, never into one page; a new kind

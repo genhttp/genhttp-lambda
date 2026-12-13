@@ -715,10 +715,12 @@ checked by a test.
 
 In the editor they are two sections. **Documentation** is second in the
 sidebar, after the overview, in both views; **Tests** is in the full view only.
-Both are one component over their folder: the pages rendered to be read, each a
-pill, with the other files behind a **Files** pill, and the version picked as
-it is in the code. A page the version changed is marked, and shows the
-difference on request. On the newest version or in a draft a page can be
+Both browse their folder as the code is browsed: a tree beside the file open,
+folders first and closed until they hold it, the expected pages pinned at its
+top and marked where the version has none; a page opens rendered, with a
+switch to its Markdown, any other file as the code shows it with a way to
+edit it under **Code**; and the version is picked as it is in the code. A page
+the version changed is marked, and shows the difference on request. On the newest version or in a draft a page can be
 edited, beside a preview of it; saved, it is the next version (a draft saves in
 place), put online with it when the newest version was online. The simple view
 calls the documentation **About** and shows the product page alone, with a way
@@ -743,9 +745,17 @@ code waits for, a change that ended - is a dot beside its name, and the bar
 shows the most urgent of them while the list is closed.
 
 **Code**, in the full view only, is every file of a version: the code and the
-resources as two trees beside the editor, each with what it comes to and
-whether the public can reach it, and under them what the version comes to of
-its allowance. It opens on the newest version, or a draft's files in a draft;
+resources as two trees beside the editor - folders first, closed until they
+hold the file open - each with what it comes to and whether the public can
+reach it, and under them what the version comes to of its allowance. A
+Markdown file switches between its source and its page; SQL is coloured as
+C# is.
+
+**Versions** lists them newest first. One opens to what was asked for it, the
+change it made and the files it changed, each of which leads to the view that
+compares two versions (`?compare=` with `from=` and `file=`): the files that
+differ beside one difference at a time, either version picked and the two
+swapped. The previous version is compared with unless another is picked. It opens on the newest version, or a draft's files in a draft;
 an older one is picked above it. A file of either part can be added, uploaded,
 removed and edited there, and saved as the next version (a draft saves in
 place and puts its preview online). Links to the sections it replaced -
@@ -1095,7 +1105,9 @@ connects nothing until it is allowed (`ConnectivityRule`).
 
 Where the installation runs the build agent, the editor has a **Change**
 section: the owner says what should be different, and the same agent that
-builds things on `/build` changes the lambda. It works in a feature - a new
+builds things on `/build` changes the lambda - in the same box (`agent/Composer`
+in the kit): the words, a file to attach, going online and the agent's
+options in a bar under them, and send, or stop while it runs. It works in a feature - a new
 one, or one the owner picks to go on with - reads the code and the history,
 changes only what was asked with `change_code`, and tries it at the feature's
 preview until it works. Then it merges the feature into the next version and
@@ -1582,7 +1594,8 @@ there are no accounts, and the key is what lets a push in. The published
 source is `/source/<public key>.git`, read only, while it is published. Both
 answer without the `.git`, and opened in a browser they lead to their page.
 The editor offers the address under **Clone** - in the full view only, on the
-overview and beside the code, and in a draft with its branch - and `/source`
+overview and beside the code, and in a draft with its branch, with a line on
+what the address holds - and `/source`
 in the **Code** menu beside the star, where the zip is too.
 
 **What is in it.** The project the lambda is exported as, made for a
@@ -3442,7 +3455,7 @@ the token. Its sections are in groups down a sidebar, the editor's navigation
 
 | Group         | Section               | What it is                                                                 |
 |---------------|-----------------------|----------------------------------------------------------------------------|
-|               | **Dashboard**         | what waits for the operator - a request to connect, lambdas that failed in the last hour, the volume running out of room, their own address blocked, a usage report that did not arrive, data beyond its allowance - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
+|               | **Dashboard**         | what waits for the operator - the lambdas created today, named, first; a request to connect, lambdas that failed in the last hour, the volume running out of room, their own address blocked, a usage report that did not arrive, data beyond its allowance - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
 | Lambdas       | **Statistics**        | the lambdas counted and drawn: by state, tier and view, which of the platform's features they use, where their versions came from, what people did per day, the busiest, the most failing, the largest and what expires this week - each leading to the lambdas it counts |
 |               | **All lambdas**       | every lambda, narrowed by a search and by tier, state (online, offline, blocked, expiring this week), the features it uses, its view and its age, in an order chosen from a list or by pressing a heading - its key, its requests or errors since the server came up, when it was visited or created; the filters and the order are in the address, so the dashboards link into it |
 | Security      | **Connectivity**      | the lambdas that ask to connect to other servers, and those allowed to (see [Connectivity](#connectivity)) |
@@ -3450,7 +3463,7 @@ the token. Its sections are in groups down a sidebar, the editor's navigation
 | Performance   | **Server**            | what the process is holding and what the engine is carrying (see [Telemetry](#telemetry)) |
 |               | **Storage**           | the free space on the volume of the data directory, read as it is asked for, and what takes the room - by part and by lambda, measured hourly by a walk over every file (`StorageCensusJob`), or at once with **Measure again** - with the lambdas whose data is beyond their tier's allowance |
 |               | **Log**               | what the server and the lambdas print, live, from `/api/v1/logs` - or, where the installation sends its log elsewhere, where it goes |
-| Platform      | **Branding**, **Shared files**, **Guide**, **Build agent**, **Settings**, **Limits**, **Integrations**, **Quiet hours**, **Usage report** | the name, the logo, the colours and the fonts of its pages - where its host lets the operator brand it (see [Branding](#branding)); the files shared across it (see [Shared files](#shared-files)); the guide agents read first over MCP - rendered or as the Markdown they are handed - with a section of the operator's own in it for the rules of this installation (see [Rules for agents](#rules-for-agents)); whether the build agent builds and changes apps, on which models and efforts, which need the password, and what its runner says of itself (see [The build agent](#the-build-agent)); whom the installation is for, where its host lets the operator choose (see [Who it is for](#who-it-is-for)), and what the platform does by itself - optimizing the databases (see [Optimizing the databases](#optimizing-the-databases)), with how its last runs went; what a lambda may have in its tier and for every lambda; what keeps the databases, the files and the secrets, where the log goes and which agent builds apps, with where - read only, chosen by the host as it starts (see [Integrations](#integrations)); when the installation is usually quiet, by the hour of a typical day (see [Quiet hours](#quiet-hours)); and, last, what it reports about itself once a day (see [Usage reports](#usage-reports)) |
+| Platform      | **Branding**, **Shared files**, **Guide**, **Build agent**, **Settings**, **Limits**, **Integrations**, **Quiet hours**, **Usage report** | the name, the logo, the colours and the fonts of its pages - where its host lets the operator brand it (see [Branding](#branding)); the files shared across it (see [Shared files](#shared-files)); the guide agents read first over MCP, rendered, with a section of the operator's own in it for the rules of this installation (see [Rules for agents](#rules-for-agents)); whether the build agent builds and changes apps, on which models and efforts, which need the password, and what its runner says of itself (see [The build agent](#the-build-agent)); whom the installation is for, where its host lets the operator choose (see [Who it is for](#who-it-is-for)), and what the platform does by itself - optimizing the databases (see [Optimizing the databases](#optimizing-the-databases)), with how its last runs went; what a lambda may have in its tier and for every lambda; what keeps the databases, the files and the secrets, where the log goes and which agent builds apps, with where - read only, chosen by the host as it starts (see [Integrations](#integrations)); when the installation is usually quiet, by the hour of a typical day (see [Quiet hours](#quiet-hours)); and, last, what it reports about itself once a day (see [Usage reports](#usage-reports)) |
 
 A lambda's page sums up everything its editor would show - what its
 documentation says it is and what was asked for, its traffic and problems,
