@@ -24,6 +24,17 @@ export const versions: EditorMessages['versions'] = {
   feature: 'Créer un brouillon à partir d’ici',
   featureTitle:
     'Tester des modifications sur une copie de cette version sans toucher à ce qui est en ligne',
+  asked: 'Ce qui a été demandé',
+  compare: (previous) => `Comparer avec la version ${previous}`,
+  allVersions: 'Toutes les versions',
+  versionLabel: (version, online) => `Version ${version}${online ? ', en ligne' : ''}`,
+  fromLabel: 'Comparer la version',
+  toLabel: 'Avec la version',
+  swap: 'Inverser les deux versions',
+  filesChanged: (files) => (files === 1 ? '1 fichier modifié' : `${files} fichiers modifiés`),
+  changedFiles: 'Fichiers modifiés',
+  sameVersion: 'La même version des deux côtés. Choisissez-en une autre pour la comparer.',
+  noDifference: 'Les deux versions ont les mêmes fichiers.',
   binary: 'Un fichier binaire ne peut pas être comparé ligne par ligne.',
   tooLarge: 'Le fichier est trop volumineux pour une comparaison ligne par ligne.',
 };

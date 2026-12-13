@@ -32,4 +32,7 @@ export const files: EditorMessages['files'] = {
   missing: (name) => `Tidak ada file bernama ${name} di versi ini.`,
   saved: 'tersimpan',
   notText: 'File biner. Unduh untuk memeriksa isinya.',
+  pageView: 'Tampilkan halaman',
+  preview: 'Pratinjau',
+  source: 'Markdown',
 };

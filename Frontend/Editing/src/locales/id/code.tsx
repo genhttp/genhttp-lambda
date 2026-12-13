@@ -4,6 +4,7 @@ export const code: EditorMessages['code'] = {
   title: 'Kode',
   version: (version) => `versi ${version}`,
   edited: ', diedit',
+  reading: 'Membaca file…',
   loadFailed: 'Tidak dapat memuat versi ini.',
   compiles: 'Berhasil dikompilasi.',
   notYet: 'Belum bisa dikompilasi.',

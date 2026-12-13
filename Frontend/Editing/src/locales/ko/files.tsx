@@ -35,4 +35,7 @@ export const files: EditorMessages['files'] = {
   missing: (name) => `이 버전에는 ${name} 파일이 없어요.`,
   saved: '저장됨',
   notText: '바이너리 파일이에요. 내용을 확인하려면 다운로드하세요.',
+  pageView: '페이지 보기',
+  preview: '미리보기',
+  source: 'Markdown',
 };

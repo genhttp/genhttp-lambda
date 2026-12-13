@@ -24,6 +24,17 @@ export const versions: EditorMessages['versions'] = {
   feature: 'Entwurf ab hier erstellen',
   featureTitle:
     'Änderungen an einer Kopie dieser Version testen, ohne die online gestellte Version zu verändern',
+  asked: 'Was gewünscht wurde',
+  compare: (previous) => `Mit Version ${previous} vergleichen`,
+  allVersions: 'Alle Versionen',
+  versionLabel: (version, online) => `Version ${version}${online ? ', online' : ''}`,
+  fromLabel: 'Version vergleichen',
+  toLabel: 'Mit Version',
+  swap: 'Die beiden Versionen tauschen',
+  filesChanged: (files) => (files === 1 ? '1 Datei geändert' : `${files} Dateien geändert`),
+  changedFiles: 'Geänderte Dateien',
+  sameVersion: 'Auf beiden Seiten dieselbe Version. Wählen Sie eine andere zum Vergleich.',
+  noDifference: 'Die beiden Versionen haben dieselben Dateien.',
   binary: 'Binärdateien können nicht zeilenweise verglichen werden.',
   tooLarge: 'Die Datei ist zu groß für einen zeilenweisen Vergleich.',
 };

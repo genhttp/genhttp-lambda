@@ -34,4 +34,7 @@ export const files: EditorMessages['files'] = {
   missing: (name) => `In dieser Version existiert keine Datei namens ${name}.`,
   saved: 'gespeichert',
   notText: 'Binärdatei. Laden Sie sie herunter, um den Inhalt anzusehen.',
+  pageView: 'Seite anzeigen',
+  preview: 'Vorschau',
+  source: 'Markdown',
 };

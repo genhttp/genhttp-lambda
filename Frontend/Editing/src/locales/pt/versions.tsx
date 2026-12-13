@@ -24,6 +24,17 @@ export const versions: EditorMessages['versions'] = {
   feature: 'Criar rascunho a partir daqui',
   featureTitle:
     'Teste mudanças em uma cópia desta versão sem afetar o que está no ar',
+  asked: 'O que foi pedido',
+  compare: (previous) => `Comparar com a versão ${previous}`,
+  allVersions: 'Todas as versões',
+  versionLabel: (version, online) => `Versão ${version}${online ? ', no ar' : ''}`,
+  fromLabel: 'Comparar a versão',
+  toLabel: 'Com a versão',
+  swap: 'Trocar as duas versões',
+  filesChanged: (files) => (files === 1 ? '1 arquivo alterado' : `${files} arquivos alterados`),
+  changedFiles: 'Arquivos alterados',
+  sameVersion: 'A mesma versão nos dois lados. Escolha outra para comparar.',
+  noDifference: 'As duas versões têm os mesmos arquivos.',
   binary: 'Arquivo binário não pode ser comparado linha a linha.',
   tooLarge: 'Arquivo grande demais para comparar linha a linha.',
 };

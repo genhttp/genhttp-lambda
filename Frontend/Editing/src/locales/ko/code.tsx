@@ -4,6 +4,7 @@ export const code: EditorMessages['code'] = {
   title: '코드',
   version: (version) => `버전 ${version}`,
   edited: ', 수정됨',
+  reading: '파일을 읽는 중…',
   loadFailed: '이 버전을 불러오지 못했어요.',
   compiles: '오류 없이 컴파일돼요.',
   notYet: '아직 컴파일되지 않아요.',
