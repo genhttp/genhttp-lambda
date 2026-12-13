@@ -11,6 +11,7 @@ export const simple: EditorMessages['simple'] = {
   toFull: 'Tampilkan semua bagian',
   about: 'Tentang',
   aboutMore: 'Selengkapnya tentang aplikasi Anda',
+  canDo: 'Yang bisa dilakukan',
   outsideTitle: 'Tersedia di tampilan lengkap',
   outsideText: 'Tampilan sederhana menyembunyikan kode, pengujian, dan log. Beralih ke tampilan lengkap untuk mengaksesnya.',
   back: 'Kembali ke aplikasi Anda',

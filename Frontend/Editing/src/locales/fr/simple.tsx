@@ -11,6 +11,7 @@ export const simple: EditorMessages['simple'] = {
   toFull: 'Afficher toutes les sections',
   about: 'À propos',
   aboutMore: 'En savoir plus sur votre application',
+  canDo: 'Ce qu’elle peut faire',
   outsideTitle: 'Disponible dans l’affichage complet',
   outsideText: 'L’affichage simple masque le code, les tests et les journaux. Passez à l’affichage complet pour y accéder.',
   back: 'Retour à votre application',

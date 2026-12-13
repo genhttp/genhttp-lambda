@@ -11,6 +11,7 @@ export const simple: EditorMessages['simple'] = {
   toFull: '모든 섹션 표시',
   about: '앱 소개',
   aboutMore: '앱 소개 더 보기',
+  canDo: '앱이 할 수 있는 일',
   outsideTitle: '전체 보기에서 이용할 수 있어요',
   outsideText: '간단히 보기에서는 코드, 테스트, 로그가 숨겨져 있어요. 이를 보려면 전체 보기로 전환하세요.',
   back: '앱으로 돌아가기',

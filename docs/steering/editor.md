@@ -9,8 +9,8 @@ Keys and passwords) only once the app keeps something there or, for keys,
 its code waits for one. No switches, folders, code or column types there;
 entering a key switches secrets on.
 
-What the app can do is a section of its own (Capabilities, titled *What your
-app can do*): every capability in plain words, where it stands - used, ready,
+What the app can do is a section of its own (Capabilities, *What it can do*
+in the sidebar, titled *What your app can do*): every capability in plain words, where it stands - used, ready,
 waiting for the site operator, declined, not here - what the owner and the
 operator said, and asking or taking a request back. No switches and no
 used-by-code badges: what the app needs the agent switches on. What the code

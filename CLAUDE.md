@@ -217,8 +217,8 @@ GenHTTP way. Two hosts, two editions:
 - **Enterprise** (`docs/samples/enterprise`) is a sample host, not an edition
   **(owner)**: how an organization puts the components together for itself.
   No release, nothing configurable - no environment read, its integrations
-  (PostgreSQL) and options hard-coded, since whoever builds it knows what it
-  runs on. A plain image of its own, built by its `docker-compose.yml` beside
+  (PostgreSQL), its capability (a staff directory) and options hard-coded,
+  since whoever builds it knows what it runs on. A plain image of its own, built by its `docker-compose.yml` beside
   PostgreSQL and never pushed to Docker Hub. It stays in the solution so that
   it compiles. Proving
   the platform on Kubernetes with the log, the database and the files on

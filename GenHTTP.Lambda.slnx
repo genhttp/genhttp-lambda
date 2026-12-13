@@ -26,6 +26,7 @@
         <Project Path="Hosts/Community/GenHTTP.Lambda.Community.csproj" />
     </Folder>
     <Folder Name="/Samples/">
+        <Project Path="docs/samples/enterprise/Colleagues/Acme.Colleagues.csproj" />
         <Project Path="docs/samples/enterprise/GenHTTP.Lambda.Enterprise.csproj" />
     </Folder>
     <Folder Name="/Resources/">

@@ -11,6 +11,7 @@ export const simple: EditorMessages['simple'] = {
   toFull: 'すべてのセクションを表示',
   about: 'アプリについて',
   aboutMore: 'アプリについてくわしく',
+  canDo: 'アプリでできること',
   outsideTitle: 'すべて表示で利用できます',
   outsideText: 'シンプル表示ではコード、テスト、ログは表示されません。これらを操作するには、すべて表示に切り替えてください。',
   back: 'アプリに戻る',

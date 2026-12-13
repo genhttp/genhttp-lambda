@@ -11,6 +11,7 @@ export const simple: EditorMessages['simple'] = {
   toFull: 'Alle Bereiche anzeigen',
   about: 'Über die App',
   aboutMore: 'Mehr über Ihre App',
+  canDo: 'Was sie kann',
   outsideTitle: 'In der vollständigen Ansicht verfügbar',
   outsideText: 'Die einfache Ansicht blendet Code, Tests und Logs aus. Wechseln Sie zur vollständigen Ansicht, um darauf zuzugreifen.',
   back: 'Zurück zu Ihrer App',

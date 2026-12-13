@@ -11,6 +11,7 @@ export const simple: EditorMessages['simple'] = {
   toFull: 'Tüm bölümleri göster',
   about: 'Hakkında',
   aboutMore: 'Uygulamanız hakkında daha fazlası',
+  canDo: 'Neler yapabilir',
   outsideTitle: 'Tam görünümde kullanılabilir',
   outsideText: 'Sade görünüm kodu, testleri ve günlükleri gizler. Bunlara erişmek için tam görünüme geçin.',
   back: 'Uygulamanıza dönün',

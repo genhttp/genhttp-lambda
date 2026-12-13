@@ -139,7 +139,9 @@ export function EditorSidebar({
 
     const label = kind
       ? kindName(kind, simple)
-      : simple && id === 'docs' ? t.simple.about : said.sections[id as keyof typeof said.sections];
+      : simple && id === 'docs' ? t.simple.about
+      : simple && id === 'capabilities' ? t.simple.canDo
+      : said.sections[id as keyof typeof said.sections];
 
     return { id, to: id === 'overview' ? base : `${base}/${id}`, label, ...markOf(id) };
   };

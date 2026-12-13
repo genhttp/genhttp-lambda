@@ -1164,6 +1164,15 @@ interface, or lives in an assembly of GenHTTP's, of the host's or of the
 framework - a contract lives in an assembly of its own; a member without what
 sets it in an exported project; and anything another capability claimed.
 
+The enterprise sample (`docs/samples/enterprise`) adds one: the organization's
+staff directory, which a lambda reaches as `Colleagues`. Its contract is a
+project of its own (`Acme.Colleagues`), the directory is registered in the
+host's services and taken from them as the capability is built, every tier
+with owners asks the operator for it, and an exported project carries the
+contract and a stand-in as source, since the sample has no package feed. A
+capability shown to people as the host wrote it: its name and summary are not
+translated, as the options of the build agent are not.
+
 ### Connectivity
 
 Whether a lambda's code may connect to other servers - call an API with

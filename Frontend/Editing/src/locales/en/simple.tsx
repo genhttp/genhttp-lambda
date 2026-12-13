@@ -20,6 +20,8 @@ export const simple = {
   /** The documentation, in the simple view: what the app is for. */
   about: 'About',
   aboutMore: 'More about your app',
+  /** Capabilities, in the simple view's sidebar: what the app may use besides its pages - keep records, files, keys, reach other services. */
+  canDo: 'What it can do',
 
   outsideTitle: 'Available in the full view',
   outsideText: 'The simple view hides code, tests, and logs. Switch to the full view to access them.',

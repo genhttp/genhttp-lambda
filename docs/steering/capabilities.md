@@ -116,6 +116,11 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   implements a capability as source in `Platform/Capabilities/`, or
   references the packages the capability names, and sets its member to the
   capability's `LocalSetup` in `LambdaEnvironment`.
+- **The enterprise sample is the template for a host's own**
+  (`docs/samples/enterprise`, a staff directory reached as `Colleagues`): its
+  contract a project of its own, what it wraps taken from the host's
+  services, asked for in every tier with owners, exported as source. A
+  change to what a host's capability says or must do is tried there.
 - **A download carries the capabilities its code uses; a clone carries every
   one installed (owner).** A push is the gate: it refuses what the lambda may
   not use and says to ask first. A capability installed after a commit is

@@ -11,6 +11,7 @@ export const simple: EditorMessages['simple'] = {
   toFull: 'Pokaż wszystkie sekcje',
   about: 'O aplikacji',
   aboutMore: 'Więcej o aplikacji',
+  canDo: 'Co potrafi',
   outsideTitle: 'Dostępne w pełnym widoku',
   outsideText: 'Widok prosty ukrywa kod, testy i logi. Przełącz się na pełny widok, aby uzyskać do nich dostęp.',
   back: 'Wróć do aplikacji',

@@ -11,6 +11,7 @@ export const simple: EditorMessages['simple'] = {
   toFull: 'Alle onderdelen tonen',
   about: 'Over de app',
   aboutMore: 'Meer over je app',
+  canDo: 'Wat het kan',
   outsideTitle: 'Beschikbaar in de volledige weergave',
   outsideText: 'De eenvoudige weergave verbergt code, tests en logs. Schakel naar de volledige weergave om ze te bekijken.',
   back: 'Terug naar uw app',

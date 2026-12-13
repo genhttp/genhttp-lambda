@@ -33,4 +33,17 @@
         <ProjectReference Include="../../../Integrations/PostgreSql/GenHTTP.Lambda.Integrations.PostgreSql.csproj" />
     </ItemGroup>
 
+    <!--
+        The staff directory, a capability of the organization's own: its
+        contract is a project of its own (Colleagues/), which lambdas are
+        compiled against, and what an exported project carries of it is
+        embedded here - the contract's source and the stand-in in Export/,
+        which is compiled there and never here.
+    -->
+    <ItemGroup>
+        <ProjectReference Include="Colleagues/Acme.Colleagues.csproj" />
+        <Compile Remove="Colleagues/**;Export/**" />
+        <EmbeddedResource Include="Colleagues/IColleagues.cs;Colleagues/Colleague.cs;Export/LocalColleagues.cs" LogicalName="Colleagues/%(Filename)%(Extension)" />
+    </ItemGroup>
+
 </Project>
