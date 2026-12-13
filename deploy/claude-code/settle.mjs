@@ -7,7 +7,7 @@
  * code, change question/setting/feature/merge) can be tested directly.
  */
 
-import { clip, unbounded, v2 } from './config.mjs';
+import { clip, LONGEST_ANSWER, unbounded, v2 } from './config.mjs';
 import { asked, declined } from './prompts.mjs';
 
 /**
@@ -80,7 +80,7 @@ export function settleRun(job, outcome) {
               : failure ? 'failed'
                 : concluded ? 'completed' : 'failed';
 
-  job.message = refusal ?? question ?? (concluded && closing ? clip(closing, 4000) : undefined);
+  job.message = refusal ?? question ?? (concluded && closing ? clip(closing, LONGEST_ANSWER) : undefined);
   job.detail = failure ? clip(failure, 1000) : expired ? 'Its time was up.' : !concluded ? clip(stderr, 400) || undefined : undefined;
 
   if (job.kind === 'change') {
@@ -166,7 +166,7 @@ export function settleBuild(job, { created, deployed, wrote, summary, stderr, fa
     // gave; both at the address people open the installation that asked at
     url: created.publicUrl ?? `${job.host.origin}/lambda/${created.publicKey}/`,
     editorUrl: `${job.host.origin}/editor/${created.privateKey}`,
-    summary: clip(summary, 1200)
+    summary: clip(summary, LONGEST_ANSWER)
   };
 }
 
@@ -236,7 +236,7 @@ export function settleChange(job, { wrote, saved, online, compiles, feature, sta
           : failure
             ? 'It stopped with an error before it changed anything.'
             : 'Nothing was changed.',
-      summary: summary ? clip(summary, 1200) : undefined,
+      summary: summary ? clip(summary, LONGEST_ANSWER) : undefined,
       detail: summary ? undefined : clip(failure || stderr, 400) || undefined
     };
     return;
@@ -250,6 +250,6 @@ export function settleChange(job, { wrote, saved, online, compiles, feature, sta
     // it did was a setting, or putting an earlier version back
     ...(wrote ? {} : { feature: undefined, featureName: undefined, preview: undefined }),
     reason: cut,
-    summary: summary ? clip(summary, 1200) : undefined
+    summary: summary ? clip(summary, LONGEST_ANSWER) : undefined
   };
 }

@@ -603,6 +603,10 @@ dotnet test GenHTTP.Lambda.slnx -c Release
 cd Frontend && npm run build   # type checks and builds every bundle; CI runs it too
 ```
 
+**A host started for development runs with `LAMBDA_USAGE_REPORTS=false`
+(owner)** - by hand, for a page or a screenshot, every time
+([usage-reports.md](docs/steering/usage-reports.md)).
+
 The server starts on GenHTTP's internal engine, which runs anywhere; Ioxide
 (`LAMBDA_ENGINE=ioxide`) needs Linux and io_uring, and is never fallen back to.
 Build the frontend before the server when checking a page by hand.

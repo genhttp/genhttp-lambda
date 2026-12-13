@@ -134,6 +134,13 @@ export const LANGUAGES = {
   'pt-pt': 'European Portuguese', tr: 'Turkish', ja: 'Japanese', ko: 'Korean'
 };
 
+/*
+ * The longest answer of the agent that is passed on - its closing note, the
+ * owner's to read on /build or in the editor. Long enough for an answer with
+ * a table of figures or a few sources; the platform keeps as much.
+ */
+export const LONGEST_ANSWER = 8000;
+
 export const clip = (s, n) => (s.length > n ? s.slice(0, n) + '…' : s);
 
 /** Whether a job came from a platform of protocol 2. */
