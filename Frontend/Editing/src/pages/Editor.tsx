@@ -3,9 +3,10 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import type { Feature } from '@genhttp-lambda/kit/api';
 import { optionsOf } from '@genhttp-lambda/kit/components/AgentChoice';
-import { IconAlert, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconAlert } from '@genhttp-lambda/kit/components/Icons';
 import { usePageMeta } from '@genhttp-lambda/kit/meta';
 import type { Theme } from '@genhttp-lambda/kit/theme';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { AgentOrderContext } from '@genhttp-lambda/kit/ui/ui';
 import { SharedWordsContext } from '@genhttp-lambda/kit/ui/words';
 import { useAgent } from '../control/agent';
@@ -196,9 +197,8 @@ export function Editor({ theme }: Props) {
 
   if (!control) {
     return (
-      <div className="flex flex-1 items-center justify-center gap-2 text-sm text-slate-500">
-        <IconSpinner />
-        {said.loading}
+      <div className="flex flex-1 items-center justify-center">
+        <Loading>{said.loading}</Loading>
       </div>
     );
   }

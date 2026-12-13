@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { Feature } from '@genhttp-lambda/kit/api';
-import { IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { AnalyticsTab } from '../control/analytics/AnalyticsTab';
 import { ChangeTab } from '../control/change/ChangeTab';
 import { CodeTab } from '../control/CodeTab';
@@ -108,9 +108,7 @@ export function EditorSection({
   if (featureKey) {
     if (open === undefined) {
       return (
-        <div className="flex items-center gap-2 px-4 py-10 text-sm text-slate-500 md:px-0">
-          <IconSpinner /> {t.features.loading}
-        </div>
+<Loading className="px-4 py-10 md:px-0">{t.features.loading}</Loading>
       );
     }
 

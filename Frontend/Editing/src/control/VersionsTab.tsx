@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { ApiError, api, isDemo, type LambdaFile, type VersionContent, type VersionInfo } from '@genhttp-lambda/kit/api';
-import { IconChevronDown, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconChevronDown } from '@genhttp-lambda/kit/components/Icons';
 import { useEditorT } from '../i18n';
 import { ChangeList } from './Changes';
 import { useControl, type Control } from './context';
 import { AgentMark, Ago, Empty, Quote, Section } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /**
  * Every version, newest first: what it changed in a line, and - opened - what
@@ -157,9 +158,7 @@ function Detail({ control, version, previous }: { control: Control; version: Ver
       {failure ? (
         <p className="text-sm text-red-500">{failure}</p>
       ) : sides === null ? (
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <IconSpinner /> {said.comparing}
-        </div>
+        <Loading>{said.comparing}</Loading>
       ) : (
         <ChangeList before={sides.before} after={sides.after} theme={control.theme} empty={previous ? said.unchanged : said.first} />
       )}

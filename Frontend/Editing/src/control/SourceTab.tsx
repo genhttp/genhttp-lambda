@@ -9,6 +9,7 @@ import { useEditorT } from '../i18n';
 import { Link } from '@genhttp-lambda/kit/i18n/links';
 import { useControl } from './context';
 import { Section, Switch } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /**
  * Publishing the code of the lambda at /source, for anybody to read, star
@@ -76,9 +77,7 @@ export function SourceTab({ onChanged }: { onChanged?: () => void }) {
   if (!state) {
     return (
       <Section title={heading}>
-        <div className="flex items-center gap-2 py-10 text-sm text-slate-500">
-          <IconSpinner /> {said.loading}
-        </div>
+        <Loading className="py-10">{said.loading}</Loading>
       </Section>
     );
   }

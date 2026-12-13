@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 
 import { recovering } from '@genhttp-lambda/kit/app';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 import { loadMonaco } from '../monacoLoader';
 import type { CodeEditorProps } from './MonacoEditor';
@@ -16,12 +17,13 @@ const Monaco = lazy(() =>
 /**
  * The code editor, which loads Monaco the first time one is shown: most of
  * the editor's pages show no code, and need not download it (see
- * monacoLoader.ts). Until it is there, the space it will take stays empty,
- * so nothing moves when it arrives.
+ * monacoLoader.ts). Until it is there, the space it will take holds only
+ * the indicator that something is coming - shown once it takes a moment,
+ * so nothing moves when it arrives and nothing flickers when it is quick.
  */
 export function CodeEditor(props: CodeEditorProps) {
   return (
-    <Suspense fallback={<div className="h-full w-full" />}>
+    <Suspense fallback={<div className="flex h-full w-full items-center justify-center"><Loading /></div>}>
       <Monaco {...props} />
     </Suspense>
   );

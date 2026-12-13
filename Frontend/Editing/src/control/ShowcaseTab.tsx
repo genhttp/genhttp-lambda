@@ -11,6 +11,7 @@ import { Link } from '@genhttp-lambda/kit/i18n/links';
 import { useControl } from './context';
 import { bytes } from '@genhttp-lambda/kit/ui/format';
 import { Section, Switch } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /** A picture chosen here and not saved yet. */
 interface Picked {
@@ -86,9 +87,7 @@ export function ShowcaseTab() {
   if (!state) {
     return (
       <Section title={heading}>
-        <div className="flex items-center gap-2 py-10 text-sm text-slate-500">
-          <IconSpinner /> {said.loading}
-        </div>
+        <Loading className="py-10">{said.loading}</Loading>
       </Section>
     );
   }

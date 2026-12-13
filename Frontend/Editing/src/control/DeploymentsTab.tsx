@@ -6,6 +6,7 @@ import { useEditorT } from '../i18n';
 import { useControl } from './context';
 import { ending, origin, span, stamp } from '@genhttp-lambda/kit/ui/format';
 import { AgentMark, Ago, Empty, Section } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /**
  * When each version was online, and what took it down.
@@ -55,9 +56,7 @@ export function DeploymentsTab() {
       {failure ? (
         <p className="text-sm text-red-500">{failure}</p>
       ) : history === null ? (
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <IconSpinner /> {said.reading}
-        </div>
+        <Loading>{said.reading}</Loading>
       ) : history.length === 0 ? (
         <Empty>{said.none}</Empty>
       ) : (

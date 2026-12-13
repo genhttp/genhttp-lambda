@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 
 import { refusedToken, api, type Activity, type Telemetry, type TelemetrySample } from '@genhttp-lambda/kit/api';
 import { Chart, type Series } from '@genhttp-lambda/kit/components/Chart';
-import { IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { Pills, Section } from '@genhttp-lambda/kit/ui/ui';
 import { CHART_COLORS, type ChartColor } from '@genhttp-lambda/kit/ui/palette';
 import { lambdaPage, type Access } from './context';
@@ -88,9 +89,7 @@ export function ServerSection({ access }: { access: Access }) {
         {error !== null ? (
           <p className="text-sm text-red-500">{error}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <IconSpinner /> Loading server metrics…
-          </div>
+          <Loading>Loading server metrics…</Loading>
         )}
       </Section>
     );

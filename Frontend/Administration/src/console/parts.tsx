@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { IconAlert, IconCheck, IconChevronDown, IconChevronRight, IconExternal, IconInfo, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { Switch } from '@genhttp-lambda/kit/ui/ui';
 
 /*
@@ -213,15 +214,12 @@ export function Action({ label, state, children, note }: {
 /** The size every action button in a card or a row has. */
 export const actionButton = '!px-3 !py-1.5 text-[13px]';
 
-/** While a section reads what it shows, or why it could not. */
+/**
+ * While a section reads what it shows, or why it could not - the editor's
+ * indicator (Loading), which shows only once the wait is noticeable.
+ */
 export function Reading({ what, failure }: { what: string; failure?: string | null }) {
-  return failure ? (
-    <p className="text-sm text-red-500">{failure}</p>
-  ) : (
-    <div className="flex items-center gap-2 text-sm text-slate-500">
-      <IconSpinner /> Loading {what}…
-    </div>
-  );
+  return failure ? <p className="text-sm text-red-500">{failure}</p> : <Loading>Loading {what}…</Loading>;
 }
 
 /**

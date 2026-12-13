@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 
 import { shownAddress } from '@genhttp-lambda/kit/address';
 import { ApiError, api, type LambdaFile } from '@genhttp-lambda/kit/api';
-import { IconAlert, IconBranch, IconChevronDown, IconPencil, IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconAlert, IconBranch, IconChevronDown, IconPencil, IconSpark } from '@genhttp-lambda/kit/components/Icons';
 import { useEditorT } from '../i18n';
 import { ChangeList } from './Changes';
 import { CloneMenu } from './CloneMenu';
 import { useControl, type Control } from './context';
 import { AgentMark, Ago, Quote, Section } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { isCompiled, isResource } from './written';
 
 /** Where a page names an address rather than linking to it: its meta tags and its canonical link. */
@@ -186,9 +187,7 @@ export function FeatureTab({ onNotes, onRebase }: {
             {failure ? (
               <p className="text-sm text-red-500">{failure}</p>
             ) : files === null || base === null ? (
-              <div className="flex items-center gap-2 text-sm text-slate-500">
-                <IconSpinner /> {t.versions.comparing}
-              </div>
+              <Loading>{t.versions.comparing}</Loading>
             ) : (
               <ChangeList before={base} after={files} theme={control.theme} empty={said.noChanges(feature.base)} folded />
             )}
@@ -248,7 +247,7 @@ function Missed({ control, from, to }: { control: Control; from: number; to: num
           {failure ? (
             <p className="text-sm text-red-500">{failure}</p>
           ) : sides === null ? (
-            <div className="flex items-center gap-2 text-sm text-slate-500"><IconSpinner /> {t.versions.comparing}</div>
+            <Loading>{t.versions.comparing}</Loading>
           ) : (
             <ChangeList before={sides.before} after={sides.after} theme={control.theme} empty={said.missedNothing} />
           )}

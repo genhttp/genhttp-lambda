@@ -5,6 +5,7 @@ import { ApiError, api, type DatabaseInfo, type DatabaseTable } from '@genhttp-l
 import { IconAlert, IconDatabase, IconRefresh, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { bytes } from '@genhttp-lambda/kit/ui/format';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useEditorT } from '../../i18n';
 import { useControl } from '../context';
 import { HowTo } from './HowTo';
@@ -77,9 +78,7 @@ export function DatabasePanel({ enabled, readOnly, generation, onChanged }: {
 
   if (!info) {
     return (
-      <div className="flex items-center gap-2 text-sm text-slate-500">
-        <IconSpinner /> {t.files.reading}
-      </div>
+      <Loading>{t.files.reading}</Loading>
     );
   }
 

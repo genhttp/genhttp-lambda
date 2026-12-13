@@ -10,6 +10,7 @@ export const code = {
   title: 'Code',
   version: (version: number) => `version ${version}`,
   edited: ', edited',
+  reading: 'Reading the files…',
   loadFailed: 'Could not load this version.',
   compiles: 'Compiles cleanly.',
   notYet: 'Does not compile yet.',

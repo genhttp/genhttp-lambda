@@ -9,6 +9,9 @@ import { GroupList, Tree, sizeOf } from './FileBrowser';
 import { ENTRY, complaintOf, starterFor } from './fileRules';
 import { RESOURCES, isResource } from './written';
 
+/** The snippet, read before the other files of the code: it is where the program starts. */
+const PINNED = [ENTRY];
+
 /** Where a new file or an upload goes: the code, or the resources. */
 export type FileGroupKind = 'code' | 'resources';
 
@@ -208,7 +211,7 @@ export function FileGroup({ group, title, exposure, files, all, active, faulty, 
         empty={group === 'resources' ? words.noResources : words.count(0)}
         marked={marked}
         markedLabel={said.errors}
-        filesFirst={group === 'code'}
+        pinned={group === 'code' ? PINNED : undefined}
         action={editable
           // the snippet stays, but keeps the room of the button the other files have, so the sizes line up
           ? (node) => (prefix + node.path === ENTRY ? <span aria-hidden="true" className="inline-block h-4 w-4" /> : (

@@ -3,8 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 
 import { isActive } from '@genhttp-lambda/kit/api';
 import { useAgentChoice } from '@genhttp-lambda/kit/components/AgentChoice';
-import { IconAlert, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconAlert } from '@genhttp-lambda/kit/components/Icons';
 import { Section } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useEditorT } from '../../i18n';
 import { useControl } from '../context';
 import { ChangeBox } from './ChangeBox';
@@ -88,9 +89,7 @@ export function ChangeTab() {
             <IconAlert className="h-4 w-4" /> {agent.failure}
           </p>
         ) : (
-          <div className="flex items-center gap-2 py-10 text-sm text-slate-500">
-            <IconSpinner /> {said.reading}
-          </div>
+          <Loading className="py-10">{said.reading}</Loading>
         )}
       </Section>
     );

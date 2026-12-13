@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import { hostOf } from '@genhttp-lambda/kit/address';
 import { ApiError, api, type OwnerLogEntry } from '@genhttp-lambda/kit/api';
-import { IconChevronDown, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconChevronDown } from '@genhttp-lambda/kit/components/Icons';
 import { useEditorT } from '../i18n';
 import { useControl } from './context';
 import { clock, local, preview } from '@genhttp-lambda/kit/ui/format';
 import { Empty, LevelMark, Pills, Section } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /** How many lines are held on the page before the oldest are let go. */
 const HELD = 2000;
@@ -163,7 +164,7 @@ export function LogsTab() {
       {failure ? (
         <p className="text-sm text-red-500">{failure}</p>
       ) : !loaded ? (
-        <div className="flex items-center gap-2 text-sm text-slate-500"><IconSpinner /> {said.reading}</div>
+        <Loading>{said.reading}</Loading>
       ) : shown.length === 0 ? (
         <Empty>{lines.length === 0 ? (view === 'problems' ? said.noProblems : feature ? said.nothingPreview : said.nothing) : said.noMatch}</Empty>
       ) : (

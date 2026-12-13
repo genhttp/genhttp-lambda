@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { api, refusedToken, type ConnectivityEntry, type ConnectivityListing } from '@genhttp-lambda/kit/api';
-import { IconGlobe, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconGlobe } from '@genhttp-lambda/kit/components/Icons';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Ago, Empty, Section, StatusBadge, TierBadge } from '@genhttp-lambda/kit/ui/ui';
 import type { Access } from './context';
@@ -59,7 +60,7 @@ export function ConnectivitySection({ access }: { access: Access }) {
         failure ? (
           <p className="text-sm text-slate-500">{failure}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-slate-500"><IconSpinner /> Loading requests…</div>
+          <Loading>Loading requests…</Loading>
         )
       ) : (
         <>

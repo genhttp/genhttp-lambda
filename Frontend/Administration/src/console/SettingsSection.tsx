@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { ApiError, refusedToken, api, type AdminSettings, type AdminSettingsChange, type OptimizationOverview } from '@genhttp-lambda/kit/api';
-import { IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Ago, Section } from '@genhttp-lambda/kit/ui/ui';
 import type { Access } from './context';
@@ -86,9 +87,7 @@ export function SettingsSection({ access }: { access: Access }) {
         error !== null ? (
           <p className="text-sm text-red-500">{error}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <IconSpinner /> Loading settings…
-          </div>
+          <Loading>Loading settings…</Loading>
         )
       ) : (
         <div className="space-y-3">

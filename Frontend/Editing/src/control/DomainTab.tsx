@@ -10,6 +10,7 @@ import { useEditorT } from '../i18n';
 import { useControl } from './context';
 import { CopyButton } from '@genhttp-lambda/kit/ui/copy';
 import { Section } from '@genhttp-lambda/kit/ui/ui';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /**
  * A domain of the lambda's own.
@@ -108,7 +109,7 @@ export function DomainTab() {
         {failure ? (
           <p className="py-10 text-sm text-red-500">{failure}</p>
         ) : (
-          <div className="flex items-center gap-2 py-10 text-sm text-slate-500"><IconSpinner /> {said.loading}</div>
+          <Loading className="py-10">{said.loading}</Loading>
         )}
       </Section>
     );

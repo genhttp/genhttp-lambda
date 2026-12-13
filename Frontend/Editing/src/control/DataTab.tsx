@@ -7,10 +7,11 @@ import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { useEditorT } from '../i18n';
 import { useControl, type DataKind } from './context';
 import { DatabasePanel } from './database/DatabasePanel';
-import { GroupList, Tree, Viewer, useWorkspace, type Selection } from './FileBrowser';
+import { FileLayout, GroupList, Tree, Viewer, useWorkspace, type Selection } from './FileBrowser';
 import { bytes } from '@genhttp-lambda/kit/ui/format';
 import { SecretsPanel } from './SecretsPanel';
 import { Exposure } from './SummaryTab';
+import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { Ago, Meter, Section, Switch } from '@genhttp-lambda/kit/ui/ui';
 
 /** No files of a version are shown here; the viewer is handed none. */
@@ -186,9 +187,7 @@ export function DataTab({ kind }: {
       {failure && <p className="mb-6 text-sm text-red-500">{failure}</p>}
 
       {stores === null && !failure ? (
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <IconSpinner /> {t.files.reading}
-        </div>
+        <Loading>{t.files.reading}</Loading>
       ) : current === null ? null : nothing ? (
         <p className="surface p-6 text-center text-sm text-slate-500">{kind === 'database' ? said.simple.noRecords : said.simple.nothing}</p>
       ) : (
@@ -383,8 +382,9 @@ function WorkspaceView({ store, readOnly, onChanged }: {
         {feature ? said.copyContents : said.contents}
       </h2>
 
-      <div className="grid gap-5 lg:grid-cols-[17rem,1fr]">
-        <nav aria-label={said.browse} className="lg:max-h-[40rem] lg:overflow-y-auto">
+      <FileLayout
+        label={said.browse}
+        nav={
           <WorkspaceFiles
             listing={listing}
             publicly={feature ? null : !!storage?.servesWorkspace}
@@ -396,10 +396,10 @@ function WorkspaceView({ store, readOnly, onChanged }: {
               await onChanged();
             }}
           />
-        </nav>
-
+        }
+      >
         <Viewer selection={selected} files={NO_FILES} listing={listing} />
-      </div>
+      </FileLayout>
     </>
   );
 }
@@ -422,11 +422,7 @@ function SavedFiles() {
   }, [workspace]);
 
   if (!listing) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-slate-500">
-        <IconSpinner /> {t.files.reading}
-      </div>
-    );
+    return <Loading>{t.files.reading}</Loading>;
   }
 
   const files = [...listing.files].sort((a, b) => b.modified.localeCompare(a.modified));
@@ -569,7 +565,7 @@ function WorkspaceFiles({ listing, publicly, readOnly, selected, onSelect, onCha
       )}
     >
       {listing === null ? (
-        <div className="flex items-center gap-2 px-1 text-[13px] text-slate-500"><IconSpinner className="h-3.5 w-3.5" /> {said.reading}</div>
+        <Loading small className="px-1">{said.reading}</Loading>
       ) : (
         <Tree
           entries={listing.files}
