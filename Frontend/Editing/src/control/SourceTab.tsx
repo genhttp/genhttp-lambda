@@ -140,6 +140,9 @@ export function SourceTab({ onChanged }: { onChanged?: () => void }) {
 
   const chosen = state.licenses.find((l) => l.id === license) ?? state.licenses[0];
 
+  // the kinds in the order the platform lists the licenses, which is from the most permissive
+  const kinds = [...new Set(state.licenses.map((item) => item.kind))];
+
   return (
     <Section
       title={heading}
@@ -188,47 +191,38 @@ export function SourceTab({ onChanged }: { onChanged?: () => void }) {
           >
             {/* ------------------------------------------------------ license */}
 
-            <fieldset>
-              <legend className="text-sm font-medium">{said.licenseLabel}</legend>
+            <div>
+              <label htmlFor="source-license" className="text-sm font-medium">{said.licenseLabel}</label>
               <p className="mt-1 text-[13px] text-slate-500">{said.licenseHint}</p>
 
-              <div role="radiogroup" aria-label={said.licenseLabel} className="mt-3 grid gap-2 sm:grid-cols-2">
-                {state.licenses.map((item) => {
-                  const on = item.id === license;
+              {/* one field, as the author is: the licenses grouped by what
+                  they allow, and what the chosen one means under it - seven
+                  cards side by side took the page for a choice most leave
+                  at MIT */}
+              <select
+                id="source-license"
+                aria-label={said.licenseLabel}
+                value={license}
+                onChange={(event) => setLicense(event.target.value)}
+                className="field mt-3 sm:max-w-sm"
+              >
+                {kinds.map((kind) => (
+                  <optgroup key={kind} label={licenses.kinds[kind]}>
+                    {state.licenses.filter((item) => item.kind === kind).map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
 
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => setLicense(item.id)}
-                      className={`flex flex-col items-start gap-1 border p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 ${
-                        on
-                          ? 'border-accent-500 bg-accent-500/[0.06] dark:border-accent-400'
-                          : 'border-slate-200 hover:border-slate-300 dark:border-ink-800 dark:hover:border-ink-700'
-                      }`}
-                    >
-                      <span className="flex w-full items-center gap-2">
-                        <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${on ? 'border-accent-fill bg-accent-fill' : 'border-slate-300 dark:border-ink-700'}`}>
-                          {on && <span className="h-1.5 w-1.5 rounded-full bg-accent-ink" />}
-                        </span>
-                        <span className="text-sm font-medium">{item.name}</span>
-                      </span>
-                      <span className="pl-6 text-[11px] font-medium uppercase tracking-wide text-slate-400">{licenses.kinds[item.kind]}</span>
-                      <span className="pl-6 text-[13px] leading-snug text-slate-600 dark:text-slate-400">
-                        {(licenses.licenses as Record<string, string>)[item.id]}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <a href={chosen.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-accent-600 hover:underline dark:text-accent-400">
-                <IconScale className="h-3.5 w-3.5" />
-                {said.readLicense}: {chosen.name}
-              </a>
-            </fieldset>
+              <p className="mt-2 text-[13px] leading-snug text-slate-600 dark:text-slate-400">
+                {(licenses.licenses as Record<string, string>)[chosen.id]}{' '}
+                <a href={chosen.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-accent-600 hover:underline dark:text-accent-400">
+                  <IconScale className="h-3.5 w-3.5" />
+                  {said.readLicense}
+                </a>
+              </p>
+            </div>
 
             {/* ------------------------------------------------------- author */}
 
