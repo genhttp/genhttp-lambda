@@ -34,7 +34,8 @@ const utf8 = (text: string) => new TextEncoder().encode(text).length;
  *
  * The section is the setting, a form of two fields saved together, with what
  * it will look like drawn below it as it is typed. The guide around it is
- * shown as agents read it, rendered or as the Markdown they are handed.
+ * shown rendered, as the operator reads it - the Markdown agents are
+ * handed is the same text, and nothing the operator decides.
  * Taking the section out again is the one action, in the header, and says
  * what it does first.
  */
@@ -50,7 +51,6 @@ export function GuideSection({ access }: { access: Access }) {
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [raw, setRaw] = useState(false);
   const [shared, setShared] = useState<SharedFile[]>([]);
 
   const area = useRef<HTMLTextAreaElement>(null);
@@ -283,25 +283,9 @@ export function GuideSection({ access }: { access: Access }) {
             title="Full platform guide"
             hint={`${bytes(read.bytes)} of Markdown returned by platform_guide.${section ? ' Your custom section appears at the end.' : ''}`}
           >
-            <div className="mb-3 flex gap-1" role="group" aria-label="Guide view mode">
-              <ViewButton active={!raw} onClick={() => setRaw(false)}>Rendered</ViewButton>
-              <ViewButton active={raw} onClick={() => setRaw(true)}>Markdown</ViewButton>
-            </div>
-
             <div className="max-h-[40rem] overflow-y-auto border border-grey-300 p-4 [scrollbar-width:thin] dark:border-ink-800">
-              {raw ? (
-                <pre className="whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-slate-700 dark:text-slate-300">{read.guide}</pre>
-              ) : (
-                <Rendered html={rendered ?? ''} />
-              )}
+              <Rendered html={rendered ?? ''} />
             </div>
-          </Card>
-
-          <Card title="API access">
-            <p className="text-[13px] text-slate-600 dark:text-slate-400">
-              Manage this programmatically with your admin token using <code className="font-mono text-[12px]">PUT /api/v1/admin/guide</code>{' '}
-              or <code className="font-mono text-[12px]">DELETE /api/v1/admin/guide</code>.
-            </p>
           </Card>
         </div>
       )}
@@ -343,19 +327,4 @@ function Rendered({ html }: { html: string }) {
   const holder = useRef<HTMLDivElement>(null);
 
   return <MarkdownPage html={html} holder={holder} />;
-}
-
-function ViewButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`px-2.5 py-1 text-[13px] ${active
-        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-ink-950'
-        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-ink-850'}`}
-    >
-      {children}
-    </button>
-  );
 }
