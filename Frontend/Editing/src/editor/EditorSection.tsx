@@ -18,7 +18,6 @@ import { LogsTab } from '../control/LogsTab';
 import { ShowcaseTab } from '../control/ShowcaseTab';
 import { SimpleOverview } from '../control/SimpleOverview';
 import { SourceTab } from '../control/SourceTab';
-import { StatsTab } from '../control/StatsTab';
 import { SummaryTab } from '../control/SummaryTab';
 import { VersionsTab } from '../control/VersionsTab';
 import { useEditorT } from '../i18n';
@@ -67,7 +66,6 @@ const SECTION_RENDERERS: Record<SectionId, (ctx: SectionRenderContext) => ReactN
   versions: () => <VersionsTab />,
   deployments: () => <DeploymentsTab />,
   analytics: () => <AnalyticsTab />,
-  stats: () => <StatsTab />,
   logs: () => <LogsTab />,
   showcase: ({ demo, blocked }) => (!demo && !blocked ? <ShowcaseTab /> : null),
   source: ({ demo, blocked, onRefresh }) => (!demo && !blocked ? <SourceTab onChanged={() => onRefresh().catch(() => undefined)} /> : null),

@@ -732,7 +732,7 @@ they get to see of it (showcase, open source, domain) - what the lambda is to
 everybody else, right under what it is - then where a change is made, under
 Develop (Change, the drafts, the code, the tests), the program and what it
 keeps (versions, database, workspace, secrets), and how it runs (deployments,
-connectivity, stats, analytics, logs). Where the window is too short for all
+connectivity, analytics, logs). Where the window is too short for all
 of them, the sections scroll under the lambda's name. On a phone there is no
 room for a column beside the page, so a bar at its top names the section open
 and stays there as the page moves; it opens every section at once, in the

@@ -31,7 +31,6 @@ export const summary: EditorMessages['summary'] = {
   noDescription: '설명 없음',
   version: (version) => `버전 ${version}`,
   notOnline: '아직 온라인 아님',
-  wanted: '요청 내용',
   noVersions: '아직 버전이 없어요.',
   inProgress: '작업 중',
   allFeatures: '모든 초안',

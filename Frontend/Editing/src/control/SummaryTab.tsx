@@ -6,7 +6,7 @@ import { useEditorT } from '../i18n';
 import { CloneMenu } from './CloneMenu';
 import { useControl } from './context';
 import { ago, bytes, count, local, millis, percent, span } from '@genhttp-lambda/kit/ui/format';
-import { AgentMark, Ago, Figure, LiveDot, Meter, Quote, Section, Sparkline } from '@genhttp-lambda/kit/ui/ui';
+import { AgentMark, Ago, Figure, LiveDot, Meter, Section, Sparkline } from '@genhttp-lambda/kit/ui/ui';
 
 /**
  * Whether it is working, in the order somebody asks: is it up, is anybody
@@ -119,14 +119,6 @@ export function SummaryTab() {
                 <Ago at={latest.created} />
                 {latest.version !== lambda.activeVersion && <span className="text-amber-600 dark:text-amber-400">{said.notOnline}</span>}
               </p>
-              {latest.specification && (
-                <details className="text-[13px]">
-                  <summary className="cursor-pointer select-none text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
-                    {said.wanted}
-                  </summary>
-                  <div className="mt-2"><Quote>{latest.specification}</Quote></div>
-                </details>
-              )}
             </div>
           ) : (
             <p className="mt-3 text-sm text-slate-500">{said.noVersions}</p>

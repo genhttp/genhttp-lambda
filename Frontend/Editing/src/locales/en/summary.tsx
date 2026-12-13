@@ -33,7 +33,6 @@ export const summary = {
   noDescription: 'No description',
   version: (version: number) => `Version ${version}`,
   notOnline: 'not online yet',
-  wanted: 'Request',
   noVersions: 'No versions yet.',
   inProgress: 'Drafts',
   allFeatures: 'All drafts',

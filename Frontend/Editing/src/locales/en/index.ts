@@ -15,7 +15,6 @@ import { openSource } from './openSource';
 import { shared } from './shared';
 import { showcase } from './showcase';
 import { simple } from './simple';
-import { stats } from './stats';
 import { summary } from './summary';
 import { tabs } from './tabs';
 import { versions } from './versions';
@@ -39,7 +38,6 @@ export const editor = {
   features,
   versions,
   deployments,
-  stats,
   analytics,
   logs,
   showcase,
