@@ -62,10 +62,12 @@ public interface IStatefulCapability : ICapability
     /// How much one scope keeps, and may keep.
     /// </summary>
     /// <remarks>
-    /// Asked whether the capability is switched on for the lambda or not, for
-    /// the room it would have (<see cref="CapabilityUsage.Room"/>): a scope it
-    /// never prepared, or deleted, answers rather than failing. What it says
-    /// it keeps is counted only while it is on - switching it off deleted it.
+    /// Asked while the capability is switched on for the lambda, and while it
+    /// is off where the lambda may switch it on, for the room it would have
+    /// (<see cref="CapabilityUsage.Room"/>): a scope it never prepared, or
+    /// deleted, answers rather than failing. What it says it keeps is counted
+    /// only while it is on - switching it off deleted it. Never asked for a
+    /// lambda that may not use it and keeps nothing of it.
     /// </remarks>
     ValueTask<CapabilityUsage> UsageAsync(DataScope scope, CancellationToken cancellation = default);
 

@@ -101,9 +101,14 @@ public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases
         var (tier, decided, switched) = await ReadAsync(database, lambdaId, cancellation);
 
         return catalog.Installed.OfType<IStatefulCapability>()
-                      .ToDictionary(c => c.Id, c => switched.GetValueOrDefault(c.Id) is { } row
-                                                        ? new DataSwitch(row.Active, row.Changed)
-                                                        : new DataSwitch(IsOn(c.Id, tier, decided.GetValueOrDefault(c.Id), null), null));
+                      .ToDictionary(c => c.Id, c =>
+                      {
+                          var granted = Grants(c.Id, tier, decided.GetValueOrDefault(c.Id));
+
+                          return switched.GetValueOrDefault(c.Id) is { } row
+                              ? new DataSwitch(row.Active, row.Changed, granted)
+                              : new DataSwitch(IsOn(c.Id, tier, decided.GetValueOrDefault(c.Id), null), null, granted);
+                      });
     }
 
     public async ValueTask<bool> IsOnAsync(LambdaDbContext database, long lambdaId, string capability, CancellationToken cancellation = default)

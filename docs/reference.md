@@ -1193,8 +1193,9 @@ What a capability must say of itself, since nothing else is assumed:
   to name.
 - **What it keeps** (`UsageAsync`, a `CapabilityUsage`): the bytes used, the
   items, the room left and at most how many, where it limits them. It is asked
-  whether the capability is on or not, for the room; what it keeps counts
-  only while on.
+  while the capability is on, and while off where the lambda may switch it on,
+  for the room; never for a lambda that may not use it and keeps nothing of
+  it. What it keeps counts only while on.
 - **What lets go** (`ISeverable`): a binding that holds the host's services
   or a client is severed as its platform is disposed - a lambda that kept it
   in a field of its own would keep them alive - and refuses from then on.

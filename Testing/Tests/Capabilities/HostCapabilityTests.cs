@@ -279,6 +279,8 @@ public sealed class HostCapabilityTests
 
         Assert.IsFalse(store.Enabled, "a lambda that may not use it does not have it, however it comes");
         Assert.AreEqual(0, store.Items, "and holds nothing of it");
+        Assert.IsFalse(orders.Calls.Any(c => c.StartsWith("usage ", StringComparison.Ordinal)),
+                       "nor is the system asked what it keeps for a lambda that may not use it: " + string.Join(", ", orders.Calls));
 
         using (var created = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{lambda.PrivateKey}/features", new CreateFeatureRequest("Not yet")))
         {

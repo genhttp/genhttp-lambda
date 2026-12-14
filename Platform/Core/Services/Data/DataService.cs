@@ -104,12 +104,15 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
     /// </summary>
     /// <param name="featureId">The feature whose copy is meant, or nothing for the lambda's own</param>
     /// <remarks>
-    /// Asked while it is off too, for the room it would have: what it says it
-    /// keeps then is not counted, since switching it off deleted it.
+    /// Asked while it is off too, where the lambda may switch it on, for the
+    /// room it would have: what it says it keeps then is not counted, since
+    /// switching it off deleted it. A capability the lambda may not use and
+    /// does not keep anything of is not asked at all - it may reach a system
+    /// of the host's, for a lambda that has nothing there.
     /// </remarks>
     private async ValueTask<DataStoreInfo> DescribeAsync(long lambdaId, IStatefulCapability capability, DataSwitch state, long? featureId, CancellationToken cancellation)
     {
-        var usage = await UsageOfAsync(capability, new DataScope(lambdaId, featureId), cancellation);
+        var usage = state.Enabled || state.Granted ? await UsageOfAsync(capability, new DataScope(lambdaId, featureId), cancellation) : null;
 
         var items = state.Enabled ? (int)Math.Clamp(usage?.Items ?? 0, 0, int.MaxValue) : 0;
 

@@ -124,7 +124,11 @@ public sealed class OrdersCapability(bool enabledByDefault = true, bool bound = 
 
     public ValueTask DeleteAllAsync(long lambdaId, CancellationToken cancellation = default) => Record($"delete all {lambdaId}");
 
-    public ValueTask<CapabilityUsage> UsageAsync(DataScope scope, CancellationToken cancellation = default) => ValueTask.FromResult(new CapabilityUsage(0, Count));
+    public ValueTask<CapabilityUsage> UsageAsync(DataScope scope, CancellationToken cancellation = default)
+    {
+        Calls.Enqueue($"usage {Of(scope)}");
+        return ValueTask.FromResult(new CapabilityUsage(0, Count));
+    }
 
     #endregion
 

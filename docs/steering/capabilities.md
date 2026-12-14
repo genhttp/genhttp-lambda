@@ -173,5 +173,5 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   `IDataAllowance`, never by a vault.
 - **What a capability keeps is described by it** (`UsageAsync`: used, items,
   room, at most): the editor's data sections ask every stateful one alike,
-  never a kind by hand. Asked whether on or not, for the room; what it keeps
-  counts only while on.
+  never a kind by hand. Asked while on, or off but granted (the room); never
+  where neither - it may reach the host's system. Counts only while on.
