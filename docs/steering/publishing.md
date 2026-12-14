@@ -23,6 +23,11 @@ repository on disk.
 - **A changed layout is a commit on top, never rewritten history**
   (`GitHistory.MoveAsync`); a push built on the old layout is refused, saying
   to rebase onto `origin/main`. Do the same for any later layout change.
+  **What the platform writes is part of the layout**: a change to the files
+  of `Platform/` a clone builds with bumps `GitLayouts.Current` (the
+  capabilities made it 3), keeping a named constant for the one before, and
+  the refusal says what moved. Its release notes say that every repository
+  gets a commit on top and an old clone pulls with `--rebase`.
 - **The platform's files are refused, not ignored**, with how to undo it.
 - **Each commit pushed to main is a version**: linear, forward only; the newest
   must compile. Pushes go through the same services as every door.

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, api, isDemo, type DataStore, type LambdaFile, type SecretListing, type WorkspaceListing } from '@genhttp-lambda/kit/api';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
-import { IconDownload, IconFolder, IconHistory, IconSpinner, IconTrash, IconUpload } from '@genhttp-lambda/kit/components/Icons';
+import { IconAlert, IconDownload, IconFolder, IconHistory, IconSpinner, IconTrash, IconUpload } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { useEditorT } from '../i18n';
 import { useControl, type DataKind } from './context';
@@ -44,6 +44,10 @@ export function useKindName() {
  * which every kind of data is one of - so the section is there once the kind
  * is on, and says nothing twice.
  *
+ * What the lambda keeps but may no longer use - its tier or the operator
+ * took it away - stays its owner's: read, downloaded and deleted here, with
+ * nothing added to it, and a line above saying why.
+ *
  * Opened on a feature, it shows the feature's copy instead - the test data
  * of a draft, to the owner: what the preview reads and writes, taken from
  * the lambda when the feature began and thrown away when it goes online -
@@ -63,6 +67,7 @@ export function DataTab({ kind }: {
   const nameOf = useKindName();
 
   const [current, setCurrent] = useState<DataStore | null | undefined>(undefined);
+  const [kept, setKept] = useState(false);
   const [secrets, setSecrets] = useState<SecretListing | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [recopying, setRecopying] = useState<'asking' | 'busy' | null>(null);
@@ -88,6 +93,8 @@ export function DataTab({ kind }: {
       const capability = found.find((c) => c.id === kind);
 
       setCurrent(capability?.data ? { ...capability.data, enabled: capability.on === true } : null);
+      // on, but no longer the lambda's to use: what it holds is kept, not added to
+      setKept(capability?.on === true && capability.state !== 'Active' && capability.state !== 'Available');
       setSecrets(kept);
       setFailure(null);
     } catch (error) {
@@ -152,6 +159,13 @@ export function DataTab({ kind }: {
 
       {feature && <p className="mb-5 max-w-2xl text-[13px] text-slate-600 dark:text-slate-400">{said.featureHint}</p>}
 
+      {kept && !demo && (
+        <p className="mb-5 flex max-w-2xl items-start gap-2.5 border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-[13px] text-slate-700 dark:text-slate-300">
+          <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>{simple ? said.simple.kept : said.kept}</span>
+        </p>
+      )}
+
       {failure && <p className="mb-6 text-sm text-red-500">{failure}</p>}
 
       {current === undefined && !failure ? (
@@ -162,13 +176,13 @@ export function DataTab({ kind }: {
         <>
           <div>
             {kind === 'secrets' ? (
-              <SecretsPanel listing={secrets} readOnly={demo} onChanged={changed} />
+              <SecretsPanel listing={secrets} readOnly={demo} kept={kept} onChanged={changed} />
             ) : kind === 'database' ? (
-              <DatabasePanel enabled={current.enabled} readOnly={demo} generation={generation} />
+              <DatabasePanel enabled={current.enabled} readOnly={demo} kept={kept} generation={generation} />
             ) : simple ? (
               <SavedFiles key={generation} />
             ) : (
-              <WorkspaceView key={generation} store={current} readOnly={demo} onChanged={changed} />
+              <WorkspaceView key={generation} store={current} readOnly={demo} kept={kept} onChanged={changed} />
             )}
           </div>
         </>
@@ -197,9 +211,11 @@ export function DataTab({ kind }: {
 }
 
 /** What the workspace holds, browsed as a tree beside what the selected file holds. */
-function WorkspaceView({ store, readOnly, onChanged }: {
+function WorkspaceView({ store, readOnly, kept, onChanged }: {
   store: DataStore;
   readOnly: boolean;
+  /** Whether the lambda only keeps it from before: files are deleted, never added. */
+  kept: boolean;
   onChanged: () => Promise<void>;
 }) {
   const control = useControl();
@@ -239,6 +255,7 @@ function WorkspaceView({ store, readOnly, onChanged }: {
             listing={listing}
             publicly={feature ? null : !!storage?.servesWorkspace}
             readOnly={readOnly}
+            kept={kept}
             selected={selected?.group === 'data' ? selected.path : null}
             onSelect={(path) => setSelected(path ? { group: 'data', path } : null)}
             onChanged={async () => {
@@ -321,10 +338,11 @@ function SavedFiles() {
 }
 
 /** The files of the workspace, with uploading into it and deleting from it. */
-function WorkspaceFiles({ listing, publicly, readOnly, selected, onSelect, onChanged }: {
+function WorkspaceFiles({ listing, publicly, readOnly, kept, selected, onSelect, onChanged }: {
   listing: WorkspaceListing | null;
   publicly: boolean | null;
   readOnly: boolean;
+  kept: boolean;
   selected: string | null;
   onSelect: (path: string | null) => void;
   onChanged: () => Promise<void>;
@@ -398,7 +416,7 @@ function WorkspaceFiles({ listing, publicly, readOnly, selected, onSelect, onCha
       title={t.data.browse}
       exposure={publicly !== null && <Exposure open={publicly} why={publicly ? said.dataPublic : said.dataPrivate} />}
       usage={listing ? said.usage(said.count(listing.files.length), bytes(listing.usedBytes), bytes(listing.quotaBytes)) : undefined}
-      action={readOnly ? undefined : (
+      action={readOnly || kept ? undefined : (
         <>
           <input ref={picker} type="file" multiple className="hidden" onChange={(event) => upload(event.target.files)} />
           <button

@@ -44,6 +44,18 @@ Read whole before changing what a lambda may use beyond its own code: the contra
 - **Granted** means allowed for the lambda, or nothing decided and its tier
   allows it. A request or a decline is not granted, nor is a capability the
   host no longer installs.
+- **On by default comes with the grant**: on is switched on, or nobody
+  switched and it is `EnabledByDefault` and granted (`ICapabilityRules.IsOn`),
+  for the census, `uses`, a draft's copy and every door. The build's
+  switches read the row or the default alone, so a later grant rebuilds
+  nothing. **What came on stays on when the grant goes**: before a rule
+  leaves Allow, a tier changes or the operator declines or withdraws, an
+  activation without a time is written (`KeepDefaultsAsync`).
+- **A rule that comes to Allow answers who asked** (`AnswerRequestsAsync`),
+  as a tier change does; a decline stands.
+- **Writing needs the grant, keeping does not**: an upload, a folder, a
+  secret, a row check it (`RequireGrantedAsync`); reading, downloading,
+  deleting and switching off do not. The editor says why it is read-only.
 - **Switching off deletes, so only the owner does it; withdrawing a request
   is the owner's too (owner).** Taking a grant away - a rule, a decision, a
   tier - never deletes: the owner can still read, export and delete what was
@@ -99,12 +111,24 @@ Read whole before changing what a lambda may use beyond its own code: the contra
 - **Part of the build** (`BuildSettings`: the grants, and the capabilities
   switched off). Granting more does not build what is online again; taking
   one away, or switching one, does on the next request.
+- **What a lambda compiles against is listed, never the process minus a
+  list** (`ReferenceProvider`): .NET - beside the core library, or the runtime
+  pack a self-contained host's deps file names - and what GenHTTP's API, the
+  modules of `ModuleCatalog`, the contracts, EF Core, Evolve and the bound
+  database client need in turn. Whatever else the process has - the host, its
+  clients of other systems, ASP.NET Core, another platform's capabilities -
+  is no lambda's. A capability's assemblies come through the gate where it is
+  granted, and only those it names: `Compilation.Assemblies` lists every
+  assembly whose types lambdas see.
 - **Switched off, a capability is still there to be named**: a stand-in
   refuses every call saying why and how to switch it on, unless it answers as
-  its contract says while off (`ISwitchedOffBinding`: secrets say a secret
-  does not exist).
-- The editor's tooling (completion, definitions, colors) knows the surface of
-  every built-in capability, whatever a lambda may use.
+  its contract says while off (`ISwitchedOffBinding`, internal: secrets say a
+  secret does not exist, as code before capabilities relied on).
+- **A binding that leads to the platform or the host lets go** as its
+  platform is disposed (`ISeverable`, public in `GenHTTP.Lambda.Api`): a
+  lambda that kept it in a field of its own must not keep either alive.
+- The editor's tooling (completion, definitions, colors) compiles as a check
+  would, with what the lambda may use (`CodeSurface`, asked of the lambda).
 
 ## The contracts and exports
 
@@ -121,6 +145,11 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   contract a project of its own, what it wraps taken from the host's
   services, asked for in every tier with owners, exported as source. A
   change to what a host's capability says or must do is tried there.
+- **Whether code uses a capability is one rule** (`CapabilityUse`), for what
+  an owner is told and what a download carries: its member, a type of its
+  own - imported for every file, so named bare - or a namespace, read off
+  each file's parsed tree; comments and strings name nothing, an
+  interpolation does.
 - **A download carries the capabilities its code uses; a clone carries every
   one installed (owner).** A push is the gate: it refuses what the lambda may
   not use and says to ask first. A capability installed after a commit is
@@ -140,4 +169,9 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   ask again.
 - **One allowance for a lambda's data per tier, shared by what keeps it
   (owner)** - its database and its workspace - with an override of the
-  operator's per lambda (`lambdas.data_bytes`).
+  operator's per lambda (`lambdas.data_bytes`), read through
+  `IDataAllowance`, never by a vault.
+- **What a capability keeps is described by it** (`UsageAsync`: used, items,
+  room, at most): the editor's data sections ask every stateful one alike,
+  never a kind by hand. Asked whether on or not, for the room; what it keeps
+  counts only while on.

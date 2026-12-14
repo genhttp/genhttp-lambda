@@ -8,6 +8,7 @@ using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api.Databases;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Features;
@@ -29,7 +30,8 @@ namespace GenHTTP.Lambda.Services.Databases;
 /// every database.
 /// </remarks>
 public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> databases, ILambdaLookup meta, IFeatureService features,
-                                            IStorageService storage, DatabaseVault vault, IDatabaseProvider provider) : IDatabaseService
+                                            IStorageService storage, DatabaseVault vault, IDatabaseProvider provider, ICapabilityRules capabilities)
+    : IDatabaseService
 {
 
     /// <summary>
@@ -330,6 +332,13 @@ public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> d
     {
         var (lambdaId, featureId) = await ResolveAsync(privateKey, feature, cancellation, editable: true);
 
+        if (values != null)
+        {
+            // nothing changed where the lambda may not use its database -
+            // what it kept is still read, exported, and deleted row by row
+            await capabilities.RequireGrantedAsync(lambdaId, DataKinds.DatabaseId, cancellation);
+        }
+
         var enabled = await EnabledAsync(lambdaId, cancellation);
 
         if (!enabled)
@@ -483,7 +492,7 @@ public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> d
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
-        return await DataSwitches.IsEnabledAsync(database, lambdaId, DataKinds.Database, cancellation);
+        return await capabilities.IsOnAsync(database, lambdaId, DataKinds.DatabaseId, cancellation);
     }
 
     /// <summary>

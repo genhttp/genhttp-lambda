@@ -9,6 +9,7 @@ using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Databases;
 using GenHTTP.Lambda.Capabilities;
 using GenHTTP.Lambda.Services.Agents;
+using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Diagnostics;
@@ -253,8 +254,9 @@ public sealed class AsynchronousIntegrationTests
         var services = fixture.Platform.Services;
 
         var databases = services.GetRequiredService<IDatabaseVault>();
+        var allowance = services.GetRequiredService<IDataAllowance>();
 
-        var files = services.GetRequiredService<IWorkspaceVault>().Bind(id, null, databases.DataRoomFor(id, null), c => databases.SizeOfAsync(id, null, c));
+        var files = services.GetRequiredService<IWorkspaceVault>().Bind(id, null, c => allowance.BytesOfAsync(id, c), c => databases.SizeOfAsync(id, null, c));
 
         AtOnce(files.CreateFolderAsync("notes", CancellationToken.None), "a folder is made");
         AtOnce(files.WriteBytesAsync("notes/a.txt", Encoding.UTF8.GetBytes("first"), CancellationToken.None), "a file is written");
@@ -431,10 +433,11 @@ public sealed class AsynchronousIntegrationTests
         var services = fixture.Platform.Services;
 
         var databases = services.GetRequiredService<IDatabaseVault>();
+        var allowance = services.GetRequiredService<IDataAllowance>();
 
         var connector = (ILambdaDatabase<SqliteConnection>)databases.Bind(id, null);
         var secrets = services.GetRequiredService<ISecretVault>().Bind(id, null);
-        var files = services.GetRequiredService<IWorkspaceVault>().Bind(id, null, databases.DataRoomFor(id, null), c => databases.SizeOfAsync(id, null, c));
+        var files = services.GetRequiredService<IWorkspaceVault>().Bind(id, null, c => allowance.BytesOfAsync(id, c), c => databases.SizeOfAsync(id, null, c));
 
         var answers = Reactor.Run(() =>
         {

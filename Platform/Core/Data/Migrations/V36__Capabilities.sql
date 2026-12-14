@@ -37,11 +37,25 @@ ALTER TABLE lambdas DROP COLUMN connectivity_purpose;
 ALTER TABLE lambdas DROP COLUMN connectivity_note;
 
 -- Whether a capability that keeps data is switched on is its owner's (or an
--- agent's): what the kinds of data were, under the same names.
+-- agent's): what the kinds of data were, under the same names. A row without
+-- a time is one nobody switched: on as it came, written down as the lambda
+-- lost the right to use it, so what it kept stays its owner's to delete -
+-- which takes a table of its own, SQLite changing no column's NOT NULL.
 
-ALTER TABLE data_stores RENAME TO capability_activations;
-ALTER TABLE capability_activations RENAME COLUMN kind TO capability;
-ALTER TABLE capability_activations RENAME COLUMN enabled TO active;
+CREATE TABLE capability_activations
+(
+    lambda_id  INTEGER NOT NULL REFERENCES lambdas (id) ON DELETE CASCADE,
+    capability TEXT    NOT NULL,
+    active     INTEGER NOT NULL,
+    changed    TEXT    NULL,
+    PRIMARY KEY (lambda_id, capability)
+);
+
+INSERT INTO capability_activations (lambda_id, capability, active, changed)
+SELECT lambda_id, kind, enabled, changed
+FROM data_stores;
+
+DROP TABLE data_stores;
 
 -- The room the data of a lambda may take where the operator gave it other
 -- than its tier does - its database and its workspace together, in bytes.

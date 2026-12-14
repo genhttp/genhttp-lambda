@@ -30,6 +30,7 @@ export const data: EditorMessages['data'] = {
   },
   readFailed: 'Não foi possível carregar os dados.',
   demo: 'Dados de demonstração somente leitura.',
+  kept: 'Esta lambda não pode mais usar isso, então nada de novo é adicionado. O que ela guardou continua sendo seu para ler, baixar e excluir. Se você desativar isso em Capacidades, tudo isso será excluído.',
   contents: 'Arquivos do workspace',
   browse: 'Arquivos',
   offBrowse: 'O workspace está desativado; não há arquivos armazenados.',
@@ -39,6 +40,7 @@ export const data: EditorMessages['data'] = {
     contents: 'Tabelas',
     copyContents: 'Tabelas nos dados de teste',
     written: 'Escrito pelo seu app. Abra uma linha para corrigi-la ou excluí-la.',
+    writtenKept: 'Escrito pelo seu app. Abra uma linha para vê-la ou excluí-la.',
     empty: 'Nenhuma tabela ainda',
     emptyText: 'As tabelas são criadas por migrações SQL em migrations/, aplicadas pelo Evolve na inicialização. Depois de criadas, elas aparecem aqui.',
     offTitle: 'O banco de dados está desativado',
@@ -173,5 +175,6 @@ export const data: EditorMessages['data'] = {
     switchesOn: 'Salvar isto ativa chaves e senhas para o seu app.',
     saved: (name) => `${name} salvo. Seu app já pode usar imediatamente.`,
     nothing: 'Nada salvo ainda.',
+    kept: 'Seu app não pode mais usar isso, então não salva nada de novo aqui. O que ele salvou antes continua sendo seu.',
   },
 };

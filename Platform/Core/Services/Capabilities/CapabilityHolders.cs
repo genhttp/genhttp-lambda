@@ -13,7 +13,8 @@ namespace GenHTTP.Lambda.Services.Capabilities;
 /// What the panel's census and the usage report both count, so the two read
 /// a grant the same way: the operator's decision first, the tier's rule
 /// where there is none; a capability keeping data as its owner switched it,
-/// or as it comes where they never did.
+/// or as it comes where they never did and the lambda may use it
+/// (<see cref="ICapabilityRules.IsOn"/>).
 /// </remarks>
 internal static class CapabilityHolders
 {
@@ -35,7 +36,7 @@ internal static class CapabilityHolders
         {
             CapabilityGrantStatus? status = decided.TryGetValue((id, capability.Id), out var known) ? known : null;
 
-            var on = stateful != null && (switched.TryGetValue((id, capability.Id), out var enabled) ? enabled : stateful.EnabledByDefault);
+            var on = stateful != null && rules.IsOn(capability.Id, tier, status, switched.TryGetValue((id, capability.Id), out var enabled) ? enabled : null);
 
             if (rules.Grants(capability.Id, tier, status))
             {

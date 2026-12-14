@@ -31,6 +31,7 @@ export const data: EditorMessages['data'] = {
   },
   readFailed: '데이터를 불러오지 못했어요.',
   demo: '읽기 전용 데모 데이터예요.',
+  kept: '이 람다는 더 이상 이 기능을 사용할 수 없어서 새로 추가되는 것은 없어요. 이미 저장된 것은 계속 읽고, 다운로드하고, 삭제할 수 있어요. 기능에서 끄면 모두 삭제돼요.',
   contents: '워크스페이스 파일',
   browse: '파일',
   offBrowse: '워크스페이스가 꺼져 있어 저장된 파일이 없어요.',
@@ -40,6 +41,7 @@ export const data: EditorMessages['data'] = {
     contents: '테이블',
     copyContents: '테스트 데이터의 테이블',
     written: '앱이 기록한 내용이에요. 행을 열어 수정하거나 삭제할 수 있어요.',
+    writtenKept: '앱이 기록한 내용이에요. 행을 열어 확인하거나 삭제할 수 있어요.',
     empty: '아직 테이블이 없어요',
     emptyText: '테이블은 시작 시 Evolve가 적용하는 migrations/의 SQL 마이그레이션을 통해 생성돼요. 생성되면 여기에 표시돼요.',
     offTitle: '데이터베이스가 꺼져 있어요',
@@ -174,5 +176,6 @@ export const data: EditorMessages['data'] = {
     switchesOn: '저장하면 앱에서 키와 비밀번호를 사용할 수 있게 돼요.',
     saved: (name) => `${josa(name, '을', '를')} 저장했어요. 앱에서 바로 사용할 수 있어요.`,
     nothing: '아직 저장된 것이 없어요.',
+    kept: '앱이 더 이상 이것을 사용할 수 없어서 새로 저장하는 것은 없어요. 전에 저장한 것은 그대로 내 것이에요.',
   },
 };

@@ -14,7 +14,7 @@ namespace GenHTTP.Lambda.Services.Deployment.Model;
 /// a capability away, takes effect: on the next request, without a deploy.
 ///
 /// How much room its data may take is not among them: the workspace reads it
-/// while it runs (<c>IDatabaseVault.DataRoomFor</c>), so moving a lambda to
+/// while it runs (<c>IDataAllowance</c>), so moving a lambda to
 /// another tier, or changing what a tier allows, leaves it running as it is.
 /// Nor is a lambda built again for being granted what it was built without
 /// (<see cref="Covers"/>): its code compiled without it, so it does not use
@@ -86,9 +86,18 @@ public sealed class BuildSettings : IEquatable<BuildSettings>
     #region Equality
 
     public bool Equals(BuildSettings? other)
-        => other != null && _granted.SetEquals(other._granted) && _switchedOff.SetEquals(other._switchedOff);
+        => other is not null && _granted.SetEquals(other._granted) && _switchedOff.SetEquals(other._switchedOff);
 
     public override bool Equals(object? obj) => Equals(obj as BuildSettings);
+
+    /// <remarks>
+    /// By value, as <see cref="Equals(BuildSettings?)"/>: settings are read
+    /// anew whenever what serving holds about a lambda goes stale, so two that
+    /// mean the same are rarely the same instance.
+    /// </remarks>
+    public static bool operator ==(BuildSettings? left, BuildSettings? right) => left is null ? right is null : left.Equals(right);
+
+    public static bool operator !=(BuildSettings? left, BuildSettings? right) => !(left == right);
 
     public override int GetHashCode()
     {

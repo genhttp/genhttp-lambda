@@ -31,6 +31,7 @@ export const data: EditorMessages['data'] = {
   },
   readFailed: 'Impossible de charger les données.',
   demo: 'Données de démo en lecture seule.',
+  kept: 'Cette lambda ne peut plus utiliser ceci : rien de nouveau n’y est ajouté. Ce qu’elle a conservé reste à vous : vous pouvez le lire, le télécharger et le supprimer. Le désactiver sous Capacités supprime tout.',
   contents: 'Fichiers de l’espace de travail',
   browse: 'Fichiers',
   offBrowse: 'L’espace de travail est désactivé ; aucun fichier n’est stocké.',
@@ -40,6 +41,7 @@ export const data: EditorMessages['data'] = {
     contents: 'Tables',
     copyContents: 'Tables des données de test',
     written: 'Écrites par votre application. Ouvrez une ligne pour la corriger ou la supprimer.',
+    writtenKept: 'Écrites par votre application. Ouvrez une ligne pour la consulter ou la supprimer.',
     empty: 'Aucune table pour l’instant',
     emptyText: 'Les tables sont créées par les migrations SQL dans migrations/, appliquées par Evolve au démarrage. Une fois créées, elles apparaissent ici.',
     offTitle: 'La base de données est désactivée',
@@ -175,5 +177,6 @@ export const data: EditorMessages['data'] = {
     switchesOn: 'L’enregistrement active les clés et mots de passe pour votre application.',
     saved: (name) => `${name} enregistré. Votre application peut l’utiliser immédiatement.`,
     nothing: 'Rien d’enregistré pour l’instant.',
+    kept: 'Votre application ne peut plus utiliser ceci, elle n’enregistre donc plus rien ici. Ce qu’elle a enregistré avant reste à vous.',
   },
 };

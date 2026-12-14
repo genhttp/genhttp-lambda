@@ -10,6 +10,11 @@ namespace GenHTTP.Lambda.Tests.Compilation;
 public sealed class CompletionTests
 {
 
+    /// <summary>
+    /// What code of a lambda that may use what the platform has of its own is compiled with.
+    /// </summary>
+    private static readonly CodeSurface Surface = CodeSurface.Of(SqliteDatabase.Binding);
+
     [TestMethod]
     public void MembersOfAGenHttpTypeAreOffered()
     {
@@ -112,6 +117,6 @@ public sealed class CompletionTests
     }
 
     private static IReadOnlyList<ResolvedCompletion> At(string code, int line, int column)
-        => CompletionResolver.Resolve(code, line, column, SqliteDatabase.Binding);
+        => CompletionResolver.Resolve(code, line, column, Surface);
 
 }

@@ -1,6 +1,8 @@
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Agents;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Meta.Model;
@@ -15,7 +17,7 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// Manages lambda lifecycle, catalog reads, operator listing/counts/events and
 /// periodic lifetime maintenance.
 /// </summary>
-public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, ILimitsService limits, IDatabaseVault databaseVault,
+public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, ILimitsService limits, IDatabaseVault databaseVault, ICapabilityRules capabilities,
                                   LambdaHistory history, LambdaLifetime lifetime, LambdaRemoval removal, LambdaDescriber describer,
                                   LambdaListing listing, EventReader events, EditorAddresses editors, IAgentJournal journal,
                                   ILogger<LambdaCatalog> logger)
@@ -34,6 +36,21 @@ public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, 
         {
             throw LambdaException.Invalid($"There is nothing called '{template}' to start from. Leave it out for an empty lambda, or name a demo: {string.Join(", ", DemoCatalog.All.Select(d => d.Id))}.");
         }
+
+        var tier = limits.Get().DefaultTier;
+
+        // a copy of a demo that keeps its records in a database starts with
+        // one where a new lambda may have it, waits for it where it may ask
+        // for it - and is not made where it never could
+        var withDatabase = DemoCatalog.Find(template)?.Database == true;
+
+        if (withDatabase && capabilities.RuleOf(DataKinds.DatabaseId, tier) == CapabilityRule.Deny)
+        {
+            throw LambdaException.Forbidden($"The demo '{template}' keeps its records in a database, which a new lambda may not use here: start from another demo, or empty."
+                                          + CapabilityRefusals.Elsewhere(capabilities.OfferedIn(DataKinds.DatabaseId, tier)));
+        }
+
+        withDatabase = withDatabase && capabilities.Grants(DataKinds.DatabaseId, tier, null);
 
         if (requested)
         {
@@ -60,7 +77,7 @@ public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, 
             {
                 PublicKey = key,
                 PrivateKey = LambdaKeys.CreatePrivateKey(),
-                Tier = limits.Get().DefaultTier,
+                Tier = tier,
                 View = view,
                 Created = now,
                 Modified = now
@@ -85,7 +102,7 @@ public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, 
 
             // the lambda is there from here on, so what it starts with is
             // written whoever cancels
-            await SeedAsync(database, entity, template, now);
+            await SeedAsync(database, entity, template, withDatabase, now);
 
             // after the insert rather than before: the id the event refers to
             // is the one the database just handed out
@@ -95,7 +112,7 @@ public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, 
 
             // a copy of a demo that keeps its records in a database starts
             // with one, or the first thing it does is fail for want of it
-            if (DemoCatalog.Find(template)?.Database == true)
+            if (withDatabase)
             {
                 // the lambda is there from here on, so its database is made whoever cancels
                 await databaseVault.CreateAsync(entity.Id, CancellationToken.None);
@@ -111,7 +128,8 @@ public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, 
         throw LambdaException.Conflict("Unable to find a free key, please try again.");
     }
 
-    private async ValueTask SeedAsync(LambdaDbContext database, LambdaEntity lambda, string? template, DateTime now)
+    /// <param name="withDatabase">Whether it starts with its database switched on</param>
+    private async ValueTask SeedAsync(LambdaDbContext database, LambdaEntity lambda, string? template, bool withDatabase, DateTime now)
     {
         var demo = DemoCatalog.Find(template);
 
@@ -120,7 +138,7 @@ public sealed class LambdaCatalog(IDbContextFactory<LambdaDbContext> databases, 
 
         await history.AppendAsync(database, lambda, TemplateCatalog.ForKey(template, lambda.PublicKey), now, note);
 
-        if (demo?.Database == true)
+        if (withDatabase)
         {
             database.CapabilityActivations.Add(new CapabilityActivationEntity { LambdaId = lambda.Id, Capability = DataKinds.DatabaseId, Active = true, Changed = now });
         }

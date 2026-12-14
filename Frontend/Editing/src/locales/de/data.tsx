@@ -30,6 +30,7 @@ export const data: EditorMessages['data'] = {
   },
   readFailed: 'Daten konnten nicht geladen werden.',
   demo: 'Schreibgeschützte Demodaten.',
+  kept: 'Dieses Lambda darf das nicht mehr nutzen, daher kommt nichts Neues hinzu. Was es gespeichert hat, können Sie weiterhin lesen, herunterladen und löschen. Wenn Sie es unter Fähigkeiten ausschalten, wird alles gelöscht.',
   contents: 'Workspace-Dateien',
   browse: 'Dateien',
   offBrowse: 'Der Workspace ist ausgeschaltet – es sind keine Dateien gespeichert.',
@@ -39,6 +40,7 @@ export const data: EditorMessages['data'] = {
     contents: 'Tabellen',
     copyContents: 'Tabellen in den Testdaten',
     written: 'Von Ihrer App geschrieben. Öffnen Sie eine Zeile, um sie zu korrigieren oder zu löschen.',
+    writtenKept: 'Von Ihrer App geschrieben. Öffnen Sie eine Zeile, um sie anzusehen oder zu löschen.',
     empty: 'Noch keine Tabellen',
     emptyText: 'Tabellen werden durch SQL-Migrationen in migrations/ angelegt, die Evolve beim Start anwendet. Sobald sie erstellt sind, erscheinen sie hier.',
     offTitle: 'Datenbank ist ausgeschaltet',
@@ -173,5 +175,6 @@ export const data: EditorMessages['data'] = {
     switchesOn: 'Durch das Speichern werden Schlüssel und Passwörter für Ihre App aktiviert.',
     saved: (name) => `${name} gespeichert. Ihre App kann es sofort nutzen.`,
     nothing: 'Noch nichts gespeichert.',
+    kept: 'Ihre App kann dies nicht mehr nutzen und speichert hier deshalb nichts Neues. Was sie zuvor gespeichert hat, gehört weiterhin Ihnen.',
   },
 };

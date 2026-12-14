@@ -1,4 +1,5 @@
 using GenHTTP.Api.Content;
+using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;
 
 namespace GenHTTP.Lambda.Services.Deployment;
@@ -31,6 +32,12 @@ public interface IDeploymentService
     /// <param name="lambdaId">The lambda the code belongs to, if it is already stored</param>
     /// <param name="settings">What the lambda is compiled with - where not given, what a new lambda of the default tier would be</param>
     ValueTask<CompilationOutcome> ValidateAsync(IReadOnlyList<VersionFile> files, long? lambdaId = null, BuildSettings? settings = null, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// What code of a lambda with these settings is compiled with, for the
+    /// questions the editor asks the compiler about it.
+    /// </summary>
+    CodeSurface SurfaceOf(BuildSettings settings);
 
     /// <summary>
     /// Compiles and prepares the given version so it is ready to serve requests.

@@ -30,6 +30,7 @@ export const data: EditorMessages['data'] = {
   },
   readFailed: 'Data tidak dapat dimuat.',
   demo: 'Data demo hanya baca.',
+  kept: 'Lambda ini tidak lagi dapat menggunakan ini, jadi tidak ada yang ditambahkan. Yang sudah tersimpan tetap milik Anda untuk dibaca, diunduh, dan dihapus. Mematikannya di Kemampuan akan menghapus semuanya.',
   contents: 'File workspace',
   browse: 'File',
   offBrowse: 'Workspace nonaktif; tidak ada file yang disimpan.',
@@ -39,6 +40,7 @@ export const data: EditorMessages['data'] = {
     contents: 'Tabel',
     copyContents: 'Tabel di data uji',
     written: 'Ditulis oleh aplikasi Anda. Buka satu baris untuk memperbaiki atau menghapusnya.',
+    writtenKept: 'Ditulis oleh aplikasi Anda. Buka satu baris untuk melihat atau menghapusnya.',
     empty: 'Belum ada tabel',
     emptyText: 'Tabel dibuat melalui migrasi SQL di migrations/ yang diterapkan Evolve saat aplikasi dimulai. Setelah dibuat, tabel akan muncul di sini.',
     offTitle: 'Database nonaktif',
@@ -174,5 +176,6 @@ export const data: EditorMessages['data'] = {
     switchesOn: 'Menyimpan ini akan mengaktifkan kunci dan kata sandi untuk aplikasi Anda.',
     saved: (name) => `${name} tersimpan. Aplikasi Anda dapat langsung menggunakannya.`,
     nothing: 'Belum ada yang tersimpan.',
+    kept: 'Aplikasi Anda tidak lagi dapat menggunakan ini, jadi tidak ada yang baru disimpan di sini. Yang sudah disimpan sebelumnya tetap milik Anda.',
   },
 };

@@ -106,6 +106,7 @@ internal static class PlatformServices
     /// </summary>
     internal static IServiceCollection AddData(this IServiceCollection services)
     {
+        services.AddSingleton<IDataAllowance, DataAllowance>();
         services.AddSingleton<SecretVault>();
         services.AddSingleton<ISecretVault>(provider => provider.GetRequiredService<SecretVault>());
         services.AddSingleton<DatabaseVault>();

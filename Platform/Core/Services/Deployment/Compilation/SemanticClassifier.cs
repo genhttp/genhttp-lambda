@@ -2,8 +2,6 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-using GenHTTP.Lambda.Api.Databases;
-
 namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 
 /// <summary>
@@ -30,15 +28,15 @@ public static class SemanticClassifier
     /// <summary>
     /// Classifies every name the compiler can resolve in the given snippet.
     /// </summary>
-    public static IReadOnlyList<ClassifiedToken> Classify(string code, DatabaseBinding binding)
+    public static IReadOnlyList<ClassifiedToken> Classify(string code, CodeSurface surface)
     {
         var snippet = SourceBuilder.ParseSnippet(code);
 
         var scope = "Lambda_classification";
 
-        var wrapped = SourceBuilder.Wrap(snippet, scope, LambdaSurface.Of(binding), ModuleCatalog.ImportsFor(binding));
+        var wrapped = SourceBuilder.Wrap(snippet, scope, surface.Members, surface.Imports);
 
-        var compilation = CSharpCompilation.Create(scope, [wrapped], ReferenceProvider.Resolve(binding), Options);
+        var compilation = CSharpCompilation.Create(scope, [wrapped], surface.References, Options);
 
         var model = compilation.GetSemanticModel(wrapped);
 

@@ -31,10 +31,12 @@ import { TableView } from './TableView';
  * table - without the types of the columns, the views, or the history Evolve
  * keeps of its migrations, none of which is anything the app keeps.
  */
-export function DatabasePanel({ enabled, readOnly, generation }: {
+export function DatabasePanel({ enabled, readOnly, kept = false, generation }: {
   /** Whether the lambda has its database switched on. */
   enabled: boolean;
   readOnly: boolean;
+  /** Whether the lambda only keeps it from before: rows are read and deleted, never changed. */
+  kept?: boolean;
   /** Counts every change to the data, so what is shown is read again. */
   generation: number;
 }) {
@@ -148,7 +150,7 @@ export function DatabasePanel({ enabled, readOnly, generation }: {
       ) : (
         <p className="flex items-center gap-2 text-xs text-slate-500">
           <IconDatabase className="h-3.5 w-3.5 text-slate-400" />
-          {feature ? said.copyContents : said.contents} · {readOnly ? t.data.demo : said.written}
+          {feature ? said.copyContents : said.contents} · {readOnly ? t.data.demo : kept ? said.writtenKept : said.written}
         </p>
       )}
 
@@ -174,6 +176,7 @@ export function DatabasePanel({ enabled, readOnly, generation }: {
           table={current}
           simple={simple}
           editable={!readOnly}
+          kept={kept}
           refresh={asked + generation}
           picker={<TablePicker tables={tables} current={current.name} simple={simple} onPick={pick} />}
           tools={refresh}
@@ -186,7 +189,8 @@ export function DatabasePanel({ enabled, readOnly, generation }: {
         </p>
       )}
 
-      {!simple && !feature && <HowTo />}
+      {/* how to use what the code may no longer use would only mislead */}
+      {!simple && !feature && !kept && <HowTo />}
     </div>
   );
 }

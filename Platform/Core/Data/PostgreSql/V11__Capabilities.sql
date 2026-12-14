@@ -27,6 +27,9 @@ ALTER TABLE data_stores RENAME TO capability_activations;
 ALTER TABLE capability_activations RENAME COLUMN kind TO capability;
 ALTER TABLE capability_activations RENAME COLUMN enabled TO active;
 
+-- no time: on as it came, written down as the lambda lost the right to use it
+ALTER TABLE capability_activations ALTER COLUMN changed DROP NOT NULL;
+
 ALTER TABLE lambdas ADD COLUMN data_bytes bigint NULL;
 
 INSERT INTO settings (key, value)

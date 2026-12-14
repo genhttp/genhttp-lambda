@@ -115,13 +115,20 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
                                    .Select(g => new { LambdaId = g.Key, Count = g.Count() })
                                    .ToDictionaryAsync(g => g.LambdaId, g => g.Count, cancellation);
 
+        var decided = await database.CapabilityGrants.AsNoTracking()
+                                    .Where(g => ids.Contains(g.LambdaId))
+                                    .ToDictionaryAsync(g => (g.LambdaId, g.Capability), g => g.Status, cancellation);
+
         // as its owner switched it, or as the kind comes where they never did
-        bool Keeps(long id, DataKind kind) => switched.TryGetValue((id, kind.Id), out var on) ? on : kind.Default;
+        // - and it may use it
+        bool Keeps(LambdaEntity lambda, DataKind kind)
+            => capabilities.IsOn(kind.Id, lambda.Tier, decided.TryGetValue((lambda.Id, kind.Id), out var status) ? status : null,
+                                 switched.TryGetValue((lambda.Id, kind.Id), out var on) ? on : null);
 
         return lambdas.ToDictionary(l => l.Id, l => new LambdaUses(
-            Keeps(l.Id, DataKinds.Database),
-            Keeps(l.Id, DataKinds.Workspace),
-            Keeps(l.Id, DataKinds.Secrets),
+            Keeps(l, DataKinds.Database),
+            Keeps(l, DataKinds.Workspace),
+            Keeps(l, DataKinds.Secrets),
             l.AnalyticsSince,
             showcased.Contains(l.Id),
             published.Contains(l.Id),
@@ -208,13 +215,23 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
     private IQueryable<LambdaEntity> Using(LambdaDbContext database, IQueryable<LambdaEntity> query, LambdaFeature feature)
     {
         // switched on, or never switched for a kind that comes switched on
+        // where the lambda may use it: the operator allowed it, or its tier
+        // does and nothing else was decided (see ICapabilityRules.IsOn)
         IQueryable<LambdaEntity> Keeping(DataKind kind)
         {
             var id = kind.Id;
 
-            return kind.Default
-                ? query.Where(l => !database.CapabilityActivations.Any(s => s.LambdaId == l.Id && s.Capability == id && !s.Active))
-                : query.Where(l => database.CapabilityActivations.Any(s => s.LambdaId == l.Id && s.Capability == id && s.Active));
+            if (!kind.Default)
+            {
+                return query.Where(l => database.CapabilityActivations.Any(s => s.LambdaId == l.Id && s.Capability == id && s.Active));
+            }
+
+            var allowing = TierPolicies.All.Where(t => capabilities.RuleOf(id, t) == CapabilityRule.Allow).ToList();
+
+            return query.Where(l => database.CapabilityActivations.Any(s => s.LambdaId == l.Id && s.Capability == id && s.Active)
+                                    || (!database.CapabilityActivations.Any(s => s.LambdaId == l.Id && s.Capability == id)
+                                        && (database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Capability == id && g.Status == CapabilityGrantStatus.Allowed)
+                                            || (allowing.Contains(l.Tier) && !database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Capability == id)))));
         }
 
         switch (feature)

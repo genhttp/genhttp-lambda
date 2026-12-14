@@ -4,8 +4,6 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 
-using GenHTTP.Lambda.Api.Databases;
-
 namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 
 /// <summary>
@@ -37,8 +35,9 @@ public static class DefinitionResolver
     /// <param name="file">The file the caret is in</param>
     /// <param name="line">The line it is on, counting from zero</param>
     /// <param name="column">The column it is at, counting from zero</param>
+    /// <param name="surface">What the lambda's code is compiled with</param>
     /// <returns>Where to go, or null if there is nowhere to go</returns>
-    public static ResolvedDefinition? Resolve(IReadOnlyList<LambdaFile> files, string file, int line, int column, DatabaseBinding binding)
+    public static ResolvedDefinition? Resolve(IReadOnlyList<LambdaFile> files, string file, int line, int column, CodeSurface surface)
     {
         if (files.Count == 0)
         {
@@ -57,8 +56,8 @@ public static class DefinitionResolver
             }
 
             trees.Add(one.Name == LambdaSource.EntryName
-                    ? SourceBuilder.Wrap(SourceBuilder.ParseSnippet(one.Code), scope, LambdaSurface.Of(binding), ModuleCatalog.ImportsFor(binding))
-                    : SourceBuilder.WrapFile(SourceBuilder.ParseFile(one.Code, one.Name), scope, one.Name, ModuleCatalog.ImportsFor(binding)));
+                    ? SourceBuilder.Wrap(SourceBuilder.ParseSnippet(one.Code), scope, surface.Members, surface.Imports)
+                    : SourceBuilder.WrapFile(SourceBuilder.ParseFile(one.Code, one.Name), scope, one.Name, surface.Imports));
         }
 
         if (trees.Count == 0)
@@ -66,7 +65,7 @@ public static class DefinitionResolver
             return null;
         }
 
-        var compilation = CSharpCompilation.Create(scope, trees, ReferenceProvider.Resolve(binding), Options);
+        var compilation = CSharpCompilation.Create(scope, trees, surface.References, Options);
 
         foreach (var tree in trees)
         {

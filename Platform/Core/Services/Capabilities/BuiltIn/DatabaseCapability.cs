@@ -97,20 +97,23 @@ public sealed class DatabaseCapability(IDatabaseVault vault, IDatabaseProvider p
     /// <remarks>
     /// What it holds is counted in tables - Evolve's history of the
     /// migrations among them, since the app made it - and its size as the
-    /// database takes it.
+    /// database takes it; its room is what the workspace leaves of the
+    /// lambda's.
     /// </remarks>
     public async ValueTask<CapabilityUsage> UsageAsync(DataScope scope, CancellationToken cancellation = default)
     {
+        var room = await vault.RoomOfAsync(scope.LambdaId, scope.FeatureId, cancellation);
+
         await using var connection = await vault.OpenForReadingAsync(scope.LambdaId, scope.FeatureId, cancellation);
 
         if (connection == null)
         {
-            return new CapabilityUsage(0, 0);
+            return new CapabilityUsage(0, 0, room);
         }
 
         var tables = (await provider.TablesAsync(connection, cancellation)).Count(t => !t.View);
 
-        return new CapabilityUsage(await vault.SizeOfAsync(scope.LambdaId, scope.FeatureId, cancellation), tables);
+        return new CapabilityUsage(await vault.SizeOfAsync(scope.LambdaId, scope.FeatureId, cancellation), tables, room);
     }
 
     #endregion

@@ -137,10 +137,15 @@ public static class ProjectTree
                                                       IReadOnlyDictionary<string, VersionFile> kept)
     {
         // laid out as the platform did once: what was in assets/ then would
-        // be read as code, and the lambda would serve nothing
+        // be read as code, and the lambda would serve nothing - and what was
+        // the platform's in Platform/ then is not what lambdas compile with
         if (parents.Any(p => !p.IsCurrent))
         {
-            return ReadTree.Refused("This builds on a commit made before the platform laid the lambda's files out anew: what it reads and serves is in resources/, not assets/. "
+            var moved = parents.Any(p => (p.Layout ?? GitLayouts.Assets) == GitLayouts.Assets)
+                ? "what it reads and serves is in resources/, not assets/"
+                : "what stands in for the platform in Platform/ is what lambdas compile with now";
+
+            return ReadTree.Refused($"This builds on a commit made before the platform laid the lambda's files out anew: {moved}. "
                                   + "Rebase onto origin/main (git pull --rebase, or git rebase origin/main) - git moves your changes along - and push again.");
         }
 

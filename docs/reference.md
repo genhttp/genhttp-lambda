@@ -1061,12 +1061,22 @@ feature and deleted when it is switched off.
   decision about a lambda comes first (`capability_grants`: `Requested`,
   `Allowed`, `Declined`, since when, the purpose and the operator's note):
   allowed is allowed in any tier, declined is declined even where the tier
-  allows it, and what waits is granted nothing. Taking a grant away deletes
+  allows it, and what waits is granted nothing. A rule that comes to `Allow`
+  answers the requests of the lambdas in its tier, as moving a lambda to a
+  tier that allows it does; a decline stands. Taking a grant away deletes
   nothing.
 - **Switched on by the owner or an agent.** Whether a capability that keeps
-  data is on is the lambda's (`capability_activations`; a capability says
-  whether it starts on). Switching one off deletes what it kept, the copies of
-  the features included, and only the owner does it.
+  data is on is the lambda's (`capability_activations`). One that starts on
+  (`EnabledByDefault`) is on where nobody switched it only while it is
+  granted; before a grant is lost - a rule that leaves `Allow`, a tier, a
+  decline, what was allowed given up - what came on is kept on, an activation
+  without a time, so nothing it kept seems gone. Switching one off deletes what
+  it kept, the copies of the features included, and only the owner does it.
+- **Kept, not added to, without the grant.** What a lambda keeps of a
+  capability it may no longer use is its owner's to read, download and delete,
+  and to switch off - not to add to: an upload, a new folder, a secret set or a
+  row written answers `403`, saying so. The lambda's code is not compiled with
+  it.
 - **Read, asked for and switched at doors of their own.** `GET /capabilities`
   lists those some tier offers, with what each tier allows, and `GET
   /capabilities/{id}` - `read_capability` - one with what it offers and how a
@@ -1099,9 +1109,18 @@ feature and deleted when it is switched off.
   builds the lambda and the previews of its features again on their next
   request. A capability switched off is still there to be named and refuses
   every call saying how to switch it on - the secrets answer that a secret does
-  not exist instead.
+  not exist instead. What every lambda compiles against is a list, not
+  whatever the process has (`ReferenceProvider`): .NET, and what GenHTTP's API
+  and its modules, the contracts, Entity Framework Core, Evolve and the
+  client of the database need in turn. The host's own assemblies, ASP.NET
+  Core where it serves on Kestrel, and a capability not granted - or
+  installed by another platform of the process - cannot be named. The editor's
+  completions, definitions and colors compile the same way, for the lambda
+  they are asked for (`POST /lambdas/{privateKey}/code/…`).
 - **Exported as the platform compiled it.** The download of a lambda and its
-  published source carry the capabilities its code uses; a clone of its
+  published source carry the capabilities its code uses - its member, a type
+  of its own or a namespace, read as the compiler reads names, so a comment or
+  a string names nothing and an interpolation does, as `uses` says; a clone of its
   repository carries every capability installed, since the push is what checks
   what the lambda may use. A capability is carried as the packages it names, or
   as source files below `Platform/Capabilities/`, and its member is set in
@@ -1126,7 +1145,8 @@ feature and deleted when it is switched off.
   Workspace and Secrets show what they hold and are in the sidebar only while
   on. The simple view's *What your app can do* says the same in plain words,
   without switches; what the code uses and may not is a tile on its overview
-  that asks. A deployment refused for a capability (`LAMBDA0003`,
+  that asks. What a lambda keeps of one it may no longer use is shown with a
+  note saying so, without the means to add to it. A deployment refused for a capability (`LAMBDA0003`,
   `LAMBDA0004`) opens the section, or in the simple view the question to the
   operator.
 - **Decided in the panel.** **Platform → Capabilities** sets the rules: a row
@@ -1148,8 +1168,9 @@ feature and deleted when it is switched off.
 
 Stored since V36 (V11 in PostgreSQL), which moved what was decided about
 connectivity from the lambdas into `capability_grants`, renamed `data_stores`
-to `capability_activations` (`kind` to `capability`, `enabled` to `active`), and
-turned the tiers' connectivity into the rules of the capability `connectivity`.
+to `capability_activations` (`kind` to `capability`, `enabled` to `active`;
+`changed` is empty for an activation kept as it came), and turned the tiers'
+connectivity into the rules of the capability `connectivity`.
 
 #### Adding a capability
 
@@ -1163,6 +1184,21 @@ names or is also a namespace a lambda imports; a contract that is not an
 interface, or lives in an assembly of GenHTTP's, of the host's or of the
 framework - a contract lives in an assembly of its own; a member without what
 sets it in an exported project; and anything another capability claimed.
+
+What a capability must say of itself, since nothing else is assumed:
+
+- **Every assembly a lambda sees** (`Compilation.Assemblies`, beside the
+  contract's): a lambda is handed those where it is granted, and nothing they
+  need in turn - a client of the system behind the capability is no lambda's
+  to name.
+- **What it keeps** (`UsageAsync`, a `CapabilityUsage`): the bytes used, the
+  items, the room left and at most how many, where it limits them. It is asked
+  whether the capability is on or not, for the room; what it keeps counts
+  only while on.
+- **What lets go** (`ISeverable`): a binding that holds the host's services
+  or a client is severed as its platform is disposed - a lambda that kept it
+  in a field of its own would keep them alive - and refuses from then on.
+  While switched off, a lambda is handed a stand-in that refuses every call.
 
 The enterprise sample (`docs/samples/enterprise`) adds one: the organization's
 staff directory, which a lambda reaches as `Colleagues`. Its contract is a
@@ -1828,16 +1864,20 @@ not. Options travel only with a push that changes something, so a version
 already pushed is deployed in the editor or with
 `POST /api/v1/lambdas/:privateKey/deployment/start`, which the answer names.
 
-**Lambdas from before.** A lambda's history was laid out as the project was
-exported then - what it served in `assets/`, and the platform's files around
-it saying so. Commits are never made again, so none of those changed; instead
-the newest version gets a commit of its own on top, which moves `assets/` to
-`resources/` and brings the platform's files up to date, and `main` is that
-commit (`GitHistory.MoveAsync`, recorded as `moved` in the index). A version
-saved afterwards is a commit on top of it, and a feature's branch gets the
-same commit on top of its tip. A clone made before pulls it like any other
-commit; a push built on a commit laid out the old way is refused, saying to
-pull first.
+**Lambdas from before.** A lambda's history is laid out as the project was
+exported then: what it served in `assets/` before the resources (layout 1),
+and the platform's files in `Platform/` as they were before the capabilities
+(layout 2) - a commit keeps the layout it was made in (`GitLayouts`). Commits
+are never made again, so none of those changed; instead the newest version
+gets a commit of its own on top, which moves `assets/` to `resources/` where
+it has to and brings the platform's files up to date - `Platform/Capabilities/`
+in place of the stand-ins of before - and `main` is that commit
+(`GitHistory.MoveAsync`, recorded as `moved` in the index). A version saved
+afterwards is a commit on top of it, and a feature's branch gets the same
+commit on top of its tip. A clone made before pulls it like any other commit;
+a push built on a commit laid out the old way is refused, saying what moved
+and to rebase onto `origin/main` (`git pull --rebase`). What the platform
+writes into `Platform/` is part of the layout: a change to it is a new one.
 
 **Threads and limits.** Reading a lambda for the first time reads every
 version, so the commits are made on the pool, in the lambda's turn - a

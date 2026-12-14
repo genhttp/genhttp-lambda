@@ -1,4 +1,5 @@
 using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Meta.Model;
 
@@ -50,6 +51,16 @@ public interface ILambdaVersioning
     /// Compiles the given files without deploying them.
     /// </summary>
     ValueTask<CompilationOutcome> CheckAsync(string privateKey, IReadOnlyList<VersionFile> files, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// What the code of a lambda is compiled with now, for the questions the
+    /// editor asks the compiler about it.
+    /// </summary>
+    /// <remarks>
+    /// As a check would compile it: the members, imports and assemblies of
+    /// what the lambda may use, and none of what it may not.
+    /// </remarks>
+    ValueTask<CodeSurface> SurfaceAsync(string privateKey, CancellationToken cancellation = default);
 
     /// <summary>
     /// Builds the given version (or the latest one) and makes it the active deployment.

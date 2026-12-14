@@ -25,7 +25,8 @@ namespace GenHTTP.Lambda.Tests.Infrastructure;
 /// as one loading a plugin would, which the process has not.
 /// </remarks>
 /// <param name="enabledByDefault">Whether a lambda has it until its owner decides otherwise - a system that keeps something of a lambda's from its first order on, say</param>
-public sealed class OrdersCapability(bool enabledByDefault = true) : IStatefulCapability, ICapabilityBuilder
+/// <param name="bound">Whether lambdas reach the system through a member of their own, or only get the library it brings - how the shop writes its orders</param>
+public sealed class OrdersCapability(bool enabledByDefault = true, bool bound = true) : IStatefulCapability, ICapabilityBuilder
 {
 
     /// <summary>
@@ -91,11 +92,15 @@ public sealed class OrdersCapability(bool enabledByDefault = true) : IStatefulCa
 
     public CapabilityInfo Info { get; } = new("Orders", "The orders of the shop, as its order system keeps them.", RequestHint: "which orders the app shows, and to whom");
 
-    public CapabilityCompilation Compilation => new([Formatting.Value], ["Acme.Orders", "Acme.Orders.Formatting"], new CapabilityBinding("Orders", typeof(IOrders)));
+    public CapabilityCompilation Compilation => bound
+        ? new([Formatting.Value], ["Acme.Orders", "Acme.Orders.Formatting"], new CapabilityBinding("Orders", typeof(IOrders)))
+        : new([Formatting.Value], ["Acme.Orders.Formatting"]);
 
-    public CapabilityExport Export => new([], [new CapabilityFile("Orders/IOrders.cs", ContractSource), new CapabilityFile("Orders/LocalOrders.cs", LocalSource),
-                                               new CapabilityFile("Orders/OrderFormat.cs", FormattingSource)],
-                                          "new LocalOrders()");
+    public CapabilityExport Export => bound
+        ? new([], [new CapabilityFile("Orders/IOrders.cs", ContractSource), new CapabilityFile("Orders/LocalOrders.cs", LocalSource),
+                   new CapabilityFile("Orders/OrderFormat.cs", FormattingSource)],
+              "new LocalOrders()")
+        : new([], [new CapabilityFile("Orders/OrderFormat.cs", FormattingSource)]);
 
     public bool EnabledByDefault => enabledByDefault;
 
@@ -107,7 +112,7 @@ public sealed class OrdersCapability(bool enabledByDefault = true) : IStatefulCa
 
     public string Guide(CapabilityGuideContext context) => "The orders of the shop: `await Orders.CountAsync()`.";
 
-    public object? Bind(DataScope scope) => new OrdersStub(() => Count);
+    public object? Bind(DataScope scope) => new OrdersStub(() => Count, () => Calls.Enqueue($"sever {Of(scope)}"));
 
     public ValueTask ActivateAsync(DataScope scope, CancellationToken cancellation = default) => Record($"activate {Of(scope)}");
 

@@ -2,6 +2,7 @@ using GenHTTP.Api.Content.IO;
 
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Api.Files;
 using GenHTTP.Lambda.Capabilities;
 

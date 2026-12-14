@@ -3,11 +3,13 @@ using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Capabilities.Model;
+using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Settings;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace GenHTTP.Lambda.Services.Capabilities;
 
@@ -24,7 +26,8 @@ namespace GenHTTP.Lambda.Services.Capabilities;
 /// later release changing what a capability comes with changes nothing the
 /// operator decided.
 /// </remarks>
-public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases, ICapabilityCatalog catalog, ILimitsService limits) : ICapabilityRules
+public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases, ICapabilityCatalog catalog, ILimitsService limits, ILogger<CapabilityRules> logger)
+    : ICapabilityRules
 {
     private const string Prefix = "capabilities.";
 
@@ -74,37 +77,141 @@ public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases
     public CapabilityGrantInfo Describe(string capability, LambdaTier tier, CapabilityGrantEntity? decided)
         => new(capability, Grants(capability, tier, decided?.Status), RuleOf(capability, tier), decided?.Status, decided?.Changed, decided?.Purpose, decided?.Note);
 
+    public IReadOnlyList<LambdaTier> OfferedIn(string capability, LambdaTier but)
+        => [.. limits.TiersWhere(p => !p.ReadOnly).Where(t => t != but && RuleOf(capability, t) != CapabilityRule.Deny)];
+
+    public string Refusal(string capability, LambdaTier tier, CapabilityGrantEntity? decided)
+        => CapabilityRefusals.NotGranted(catalog.Require(capability), tier, RuleOf(capability, tier), decided, OfferedIn(capability, tier));
+
+    #endregion
+
+    #region Switched on
+
+    /// <remarks>
+    /// As it comes only while the lambda may use it: a lambda that may not
+    /// was never handed it, so it holds nothing of it - but for what it held
+    /// while it could, which was written down as switched on as the grant
+    /// went (see <see cref="KeepDefaultsAsync"/>).
+    /// </remarks>
+    public bool IsOn(string capability, LambdaTier tier, CapabilityGrantStatus? status, bool? switched)
+        => switched ?? (catalog.Find(capability) is IStatefulCapability { EnabledByDefault: true } && Grants(capability, tier, status));
+
+    public async ValueTask<IReadOnlyDictionary<string, DataSwitch>> SwitchesAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation = default)
+    {
+        var (tier, decided, switched) = await ReadAsync(database, lambdaId, cancellation);
+
+        return catalog.Installed.OfType<IStatefulCapability>()
+                      .ToDictionary(c => c.Id, c => switched.GetValueOrDefault(c.Id) is { } row
+                                                        ? new DataSwitch(row.Active, row.Changed)
+                                                        : new DataSwitch(IsOn(c.Id, tier, decided.GetValueOrDefault(c.Id), null), null));
+    }
+
+    public async ValueTask<bool> IsOnAsync(LambdaDbContext database, long lambdaId, string capability, CancellationToken cancellation = default)
+    {
+        var switched = await database.CapabilityActivations.AsNoTracking()
+                                     .Where(a => a.LambdaId == lambdaId && a.Capability == capability)
+                                     .Select(a => (bool?)a.Active)
+                                     .FirstOrDefaultAsync(cancellation);
+
+        if (switched is { } chosen)
+        {
+            return chosen;
+        }
+
+        // what does not come switched on is off until somebody switches it
+        if (catalog.Find(capability) is not IStatefulCapability { EnabledByDefault: true })
+        {
+            return false;
+        }
+
+        var tier = await TierOfAsync(database, lambdaId, cancellation);
+
+        var status = await database.CapabilityGrants.AsNoTracking()
+                                   .Where(g => g.LambdaId == lambdaId && g.Capability == capability)
+                                   .Select(g => (CapabilityGrantStatus?)g.Status)
+                                   .FirstOrDefaultAsync(cancellation);
+
+        return IsOn(capability, tier, status, null);
+    }
+
     public async ValueTask<BuildSettings> SettingsOfAsync(LambdaDbContext database, long lambdaId, LambdaTier tier, CancellationToken cancellation = default)
     {
         var decided = await database.CapabilityGrants.AsNoTracking()
                                     .Where(g => g.LambdaId == lambdaId)
                                     .ToDictionaryAsync(g => g.Capability, g => g.Status, cancellation);
 
-        var switched = await SwitchedAsync(database, lambdaId, cancellation);
+        var switched = await database.CapabilityActivations.AsNoTracking()
+                                     .Where(a => a.LambdaId == lambdaId)
+                                     .ToDictionaryAsync(a => a.Capability, a => a.Active, cancellation);
 
         var granted = catalog.Installed.Where(c => Grants(c.Id, tier, decided.TryGetValue(c.Id, out var status) ? status : null));
 
-        // whether it is granted or not: being granted later does not build
-        // it again for that alone
-        var off = catalog.Installed.OfType<IStatefulCapability>().Where(c => !IsActive(c, switched));
+        // as switched, or as it comes - whether it is granted or not: what is
+        // built with a capability is only told whether it is off where it
+        // has it, and being granted it later builds nothing again for that
+        var off = catalog.Installed.OfType<IStatefulCapability>().Where(c => !(switched.TryGetValue(c.Id, out var on) ? on : c.EnabledByDefault));
 
         return new BuildSettings(granted.Select(c => c.Id), off.Select(c => c.Id));
     }
 
+    /// <remarks>
+    /// Not what the lambda keeps from before and may no longer use: a draft
+    /// is built with what the lambda may use, so it would never read it.
+    /// </remarks>
     public async ValueTask<IReadOnlyList<IStatefulCapability>> ActiveAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation = default)
     {
-        var switched = await SwitchedAsync(database, lambdaId, cancellation);
+        var (tier, decided, switched) = await ReadAsync(database, lambdaId, cancellation);
 
-        return [.. catalog.Installed.OfType<IStatefulCapability>().Where(c => IsActive(c, switched))];
+        return [.. catalog.Installed.OfType<IStatefulCapability>()
+                          .Where(c => decided.GetValueOrDefault(c.Id) is var status && Grants(c.Id, tier, status)
+                                   && IsOn(c.Id, tier, status, switched.GetValueOrDefault(c.Id)?.Active))];
     }
 
-    private static async ValueTask<Dictionary<string, bool>> SwitchedAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation)
-        => await database.CapabilityActivations.AsNoTracking()
-                         .Where(a => a.LambdaId == lambdaId)
-                         .ToDictionaryAsync(a => a.Capability, a => a.Active, cancellation);
+    public async ValueTask RequireGrantedAsync(long lambdaId, string capability, CancellationToken cancellation = default)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
 
-    private static bool IsActive(IStatefulCapability capability, Dictionary<string, bool> switched)
-        => switched.TryGetValue(capability.Id, out var active) ? active : capability.EnabledByDefault;
+        var tier = await TierOfAsync(database, lambdaId, cancellation);
+
+        var decided = await database.CapabilityGrants.AsNoTracking().FirstOrDefaultAsync(g => g.LambdaId == lambdaId && g.Capability == capability, cancellation);
+
+        if (!Grants(capability, tier, decided?.Status))
+        {
+            throw LambdaException.Forbidden($"This lambda may not use '{capability}' now, so nothing new is kept in it: what it kept from before can still be read, exported and deleted. "
+                                          + Refusal(capability, tier, decided));
+        }
+    }
+
+    /// <summary>
+    /// The tier of a lambda, what was decided about its capabilities and how
+    /// it switched those keeping data.
+    /// </summary>
+    private static async ValueTask<(LambdaTier Tier, Dictionary<string, CapabilityGrantStatus?> Decided, Dictionary<string, CapabilityActivationEntity> Switched)>
+        ReadAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation)
+    {
+        var tier = await TierOfAsync(database, lambdaId, cancellation);
+
+        var decided = await database.CapabilityGrants.AsNoTracking()
+                                    .Where(g => g.LambdaId == lambdaId)
+                                    .ToDictionaryAsync(g => g.Capability, g => (CapabilityGrantStatus?)g.Status, cancellation);
+
+        var switched = await database.CapabilityActivations.AsNoTracking()
+                                     .Where(a => a.LambdaId == lambdaId)
+                                     .ToDictionaryAsync(a => a.Capability, cancellation);
+
+        return (tier, decided, switched);
+    }
+
+    /// <remarks>
+    /// One that is gone is read as of the tier with the least - it has
+    /// nothing to be granted any more.
+    /// </remarks>
+    private static async ValueTask<LambdaTier> TierOfAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation)
+        => await database.Lambdas.AsNoTracking().Where(l => l.Id == lambdaId).Select(l => (LambdaTier?)l.Tier).FirstOrDefaultAsync(cancellation) ?? LambdaTier.Sandbox;
+
+    #endregion
+
+    #region Reading for a lambda to be
 
     public BuildSettings SettingsFor(LambdaTier tier)
         => new(catalog.Installed.Where(c => RuleOf(c.Id, tier) == CapabilityRule.Allow).Select(c => c.Id),
@@ -199,7 +306,7 @@ public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases
 
             try
             {
-                await WriteAsync(saved, cancellation);
+                await WriteAsync(installed, saved, previous, cancellation);
             }
             catch
             {
@@ -215,7 +322,13 @@ public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases
         }
     }
 
-    private async ValueTask WriteAsync(TierRules rules, CancellationToken cancellation)
+    /// <summary>
+    /// Writes the rules, and with them what they change of the lambdas of
+    /// each tier: the requests a tier that comes to allow a capability
+    /// answers, and what a tier that no longer allows it had switched on as
+    /// it came.
+    /// </summary>
+    private async ValueTask WriteAsync(ICapability capability, TierRules rules, TierRules previous, CancellationToken cancellation)
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
@@ -235,8 +348,102 @@ public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases
             }
         }
 
+        var id = capability.Id;
+
+        var answering = TierPolicies.All.Where(t => Answers(previous.Rules[t], rules.Rules[t])).ToList();
+
+        var answered = answering.Count > 0
+            ? await database.CapabilityGrants.Where(g => g.Capability == id && g.Status == CapabilityGrantStatus.Requested && answering.Contains(g.Lambda!.Tier))
+                            .ToListAsync(cancellation)
+            : [];
+
+        database.CapabilityGrants.RemoveRange(answered);
+
+        var leaving = TierPolicies.All.Where(t => previous.Rules[t] == CapabilityRule.Allow && rules.Rules[t] != CapabilityRule.Allow).ToList();
+
+        // what nothing was decided about had it from its tier, and nobody
+        // switched it: switched on as it came, which it is kept as
+        var kept = capability is IStatefulCapability { EnabledByDefault: true } && leaving.Count > 0
+            ? await database.Lambdas.AsNoTracking()
+                            .Where(l => leaving.Contains(l.Tier)
+                                     && !database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Capability == id)
+                                     && !database.CapabilityActivations.Any(a => a.LambdaId == l.Id && a.Capability == id))
+                            .Select(l => l.Id)
+                            .ToListAsync(cancellation)
+            : [];
+
+        database.CapabilityActivations.AddRange(kept.Select(l => new CapabilityActivationEntity { LambdaId = l, Capability = id, Active = true }));
+
         await database.SaveChangesAsync(cancellation);
+
+        if (answered.Count > 0)
+        {
+            logger.LogInformation("Answered {Count} requests for capability {Capability} by the rule of tier {Tier}", answered.Count, id,
+                                  string.Join(", ", answering.Select(LambdaTierNames.Name)));
+        }
+
+        if (kept.Count > 0)
+        {
+            logger.LogInformation("Kept capability {Capability} switched on as it came for {Count} lambdas of tier {Tier}", id, kept.Count,
+                                  string.Join(", ", leaving.Select(LambdaTierNames.Name)));
+        }
     }
+
+    public async ValueTask<int> AnswerRequestsAsync(LambdaDbContext database, long lambdaId, LambdaTier from, LambdaTier to, CancellationToken cancellation = default)
+    {
+        var waiting = await database.CapabilityGrants.Where(g => g.LambdaId == lambdaId && g.Status == CapabilityGrantStatus.Requested)
+                                    .ToListAsync(cancellation);
+
+        var answered = waiting.Where(g => Answers(RuleOf(g.Capability, from), RuleOf(g.Capability, to))).ToList();
+
+        database.CapabilityGrants.RemoveRange(answered);
+
+        return answered.Count;
+    }
+
+    public async ValueTask KeepDefaultsAsync(LambdaEntity lambda, Func<string, CapabilityGrantStatus?, bool> grantedAfter, CancellationToken cancellation = default)
+    {
+        var defaults = catalog.Installed.OfType<IStatefulCapability>().Where(c => c.EnabledByDefault).ToList();
+
+        if (defaults.Count == 0)
+        {
+            return;
+        }
+
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        var (tier, decided, switched) = await ReadAsync(database, lambda.Id, cancellation);
+
+        var kept = defaults.Where(c => !switched.ContainsKey(c.Id)
+                                    && decided.GetValueOrDefault(c.Id) is var status
+                                    && Grants(c.Id, tier, status) && !grantedAfter(c.Id, status))
+                           .ToList();
+
+        if (kept.Count == 0)
+        {
+            return;
+        }
+
+        database.CapabilityActivations.AddRange(kept.Select(c => new CapabilityActivationEntity { LambdaId = lambda.Id, Capability = c.Id, Active = true }));
+
+        await database.SaveChangesAsync(cancellation);
+
+        foreach (var capability in kept)
+        {
+            logger.LogInformation("Kept capability {Capability} of lambda {Lambda} switched on as it came", capability.Id, lambda.PublicKey);
+        }
+    }
+
+    /// <summary>
+    /// Whether a tier whose rule was one and is the other now answers the
+    /// requests waiting for a capability there.
+    /// </summary>
+    /// <remarks>
+    /// Only where it comes to allow it. A request in a tier that allowed the
+    /// capability already is a lambda asking again after the operator
+    /// declined it (see <see cref="Grants"/>), which the operator answers.
+    /// </remarks>
+    private static bool Answers(CapabilityRule before, CapabilityRule after) => before != CapabilityRule.Allow && after == CapabilityRule.Allow;
 
     #endregion
 

@@ -1,5 +1,6 @@
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Settings;
@@ -12,7 +13,7 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// <summary>
 /// Resolves lambda identities, keys, tiers and ownership/editability checks.
 /// </summary>
-public sealed class LambdaLookup(IDbContextFactory<LambdaDbContext> databases, ILimitsService limits, EditorAddresses editors) : ILambdaLookup
+public sealed class LambdaLookup(IDbContextFactory<LambdaDbContext> databases, ILimitsService limits, ICapabilityRules capabilities, EditorAddresses editors) : ILambdaLookup
 {
 
     public async ValueTask<long> RequireEditableAsync(string privateKey, CancellationToken cancellation = default)
@@ -79,7 +80,7 @@ public sealed class LambdaLookup(IDbContextFactory<LambdaDbContext> databases, I
             return null;
         }
 
-        var enabled = await DataSwitches.IsEnabledAsync(database, lambdaId, DataKinds.Workspace, cancellation);
+        var enabled = await capabilities.IsOnAsync(database, lambdaId, DataKinds.WorkspaceId, cancellation);
 
         // the room the operator gave the lambda, where they did, as its database has it
         return lambda.DataBytes is { } own ? new WorkspaceLimits(own, enabled) : limits.WorkspaceOf(lambda.Tier, enabled);

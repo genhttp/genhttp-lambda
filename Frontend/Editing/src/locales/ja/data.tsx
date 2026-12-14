@@ -30,6 +30,7 @@ export const data: EditorMessages['data'] = {
   },
   readFailed: 'データを読み込めませんでした。',
   demo: '読み取り専用のデモデータです。',
+  kept: 'このlambdaはこれを使えなくなったため、新しく追加されることはありません。保存済みのものは、引き続き読み取り、ダウンロード、削除ができます。「機能」で無効にすると、すべて削除されます。',
   contents: 'ワークスペースのファイル',
   browse: 'ファイル',
   offBrowse: 'ワークスペースがオフのため、ファイルは保存されていません。',
@@ -39,6 +40,7 @@ export const data: EditorMessages['data'] = {
     contents: 'テーブル',
     copyContents: 'テスト用データのテーブル',
     written: 'アプリが書き込んだ内容です。行を開くと、修正または削除できます。',
+    writtenKept: 'アプリが書き込んだ内容です。行を開くと、内容を確認したり削除したりできます。',
     empty: 'テーブルはまだありません',
     emptyText: 'テーブルは、起動時にEvolveがmigrations/内のSQLマイグレーションを適用して作成します。作成されるとここに表示されます。',
     offTitle: 'データベースはオフです',
@@ -173,5 +175,6 @@ export const data: EditorMessages['data'] = {
     switchesOn: '保存すると、アプリでキーとパスワードが使えるようになります。',
     saved: (name) => `${name}を保存しました。アプリはすぐに使えるようになります。`,
     nothing: 'まだ何も保存されていません。',
+    kept: 'アプリはこれを使えなくなったため、ここに新しく保存されることはありません。以前に保存されたものは、引き続きあなたのものです。',
   },
 };

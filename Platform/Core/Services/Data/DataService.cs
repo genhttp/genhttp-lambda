@@ -3,13 +3,11 @@ using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
-using GenHTTP.Lambda.Api.Databases;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Features;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Secrets;
-using GenHTTP.Lambda.Services.Workspace;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -21,13 +19,13 @@ namespace GenHTTP.Lambda.Services.Data;
 /// measures what they hold.
 /// </summary>
 /// <remarks>
-/// The platform's own - the database, the workspace, the secrets - are
-/// measured against what the lambda's tier gives them; a capability of the
-/// host's says what it keeps itself, while it is on.
+/// Each capability says what it keeps and what it may keep, the platform's
+/// own - the database, the workspace, the secrets - as a capability of the
+/// host's does (<see cref="IStatefulCapability.UsageAsync"/>).
 /// </remarks>
-public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, ILambdaLookup meta, IWorkspaceService workspace,
-                                IFeatureService features, ISecretVault secrets, IDatabaseVault stores, IDatabaseProvider provider, IDeploymentService deployments,
-                                ICapabilityCatalog capabilities, ILogger<DataService> logger) : IDataService
+public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, ILambdaLookup meta, IFeatureService features, ISecretVault secrets,
+                                IDatabaseVault stores, IDeploymentService deployments, ICapabilityCatalog capabilities, ICapabilityRules rules,
+                                ILogger<DataService> logger) : IDataService
 {
 
     #region Functionality
@@ -40,7 +38,7 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
 
         var kept = capabilities.Installed.OfType<IStatefulCapability>().ToList();
 
-        var switches = await ReadAsync(id, kept, cancellation);
+        var switches = await ReadAsync(id, cancellation);
 
         var stores = new List<DataStoreInfo>();
 
@@ -53,7 +51,7 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
     }
 
     public async ValueTask<IReadOnlyDictionary<string, bool>> SwitchedOnAsync(long lambdaId, CancellationToken cancellation = default)
-        => (await ReadAsync(lambdaId, [.. capabilities.Installed.OfType<IStatefulCapability>()], cancellation)).ToDictionary(s => s.Key, s => s.Value.Enabled);
+        => (await ReadAsync(lambdaId, cancellation)).ToDictionary(s => s.Key, s => s.Value.Enabled);
 
     public async ValueTask<DataStoreInfo> GetAsync(string privateKey, string kind, CancellationToken cancellation = default)
     {
@@ -61,12 +59,12 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
 
         var id = await RequireIdAsync(privateKey, cancellation);
 
-        return await DescribeAsync(id, wanted, (await ReadAsync(id, [wanted], cancellation))[wanted.Id], null, cancellation);
+        return await DescribeAsync(id, wanted, (await ReadAsync(id, cancellation))[wanted.Id], null, cancellation);
     }
 
     public async ValueTask<bool> SwitchAsync(long lambdaId, IStatefulCapability capability, bool on, CancellationToken cancellation = default)
     {
-        if ((await ReadAsync(lambdaId, [capability], cancellation))[capability.Id].Enabled == on)
+        if ((await ReadAsync(lambdaId, cancellation))[capability.Id].Enabled == on)
         {
             return false;
         }
@@ -105,52 +103,24 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
     /// What a capability keeping data holds, in the figures every one can give.
     /// </summary>
     /// <param name="featureId">The feature whose copy is meant, or nothing for the lambda's own</param>
+    /// <remarks>
+    /// Asked while it is off too, for the room it would have: what it says it
+    /// keeps then is not counted, since switching it off deleted it.
+    /// </remarks>
     private async ValueTask<DataStoreInfo> DescribeAsync(long lambdaId, IStatefulCapability capability, DataSwitch state, long? featureId, CancellationToken cancellation)
     {
-        var id = capability.Id;
+        var usage = await UsageOfAsync(capability, new DataScope(lambdaId, featureId), cancellation);
 
-        switch (id)
-        {
-            case DataKinds.WorkspaceId:
-                {
-                    var listing = await workspace.ListAsync(lambdaId, featureId, cancellation);
+        var items = state.Enabled ? (int)Math.Clamp(usage?.Items ?? 0, 0, int.MaxValue) : 0;
 
-                    return new DataStoreInfo(id, state.Enabled, capability.EnabledByDefault, state.Changed, listing.Files.Count, listing.UsedBytes, listing.QuotaBytes);
-                }
-            case DataKinds.SecretsId:
-                {
-                    var count = await secrets.CountAsync(lambdaId, featureId, cancellation);
+        var used = state.Enabled ? usage?.Used ?? 0 : 0;
 
-                    return new DataStoreInfo(id, state.Enabled, capability.EnabledByDefault, state.Changed, count, 0, 0, SecretVault.MaxSecrets);
-                }
-            case DataKinds.DatabaseId:
-                {
-                    var room = await stores.RoomOfAsync(lambdaId, featureId, cancellation);
-
-                    if (!state.Enabled)
-                    {
-                        return new DataStoreInfo(id, false, capability.EnabledByDefault, state.Changed, 0, 0, room);
-                    }
-
-                    // what it holds is counted in tables, and its room as the
-                    // database takes it
-                    var tables = await CountTablesAsync(lambdaId, featureId, cancellation);
-
-                    return new DataStoreInfo(id, true, capability.EnabledByDefault, state.Changed, tables, await stores.SizeOfAsync(lambdaId, featureId, cancellation), room);
-                }
-            default:
-                {
-                    var usage = state.Enabled ? await UsageOfAsync(capability, new DataScope(lambdaId, featureId), cancellation) : null;
-
-                    return new DataStoreInfo(id, state.Enabled, capability.EnabledByDefault, state.Changed, (int)Math.Min(usage?.Items ?? 0, int.MaxValue),
-                                             usage?.Used ?? 0, 0);
-                }
-        }
+        return new DataStoreInfo(capability.Id, state.Enabled, capability.EnabledByDefault, state.Changed, items, used, usage?.Room ?? 0,
+                                 usage?.MaxItems is { } most ? (int)Math.Clamp(most, 0, int.MaxValue) : null);
     }
 
     /// <summary>
-    /// What a capability of the host's says it keeps, or nothing where it
-    /// cannot say.
+    /// What a capability says it keeps, or nothing where it cannot say.
     /// </summary>
     /// <remarks>
     /// Asked as the data of a lambda is listed - which is what its owner and
@@ -171,22 +141,6 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
         }
     }
 
-    /// <summary>
-    /// How many tables the app keeps in its database - Evolve's history of
-    /// its migrations among them, since it is a table the app made.
-    /// </summary>
-    private async ValueTask<int> CountTablesAsync(long lambdaId, long? featureId, CancellationToken cancellation)
-    {
-        await using var connection = await stores.OpenForReadingAsync(lambdaId, featureId, cancellation);
-
-        if (connection == null)
-        {
-            return 0;
-        }
-
-        return (await provider.TablesAsync(connection, cancellation)).Count(t => !t.View);
-    }
-
     #endregion
 
     #region Helpers
@@ -201,11 +155,11 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
     private async ValueTask<long> RequireIdAsync(string privateKey, CancellationToken cancellation)
         => await meta.GetIdAsync(privateKey, cancellation) ?? throw LambdaException.NotFound("This lambda does not exist (or has been deleted).");
 
-    private async ValueTask<IReadOnlyDictionary<string, DataSwitch>> ReadAsync(long lambdaId, IReadOnlyList<IStatefulCapability> kept, CancellationToken cancellation)
+    private async ValueTask<IReadOnlyDictionary<string, DataSwitch>> ReadAsync(long lambdaId, CancellationToken cancellation)
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
-        return await DataSwitches.ReadAsync(database, lambdaId, kept, cancellation);
+        return await rules.SwitchesAsync(database, lambdaId, cancellation);
     }
 
     /// <remarks>

@@ -216,8 +216,9 @@ public static class ProjectPacker
 
         // only what its code uses of the capabilities, and the database
         // where its copy is carried along
-        var exported = (capabilities ?? ExportedCapability.BuiltIn).Where(c => code.Any(f => c.IsUsedBy(f.Code))
-                                                                         || (c.Id == CapabilityIds.Database && database != null))
+        var names = CodeNames.Of([.. code.Select(f => f.Code)]);
+
+        var exported = (capabilities ?? ExportedCapability.BuiltIn).Where(c => c.IsUsedBy(names) || (c.Id == CapabilityIds.Database && database != null))
                                                                 .ToList();
 
         // what the code talks to its database with, and whether it migrates it

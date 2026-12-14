@@ -30,6 +30,7 @@ export const data: EditorMessages['data'] = {
   },
   readFailed: 'De data kon niet worden geladen.',
   demo: 'Alleen-lezen demodata.',
+  kept: 'Deze lambda mag dit niet meer gebruiken, dus er komt niets nieuws bij. Wat er al was opgeslagen kun je nog steeds lezen, downloaden en verwijderen. Als je het uitzet onder Mogelijkheden, wordt alles verwijderd.',
   contents: 'Workspacebestanden',
   browse: 'Bestanden',
   offBrowse: 'De workspace staat uit; er zijn geen bestanden opgeslagen.',
@@ -39,6 +40,7 @@ export const data: EditorMessages['data'] = {
     contents: 'Tabellen',
     copyContents: 'Tabellen in de testdata',
     written: 'Geschreven door je app. Open een rij om die te corrigeren of te verwijderen.',
+    writtenKept: 'Geschreven door je app. Open een rij om die te bekijken of te verwijderen.',
     empty: 'Nog geen tabellen',
     emptyText: 'Tabellen worden aangemaakt door SQL-migraties in migrations/ die Evolve bij het opstarten toepast. Zodra ze zijn aangemaakt, verschijnen ze hier.',
     offTitle: 'De database staat uit',
@@ -173,5 +175,6 @@ export const data: EditorMessages['data'] = {
     switchesOn: 'Door dit op te slaan schakel je sleutels en wachtwoorden voor je app in.',
     saved: (name) => `${name} opgeslagen. Je app kan het meteen gebruiken.`,
     nothing: 'Nog niets opgeslagen.',
+    kept: 'Je app kan dit niet meer gebruiken, dus er wordt hier niets nieuws meer opgeslagen. Wat eerder is opgeslagen, blijft van jou.',
   },
 };

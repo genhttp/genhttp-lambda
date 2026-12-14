@@ -145,8 +145,9 @@ jobs:
       - name: Restore
         run: dotnet restore GenHTTP.Lambda.slnx
 
+      # the projects a host of the released packages exports reference the contracts published with them, as the images' do
       - name: Build
-        run: dotnet build GenHTTP.Lambda.slnx --configuration Release --no-restore -p:ContinuousIntegrationBuild=true -p:Version=${{ steps.version.outputs.value }}
+        run: dotnet build GenHTTP.Lambda.slnx --configuration Release --no-restore -p:ContinuousIntegrationBuild=true -p:Version=${{ steps.version.outputs.value }} -p:LambdaContractsPublished=true
 
       - name: Pack
         run: dotnet pack GenHTTP.Lambda.slnx --configuration Release --no-build --output ./artifacts -p:Version=${{ steps.version.outputs.value }}

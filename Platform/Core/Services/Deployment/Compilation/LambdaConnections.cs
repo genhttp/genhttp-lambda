@@ -1,6 +1,6 @@
 using System.Reflection;
 
-using GenHTTP.Lambda.Infrastructure;
+using GenHTTP.Lambda.Api.Capabilities;
 
 namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 

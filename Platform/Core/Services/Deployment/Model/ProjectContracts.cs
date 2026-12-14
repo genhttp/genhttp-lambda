@@ -12,9 +12,10 @@ namespace GenHTTP.Lambda.Services.Deployment.Model;
 /// <remarks>
 /// <para>
 /// The package where it is on NuGet at the version of this build, which is
-/// the case for a release only: its images are built with the contracts
-/// published (<c>-p:LambdaContractsPublished=true</c>, which only the release
-/// sets). Every other build - main, a pull request, somebody's checkout -
+/// the case for a release only: its images and its packages are built with
+/// the contracts published (<c>-p:LambdaContractsPublished=true</c>, which
+/// only the release sets), so a host of its own exports as the images do.
+/// Every other build - main, a pull request, somebody's checkout -
 /// writes the very same files into <c>Platform/Contracts/</c>, taken from the
 /// assembly, so the project opens without a package that may not exist.
 /// </para>

@@ -18,7 +18,7 @@ internal static class BuiltInExports
 {
 
     internal static CapabilityExport Database => new(
-        [new CapabilityPackage(ProjectPacker.SqlitePackage, ProjectPacker.SqliteVersion, LocalOnly: true)],
+        [new CapabilityPackage(ProjectPacker.SqlitePackage, ProjectPacker.SqliteVersion)],
         [new CapabilityFile("LocalDatabase.cs", ExportTemplates.Read("LocalDatabase.cs"))],
         "new LocalDatabase(Path.Combine(\"database\", \"database.db\"))"
     );

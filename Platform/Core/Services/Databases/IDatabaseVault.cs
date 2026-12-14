@@ -75,18 +75,6 @@ public interface IDatabaseVault
     /// </summary>
     ValueTask<long> RoomOfAsync(long lambdaId, long? featureId, CancellationToken cancellation = default);
 
-    /// <summary>
-    /// What a compiled lambda reads the room of its data with - its database
-    /// and its workspace together, as the operator gave it or its tier allows
-    /// it now.
-    /// </summary>
-    Func<CancellationToken, ValueTask<long>> DataRoomFor(long lambdaId, long? featureId);
-
-    /// <summary>
-    /// The tier of a lambda, as the connections to its database read it:
-    /// from memory, read again once anything about the lambda was switched.
-    /// </summary>
-    ValueTask<LambdaTier> TierOfAsync(long lambdaId);
 
     /// <summary>
     /// Writes the database of a lambda into a SQLite file of its own, whole,

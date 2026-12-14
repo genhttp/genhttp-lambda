@@ -299,7 +299,11 @@ public sealed class CloneTests
 
     #region Helpers
 
-    private static async Task<(string, int, string)> BuildAsync(string demo, string directory)
+    /// <summary>
+    /// Builds a project as its owner would, from the directory it is in.
+    /// </summary>
+    /// <returns>What it was, how dotnet ended and what it said</returns>
+    internal static async Task<(string, int, string)> BuildAsync(string demo, string directory)
     {
         var start = new ProcessStartInfo("dotnet", "build -c Release -nologo -clp:ErrorsOnly")
         {

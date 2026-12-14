@@ -6,7 +6,7 @@ using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Services.Capabilities;
-using GenHTTP.Lambda.Services.Databases;
+using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Settings;
@@ -27,7 +27,7 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// What each change does reach is what serves the lambda - the hosts
 /// answered, and the limits its database is opened with.
 /// </remarks>
-public sealed class LambdaHosting(IDbContextFactory<LambdaDbContext> databases, LambdaDescriber describer, IDatabaseVault databaseVault,
+public sealed class LambdaHosting(IDbContextFactory<LambdaDbContext> databases, LambdaDescriber describer, IDataAllowance allowance,
                                   IDomainRegistry domains, ILimitsService limits, ICapabilityRules capabilities, LambdaOptions options, ILogger<LambdaHosting> logger)
     : ILambdaHosting
 {
@@ -194,8 +194,11 @@ public sealed class LambdaHosting(IDbContextFactory<LambdaDbContext> databases, 
     /// would make it grow - and its domain is served or not. Moved to a tier
     /// that takes unused lambdas offline, it is measured from now on: what came
     /// before, when nothing would have taken it offline, does not count.
-    /// Whether it connects is compiled in, so where the new tier's default
-    /// changes that, it is built again on its next request.
+    /// What it may use is compiled in, so where the new tier allows other
+    /// capabilities, it is built again on its next request. The requests it
+    /// waits on that the new tier answers are taken back; what it has switched
+    /// on as it came and may no longer use is kept switched on, its owner's
+    /// to delete.
     /// </remarks>
     public async ValueTask<LambdaInfo> ChangeTierAsync(string privateKey, LambdaTier tier, CancellationToken cancellation = default)
     {
@@ -226,23 +229,28 @@ public sealed class LambdaHosting(IDbContextFactory<LambdaDbContext> databases, 
             var previous = lambda.Tier;
             var now = DateTime.UtcNow;
 
+            await capabilities.KeepDefaultsAsync(lambda, (c, status) => capabilities.Grants(c, tier, status), cancellation);
+
             lambda.Tier = tier;
             lambda.TierChanged = now;
             lambda.Modified = now;
 
             // a request that waits for what the new tier allows has nothing
             // left to wait for (see ICapabilityRules.Grants)
-            var waiting = await database.CapabilityGrants.Where(g => g.LambdaId == lambda.Id && g.Status == CapabilityGrantStatus.Requested)
-                                        .ToListAsync(cancellation);
-
-            database.CapabilityGrants.RemoveRange(waiting.Where(g => capabilities.RuleOf(g.Capability, tier) == CapabilityRule.Allow));
+            var answered = await capabilities.AnswerRequestsAsync(database, lambda.Id, previous, tier, cancellation);
 
             await database.SaveChangesAsync(cancellation);
+
+            if (answered > 0)
+            {
+                logger.LogInformation("Answered {Count} capability requests of lambda {Lambda} by the rules of tier {Tier}", answered, lambda.PublicKey,
+                                      LambdaTierNames.Name(tier));
+            }
 
             // how large its database may grow, and how much its workspace
             // may write, is its tier's to say, from the next connection and
             // the next write on
-            databaseVault.Invalidate(lambda.Id);
+            allowance.Invalidate(lambda.Id);
 
             // a domain is served or not by the tier, so the tier moving can
             // take one on or off the air without the domain itself changing
@@ -279,7 +287,7 @@ public sealed class LambdaHosting(IDbContextFactory<LambdaDbContext> databases, 
             await database.SaveChangesAsync(cancellation);
 
             // from the next connection and the next write on, as a tier moving
-            databaseVault.Invalidate(lambda.Id);
+            allowance.Invalidate(lambda.Id);
 
             logger.LogInformation("Changed data limit of lambda {Lambda} #{LambdaId} to {Bytes}", lambda.PublicKey, lambda.Id,
                                   bytes?.ToString(CultureInfo.InvariantCulture) ?? "(its tier's)");

@@ -38,6 +38,7 @@ export const data = {
   }>,
   readFailed: 'Could not load data.',
   demo: 'Read-only demo data.',
+  kept: 'This lambda may no longer use this, so nothing new is added. What it kept is still yours to read, download and delete. Switching it off under Capabilities deletes all of it.',
   contents: 'Workspace files',
   browse: 'Files',
   offBrowse: 'Workspace is off; no files are stored.',
@@ -48,6 +49,7 @@ export const data = {
     contents: 'Tables',
     copyContents: 'Tables in test data',
     written: 'Written by your app. Open a row to correct or delete it.',
+    writtenKept: 'Written by your app. Open a row to look at it or delete it.',
     empty: 'No tables yet',
     emptyText: 'Tables are created by SQL migrations in migrations/ applied by Evolve on startup. Once created, they appear here.',
     offTitle: 'Database is off',
@@ -190,5 +192,6 @@ export const data = {
     switchesOn: 'Saving this enables keys and passwords for your app.',
     saved: (name: string) => `${name} saved. Your app can use it right away.`,
     nothing: 'Nothing saved yet.',
+    kept: 'Your app can no longer use this, so it saves nothing new here. What it saved before is still yours.',
   },
 };

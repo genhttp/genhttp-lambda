@@ -30,6 +30,7 @@ export const data: EditorMessages['data'] = {
   },
   readFailed: 'Veriler yüklenemedi.',
   demo: 'Salt okunur demo verileri.',
+  kept: 'Bu lambda artık bunu kullanamaz, bu yüzden yeni bir şey eklenmez. Kaydettikleri hâlâ sizindir: okuyabilir, indirebilir ve silebilirsiniz. Yetenekler bölümünden kapatırsanız hepsi silinir.',
   contents: 'Çalışma alanı dosyaları',
   browse: 'Dosyalar',
   offBrowse: 'Çalışma alanı kapalı; depolanan dosya yok.',
@@ -39,6 +40,7 @@ export const data: EditorMessages['data'] = {
     contents: 'Tablolar',
     copyContents: 'Test verilerindeki tablolar',
     written: 'Uygulamanız tarafından yazıldı. Düzeltmek veya silmek için bir satırı açın.',
+    writtenKept: 'Uygulamanız tarafından yazıldı. İncelemek veya silmek için bir satırı açın.',
     empty: 'Henüz tablo yok',
     emptyText: 'Tablolar, başlangıçta Evolve tarafından uygulanan migrations/ içindeki SQL migration’larıyla oluşturulur. Oluşturulduklarında burada görünürler.',
     offTitle: 'Veritabanı kapalı',
@@ -174,5 +176,6 @@ export const data: EditorMessages['data'] = {
     switchesOn: 'Bunu kaydetmek, uygulamanız için anahtarlar ve parolaları etkinleştirir.',
     saved: (name) => `${name} kaydedildi. Uygulamanız bunu hemen kullanabilir.`,
     nothing: 'Henüz bir şey kaydedilmedi.',
+    kept: 'Uygulamanız artık bunu kullanamaz, bu yüzden burada yeni bir şey kaydetmez. Daha önce kaydettikleri hâlâ sizindir.',
   },
 };

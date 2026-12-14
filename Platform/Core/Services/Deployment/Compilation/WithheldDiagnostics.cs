@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Reflection;
 
 using GenHTTP.Lambda.Api.Capabilities;
+using GenHTTP.Lambda.Capabilities;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -57,8 +58,21 @@ internal static class WithheldDiagnostics
             return Describe(name.Full, space);
         }
 
-        return gate.Withheld.FirstOrDefault(c => c.Compilation.Assemblies.Any(a => Exports(a, name.Simple))) is { } type ? Describe(name.Simple, type) : null;
+        return gate.Withheld.FirstOrDefault(c => AssembliesOf(c).Any(a => Exports(a, name.Simple))) is { } type ? Describe(name.Simple, type) : null;
     }
+
+    /// <summary>
+    /// The assemblies a capability is compiled with: those it names, and the
+    /// one of its contract - which the gate hands along with them.
+    /// </summary>
+    /// <remarks>
+    /// But for the contracts of the platform's own, which every lambda is
+    /// handed with its resources: a type of theirs is never what is missing.
+    /// </remarks>
+    private static IEnumerable<Assembly> AssembliesOf(ICapability capability)
+        => capability.Compilation.Assemblies.Concat(capability.Compilation.Binding is { } binding ? [binding.ContractType.Assembly] : [])
+                     .Where(a => a != typeof(ILambdaResources).Assembly)
+                     .Distinct();
 
     /// <summary>
     /// What a lambda is told about a name of a capability it may not use.

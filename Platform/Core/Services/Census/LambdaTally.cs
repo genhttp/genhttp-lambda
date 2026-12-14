@@ -61,12 +61,12 @@ public sealed class LambdaTally(IDbContextFactory<LambdaDbContext> databases, IL
                                       .Select(s => new { s.LambdaId, Kind = s.Capability, Enabled = s.Active })
                                       .ToListAsync(cancellation))
                        .Where(s => ids.Contains(s.LambdaId))
-                       .ToList();
+                       .ToDictionary(s => (s.LambdaId, s.Kind), s => s.Enabled);
 
-        // as their owners switched it, or as the kind comes where they never did
-        int Keeping(DataKind kind) => kind.Default
-            ? ids.Count - switched.Count(s => s.Kind == kind.Id && !s.Enabled)
-            : switched.Count(s => s.Kind == kind.Id && s.Enabled);
+        // as their owners switched it, or as the kind comes where they never
+        // did - and may use it
+        int Keeping(DataKind kind)
+            => lambdas.Count(l => capabilities.IsOn(kind.Id, l.Tier, StatusOf(l, kind.Id), switched.TryGetValue((l.Id, kind.Id), out var on) ? on : null));
 
         int Among(IEnumerable<long> owners) => owners.Distinct().Count(ids.Contains);
 
@@ -158,7 +158,7 @@ public sealed class LambdaTally(IDbContextFactory<LambdaDbContext> databases, IL
             requests.Min(g => (DateTime?)g.Changed),
             options,
             [.. catalog.Installed.Select(c => Count(c, lambdas, decided.ToDictionary(d => d.Key, d => d.Value.Status),
-                                                    switched.ToDictionary(s => (s.LambdaId, s.Kind), s => s.Enabled)))]
+                                                    switched))]
         );
     }
 

@@ -31,6 +31,13 @@ internal sealed record CapabilityGate(IReadOnlyList<LambdaMember> Members, IRead
     #region Functionality
 
     /// <summary>
+    /// A gate that hands nothing of a capability and takes nothing away: the
+    /// resources alone, and what every lambda is compiled against.
+    /// </summary>
+    internal static CapabilityGate Nothing { get; } = new([new(LambdaSurface.Resources, typeof(ILambdaResources))], [], [],
+                                                          new HashSet<string>(StringComparer.OrdinalIgnoreCase), [], false);
+
+    /// <summary>
     /// The gate of a lambda with these settings among these capabilities.
     /// </summary>
     internal static CapabilityGate Of(IReadOnlyList<ICapability> installed, BuildSettings settings)

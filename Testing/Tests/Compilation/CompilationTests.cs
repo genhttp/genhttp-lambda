@@ -43,6 +43,19 @@ public sealed class CompilationTests
         ("var p = Path.GetTempPath(); return Content.From(Resource.FromString(p));", "a banned type written bare")
     ];
 
+    /// <summary>
+    /// What the process has that a lambda is not handed, named by its
+    /// namespace - every one an assembly the process resolves.
+    /// </summary>
+    private static readonly (string Name, string What)[] NotHanded =
+    [
+        ("Microsoft.VisualStudio.TestTools.UnitTesting.Assert", "the test framework the process runs"),
+        ("UglyToad.PdfPig.PdfDocument", "a library the platform reads documents with"),
+        ("MaxMind.Db.Reader", "a library the platform places visitors with"),
+        ("Microsoft.AspNetCore.Builder.WebApplication", "the shared framework of ASP.NET Core, which a host serving on Kestrel has"),
+        ("Acme.Orders.IOrders", "the contract of a capability this platform does not install")
+    ];
+
     [TestMethod]
     public async Task WhatASnippetMayDoIsDecidedAsItCompiles()
     {
@@ -95,6 +108,26 @@ public sealed class CompilationTests
             Assert.IsFalse(outcome.Success, $"a lambda must not reach for {because}");
             Assert.IsNotEmpty(outcome.Diagnostics, because);
         }
+
+        // what is handed is listed, not what is kept back: whatever else the
+        // process has is not there to be named, and the compiler says so
+        foreach (var (name, what) in NotHanded)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet($"{name}? unused = null;\nreturn Inline.Create();"));
+
+            Assert.IsFalse(outcome.Success, $"a lambda is not handed {what}");
+            Assert.IsTrue(outcome.Diagnostics.Any(d => d.Message.Contains("does not exist in the namespace", StringComparison.Ordinal)
+                                                    || d.Message.Contains("could not be found", StringComparison.Ordinal)),
+                          $"{what}: not there to be named - " + string.Join("; ", outcome.Diagnostics.Select(d => d.Message)));
+        }
+
+        // while what lambdas build with is, with what it needs in turn
+        await CompilesAsync(fixture, """
+            var shape = System.Text.Json.JsonSerializer.Serialize(new { Answer = 42 });
+            var parsed = Newtonsoft.Json.Linq.JObject.Parse(shape);
+
+            return Inline.Create().Get(() => parsed.ToString());
+            """);
 
         // the guard reads what was written rather than what it means, and a
         // handler has every reason to ask a request for its path

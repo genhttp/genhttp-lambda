@@ -79,8 +79,11 @@ public sealed class SecretsCapability(ISecretVault vault, ISecretProvider provid
 
     public ValueTask DeleteAllAsync(long lambdaId, CancellationToken cancellation = default) => vault.ClearAsync(lambdaId, cancellation);
 
+    /// <remarks>
+    /// Counted, not measured: a secret takes no room of the lambda's data.
+    /// </remarks>
     public async ValueTask<CapabilityUsage> UsageAsync(DataScope scope, CancellationToken cancellation = default)
-        => new(0, await vault.CountAsync(scope.LambdaId, scope.FeatureId, cancellation));
+        => new(0, await vault.CountAsync(scope.LambdaId, scope.FeatureId, cancellation), MaxItems: SecretVault.MaxSecrets);
 
     #endregion
 

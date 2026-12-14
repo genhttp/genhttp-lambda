@@ -130,7 +130,7 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
 
             if (!rules.Grants(installed.Id, lambda.Tier, decided?.Status))
             {
-                throw LambdaException.Forbidden(NotGranted(installed, lambda.Tier, decided));
+                throw LambdaException.Forbidden(rules.Refusal(installed.Id, lambda.Tier, decided));
             }
         }
 
@@ -170,7 +170,7 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
         var installed = Require(capability);
 
         var said = VersionInput.Tidy(purpose?.Replace("\r\n", "\n"), ICapabilityService.MaxPurpose)
-                ?? throw LambdaException.Invalid($"Say what the lambda needs '{installed.Id}' for{Hint(installed)}. The operator decides on that.");
+                ?? throw LambdaException.Invalid($"Say what the lambda needs '{installed.Id}' for{CapabilityRefusals.Hint(installed)}. The operator decides on that.");
 
         // refuses a demo and a blocked lambda, and notes where the change came from
         var id = await lambdas.RequireEditableAsync(privateKey, cancellation);
@@ -186,7 +186,8 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
             {
                 if (rules.RuleOf(installed.Id, lambda.Tier) == CapabilityRule.Deny)
                 {
-                    throw LambdaException.Forbidden($"'{installed.Id}' is not offered to lambdas of the tier {LambdaTierNames.Name(lambda.Tier)} here, and cannot be asked for.{Elsewhere(installed, lambda.Tier)}");
+                    throw LambdaException.Forbidden($"'{installed.Id}' is not offered to lambdas of the tier {LambdaTierNames.Name(lambda.Tier)} here, and cannot be asked for."
+                                                  + CapabilityRefusals.Elsewhere(rules.OfferedIn(installed.Id, lambda.Tier)));
                 }
 
                 if (decided == null)
@@ -232,6 +233,14 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
             if (decided?.Status is CapabilityGrantStatus.Requested or CapabilityGrantStatus.Allowed)
             {
                 var previous = decided.Status;
+
+                if (previous == CapabilityGrantStatus.Allowed)
+                {
+                    // what it has as it came is kept, where its tier does not give it to it
+                    var tier = lambda.Tier;
+
+                    await rules.KeepDefaultsAsync(lambda, (c, _) => c != installed.Id || rules.RuleOf(c, tier) == CapabilityRule.Allow, cancellation);
+                }
 
                 database.CapabilityGrants.Remove(decided);
 
@@ -312,37 +321,11 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
                 _ => rule == CapabilityRule.Ask ? CapabilityState.Requestable : CapabilityState.Unavailable
             };
 
-        IReadOnlyList<LambdaTier> elsewhere = state == CapabilityState.Unavailable ? OfferedIn(capability, tier) : [];
+        IReadOnlyList<LambdaTier> elsewhere = state == CapabilityState.Unavailable ? rules.OfferedIn(capability.Id, tier) : [];
 
         return new CapabilityStanding(capability.Id, capability.Info, state, rule, stateful, stateful ? on : null, kept, status, decided?.Changed, decided?.Purpose,
                                       decided?.Note, elsewhere, uses);
     }
-
-    /// <summary>
-    /// The tiers whose lambdas may use a capability or ask for it, but the given one.
-    /// </summary>
-    private List<LambdaTier> OfferedIn(ICapability capability, LambdaTier but)
-        => [.. limits.TiersWhere(p => !p.ReadOnly).Where(t => t != but && rules.RuleOf(capability.Id, t) != CapabilityRule.Deny)];
-
-    /// <summary>
-    /// What a lambda that may not use a capability is told, asking to switch it on.
-    /// </summary>
-    private string NotGranted(ICapability capability, LambdaTier tier, CapabilityGrantEntity? decided) => decided?.Status switch
-    {
-        CapabilityGrantStatus.Requested => $"'{capability.Id}' was asked for and waits for the operator: switch it on once it is allowed.",
-        CapabilityGrantStatus.Declined => $"The operator declined '{capability.Id}' for this lambda{(decided.Note is { } note ? $": {note}" : ".")} Its owner may ask again with request_capability.",
-        _ when rules.RuleOf(capability.Id, tier) == CapabilityRule.Ask
-            => $"'{capability.Id}' needs the operator's permission in the tier {LambdaTierNames.Name(tier)}: ask with request_capability, saying what it is for{Hint(capability)}.",
-        _ => $"'{capability.Id}' is not offered to lambdas of the tier {LambdaTierNames.Name(tier)} here.{Elsewhere(capability, tier)}"
-    };
-
-    /// <summary>
-    /// Which other tiers have a capability, as a sentence - or nothing where none does.
-    /// </summary>
-    private string Elsewhere(ICapability capability, LambdaTier tier)
-        => OfferedIn(capability, tier) is { Count: > 0 } tiers
-            ? $" Lambdas of the tier {string.Join(" or ", tiers.Select(LambdaTierNames.Name))} may have it, which the operator assigns."
-            : string.Empty;
 
     /// <summary>
     /// A capability as the installation offers it.
@@ -410,6 +393,12 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
         }
 
         var said = VersionInput.Tidy(note?.Replace("\r\n", "\n"), ICapabilityService.MaxNote);
+
+        if (!allow)
+        {
+            // what it has as it came stays switched on, its owner's to delete
+            await rules.KeepDefaultsAsync(lambda, (c, _) => c != installed.Id, cancellation);
+        }
 
         if (decided == null)
         {
@@ -518,9 +507,6 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
 
     private static Task<CapabilityGrantEntity?> DecidedAsync(LambdaDbContext database, long lambdaId, string capability, CancellationToken cancellation)
         => database.CapabilityGrants.AsNoTracking().FirstOrDefaultAsync(g => g.LambdaId == lambdaId && g.Capability == capability, cancellation);
-
-    private static string Hint(ICapability capability)
-        => capability.Info.RequestHint is { Length: > 0 } hint ? $" - {char.ToLowerInvariant(hint[0])}{hint[1..].TrimEnd('.')}" : string.Empty;
 
     #endregion
 

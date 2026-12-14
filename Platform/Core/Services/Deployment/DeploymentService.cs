@@ -127,6 +127,8 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
         }
     }
 
+    public CodeSurface SurfaceOf(BuildSettings settings) => CodeSurface.Of(CapabilityGate.Of(Capabilities.Installed, settings), Provider.Binding);
+
     public ValueTask<CompilationOutcome> ActivateAsync(long lambdaId, int version, BuildSettings settings, CancellationToken cancellation = default)
         => ActivateAsync(new Slot(lambdaId, null), version, settings, () => Storage.Read(lambdaId, version), cancellation);
 
@@ -370,7 +372,8 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
     private async ValueTask<IHandler> ResolveAsync(Slot slot, int stamp, BuildSettings settings, Func<IReadOnlyList<VersionFile>?> read,
                                                    CancellationToken cancellation)
     {
-        if (_deployed.TryGetValue(slot, out var existing) && existing.Stamp == stamp && existing.Settings == settings)
+        // what serves already, as the turn would find it (see IsDeployed)
+        if (_deployed.TryGetValue(slot, out var existing) && existing.Stamp == stamp && existing.Settings.Covers(settings))
         {
             return existing.Handler;
         }

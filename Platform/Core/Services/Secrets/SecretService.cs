@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 
 using GenHTTP.Lambda.Data;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Features;
@@ -13,7 +14,7 @@ using Microsoft.Extensions.Logging;
 namespace GenHTTP.Lambda.Services.Secrets;
 
 public sealed class SecretService(IDbContextFactory<LambdaDbContext> databases, ILambdaLookup meta, IFeatureService features, IStorageService storage,
-                                  SecretVault vault, ILogger<SecretService> logger) : ISecretService
+                                  SecretVault vault, ICapabilityRules capabilities, ILogger<SecretService> logger) : ISecretService
 {
 
     private readonly ConcurrentDictionary<(long LambdaId, int Version), IReadOnlyList<(string Name, bool Checked)>> _reads = [];
@@ -43,6 +44,10 @@ public sealed class SecretService(IDbContextFactory<LambdaDbContext> databases, 
     public async ValueTask<SecretInfo> SetAsync(string privateKey, string name, string value, string? feature = null, CancellationToken cancellation = default)
     {
         var (lambdaId, featureId) = await ResolveAsync(privateKey, feature, true, cancellation);
+
+        // nothing new where the lambda may not read it - what it kept is
+        // still listed and deleted
+        await capabilities.RequireGrantedAsync(lambdaId, DataKinds.SecretsId, cancellation);
 
         if (!await EnabledAsync(lambdaId, cancellation))
         {
@@ -113,7 +118,7 @@ public sealed class SecretService(IDbContextFactory<LambdaDbContext> databases, 
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
-        return await DataSwitches.IsEnabledAsync(database, lambdaId, DataKinds.Secrets, cancellation);
+        return await capabilities.IsOnAsync(database, lambdaId, DataKinds.SecretsId, cancellation);
     }
 
     /// <summary>

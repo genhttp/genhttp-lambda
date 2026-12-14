@@ -1,4 +1,5 @@
 using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Capabilities;
 using GenHTTP.Lambda.Infrastructure;
 

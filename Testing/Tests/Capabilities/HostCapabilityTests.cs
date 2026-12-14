@@ -27,7 +27,11 @@ namespace GenHTTP.Lambda.Tests.Capabilities;
 public sealed class HostCapabilityTests
 {
 
-    private const string Counting = "return Inline.Create().Get(async () => OrderFormat.Of(await Orders.CountAsync()));";
+    /// <summary>
+    /// A lambda that shows the orders of the shop - in an interpolated string,
+    /// which is where code names what it shows most often.
+    /// </summary>
+    private const string Counting = "return Inline.Create().Get(async () => $\"{OrderFormat.Of(await Orders.CountAsync())}\");";
 
     [TestMethod]
     public async Task AHostsCapabilityServesOnlyTheLambdasTheOperatorLetsUseIt()
@@ -67,6 +71,10 @@ public sealed class HostCapabilityTests
 
         await APushIsCheckedAgainstWhatTheLambdaMayUseAsync(fixture, lambda);
 
+        await WhatComesSwitchedOnIsNotHadWhereItIsDeniedAsync(fixture, orders, lambda, id);
+
+        Assert.IsEmpty(await CompletedAsync(fixture, lambda.PrivateKey), "the editor offers nothing of what the lambda may not use");
+
         // allowed in its tier: the same version compiles, bound to the system
         await fixture.Rules.SaveAsync(OrdersCapability.Key, new Dictionary<LambdaTier, CapabilityRule> { [LambdaTier.Sandbox] = CapabilityRule.Allow });
 
@@ -75,6 +83,8 @@ public sealed class HostCapabilityTests
         Assert.IsTrue(deployed.Success, "compiles once it may: " + string.Join("; ", deployed.Diagnostics.Select(d => d.Message)));
 
         Assert.AreEqual("3 orders", await ServedAsync(fixture, lambda.PublicKey), "the lambda reaches the system through the member it was handed");
+
+        Assert.Contains("CountAsync", await CompletedAsync(fixture, lambda.PrivateKey), "and the editor completes it, as the code compiles");
 
         orders.Count = 5;
 
@@ -94,6 +104,11 @@ public sealed class HostCapabilityTests
         }
 
         Assert.IsFalse(orders.Calls.Any(c => c.StartsWith("deactivate") || c.StartsWith("delete all")), "taking it away deletes nothing: " + string.Join(", ", orders.Calls));
+
+        var kept = await StoreAsync(fixture, lambda.PrivateKey);
+
+        Assert.IsTrue(kept.Enabled, "what it had as it came stays switched on, its owner's to delete");
+        Assert.AreEqual(5, kept.Items, "counted as the system counts it");
 
         // gone: what the system kept for the lambda goes with it
         using (var deleted = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}"))
@@ -116,7 +131,9 @@ public sealed class HostCapabilityTests
 
         string asking, having;
 
-        await using (var first = await LambdaFixture.CreateWithCapabilityAsync(new OrdersCapability(enabledByDefault: false), o => LambdaFixture.WithPanel(o) with { DataDirectory = directory }))
+        var orders = new OrdersCapability(enabledByDefault: false);
+
+        await using (var first = await LambdaFixture.CreateWithCapabilityAsync(orders, o => LambdaFixture.WithPanel(o) with { DataDirectory = directory }))
         {
             await SucceedsAsync(await first.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/capabilities/orders", new AdminCapabilityRules(new() { ["Sandbox"] = "Ask" })));
 
@@ -128,7 +145,12 @@ public sealed class HostCapabilityTests
             await SucceedsAsync(await first.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{having}/capabilities/orders"));
 
             await first.DeployAsync(having, Counting);
+
+            Assert.AreEqual("3 orders", await ServedAsync(first, "having"), "bound to the system while the platform runs");
         }
+
+        Assert.IsTrue(orders.Calls.Any(c => c.StartsWith("sever ", StringComparison.Ordinal)),
+                      "what the lambda was handed of the host's is severed as its platform is gone: " + string.Join(", ", orders.Calls));
 
         SqliteConnection.ClearAllPools();
 
@@ -174,6 +196,55 @@ public sealed class HostCapabilityTests
         Assert.AreEqual(0, JsonNode.Parse(report)!["capabilities"]!["custom"]!["installed"]!.GetValue<int>(), "the report counts what is installed");
     }
 
+    /// <summary>
+    /// A capability lambdas reach through no member of their own - a library
+    /// the host hands them - is used where the code names one of its types,
+    /// though it never writes its namespace: said so to the owner, and
+    /// carried by the export, which builds on its own. A comment naming it is
+    /// not a use.
+    /// </summary>
+    [TestMethod]
+    public async Task ACapabilityTheCodeReachesOnlyThroughItsTypesTravelsWithTheProject()
+    {
+        await using var fixture = await LambdaFixture.CreateWithCapabilityAsync(new OrdersCapability(bound: false));
+
+        await fixture.Rules.SaveAsync(OrdersCapability.Key, new Dictionary<LambdaTier, CapabilityRule> { [LambdaTier.Sandbox] = CapabilityRule.Allow });
+
+        var lambda = await fixture.CreateLambdaAsync("formats");
+
+        // the version a comment names it in
+        var mentioned = await DeployAsync(fixture, lambda.PrivateKey, "// OrderFormat says how many orders there are, elsewhere\nreturn Inline.Create().Get(() => \"none\");");
+
+        Assert.IsTrue(mentioned.Success, string.Join("; ", mentioned.Diagnostics.Select(d => d.Message)));
+
+        Assert.IsFalse(await UsesAsync(fixture, lambda.PrivateKey), "a comment naming one of its types is no use of it");
+
+        Assert.IsFalse((await ExportAsync(fixture, lambda)).Any(e => e.EndsWith("/OrderFormat.cs", StringComparison.Ordinal)), "nor carried by the project");
+
+        // the version that uses it, through the namespace every file imports
+        var used = await DeployAsync(fixture, lambda.PrivateKey, "return Inline.Create().Get(() => $\"{OrderFormat.Of(3)}\");");
+
+        Assert.IsTrue(used.Success, string.Join("; ", used.Diagnostics.Select(d => d.Message)));
+
+        Assert.AreEqual("3 orders", await ServedAsync(fixture, lambda.PublicKey));
+
+        Assert.IsTrue(await UsesAsync(fixture, lambda.PrivateKey), "a type of its own named by itself is a use of it");
+
+        var directory = Path.Combine(Path.GetTempPath(), "genhttp-lambda-tests", $"export-{Guid.NewGuid():n}");
+
+        var names = await ExportAsync(fixture, lambda, directory);
+
+        Assert.Contains($"{lambda.PublicKey}/Platform/Capabilities/Orders/OrderFormat.cs", names, "the project carries the library");
+
+        var usings = await File.ReadAllTextAsync(Path.Combine(directory, lambda.PublicKey, "Platform", "Usings.cs"));
+
+        Assert.Contains("global using Acme.Orders.Formatting;", usings, "and imports its namespace, as the platform did");
+
+        var (_, exit, said) = await CloneTests.BuildAsync(lambda.PublicKey, Path.Combine(directory, lambda.PublicKey));
+
+        Assert.AreEqual(0, exit, "the project builds on its own: " + said);
+    }
+
     #region Scenarios
 
     /// <summary>
@@ -196,6 +267,32 @@ public sealed class HostCapabilityTests
 
         Assert.AreNotEqual(0, pushed.ExitCode, "a push that uses what the lambda may not is refused");
         Assert.Contains("'orders'", pushed.Said, "saying which capability it would need");
+    }
+
+    /// <summary>
+    /// One that comes switched on is not had by a lambda that may not use it:
+    /// not listed as on, not counted, and not copied for its drafts.
+    /// </summary>
+    private static async Task WhatComesSwitchedOnIsNotHadWhereItIsDeniedAsync(LambdaFixture fixture, OrdersCapability orders, LambdaResponse lambda, long id)
+    {
+        var store = await StoreAsync(fixture, lambda.PrivateKey);
+
+        Assert.IsFalse(store.Enabled, "a lambda that may not use it does not have it, however it comes");
+        Assert.AreEqual(0, store.Items, "and holds nothing of it");
+
+        using (var created = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{lambda.PrivateKey}/features", new CreateFeatureRequest("Not yet")))
+        {
+            Assert.AreEqual(HttpStatusCode.Created, created.StatusCode, await created.Content.ReadAsStringAsync());
+
+            var feature = await created.GetContentAsync<FeatureResponse>();
+
+            using var deleted = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/features/{feature.Key}");
+
+            Assert.IsTrue(deleted.IsSuccessStatusCode, await deleted.Content.ReadAsStringAsync());
+        }
+
+        Assert.IsFalse(orders.Calls.Any(c => c.StartsWith($"copy {id}", StringComparison.Ordinal)),
+                       "its draft gets no copy of it: " + string.Join(", ", orders.Calls));
     }
 
     /// <summary>
@@ -257,6 +354,56 @@ public sealed class HostCapabilityTests
     #endregion
 
     #region Helpers
+
+    /// <summary>
+    /// What the editor offers after the member of the capability of the tests.
+    /// </summary>
+    private static async Task<List<string>> CompletedAsync(LambdaFixture fixture, string privateKey)
+    {
+        const string Code = "var count = Orders.";
+
+        using var response = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{privateKey}/code/completions",
+                                                     new CodeRequest([new LambdaFile(LambdaSource.EntryName, Code)], null, 0, Code.Length));
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, await response.Content.ReadAsStringAsync());
+
+        return [.. (await response.GetContentAsync<CompletionsResponse>()).Completions.Select(c => c.Label)];
+    }
+
+    /// <summary>
+    /// Whether the newest version uses the capability of the tests, as its owner is told.
+    /// </summary>
+    private static async Task<bool> UsesAsync(LambdaFixture fixture, string privateKey)
+        => JsonNode.Parse(await ReadAsync(fixture, $"/api/v1/lambdas/{privateKey}/capabilities"))!.AsArray()
+                   .Single(c => c!["id"]!.GetValue<string>() == OrdersCapability.Key)!["uses"]!.GetValue<bool>();
+
+    /// <summary>
+    /// The files of the lambda's download, written out where a directory is given.
+    /// </summary>
+    private static async Task<List<string>> ExportAsync(LambdaFixture fixture, LambdaResponse lambda, string? directory = null)
+    {
+        using var answer = await fixture.GetAsync($"/api/v1/lambdas/{lambda.PrivateKey}/export");
+
+        Assert.AreEqual(HttpStatusCode.OK, answer.StatusCode);
+
+        using var archive = new ZipArchive(new MemoryStream(await answer.Content.ReadAsByteArrayAsync()));
+
+        if (directory != null)
+        {
+            archive.ExtractToDirectory(directory);
+        }
+
+        return [.. archive.Entries.Select(e => e.FullName)];
+    }
+
+    private static async Task<DataStoreResponse> StoreAsync(LambdaFixture fixture, string privateKey)
+    {
+        using var response = await fixture.GetAsync($"/api/v1/lambdas/{privateKey}/data/{OrdersCapability.Key}");
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, await response.Content.ReadAsStringAsync());
+
+        return await response.GetContentAsync<DataStoreResponse>();
+    }
 
     private static async Task SucceedsAsync(HttpResponseMessage response)
     {

@@ -304,8 +304,10 @@ const BUILD_STEPS = `How to work:
    what the version does as change. If there is time, call read_logs to see
    that it answers without errors.`;
 
-const BUILD_DATA = `Whatever the application keeps - entries, scores, accounts - is data: write
-it to the workspace from the code, never into the files of a version.`;
+const BUILD_DATA = `Whatever the application keeps is data, never part of the files of a version:
+records - entries, scores, accounts - in its database, files such as uploads
+in its workspace, each switched on with enable_capability before the code
+uses it.`;
 
 const BUILD_SCOPE = `If what they asked for is genuinely too big - a multiplayer strategy game, an
 operating system - build the smallest honest version of it and say in your

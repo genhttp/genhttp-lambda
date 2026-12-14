@@ -6,6 +6,7 @@ using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment;
+using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Logging;
@@ -192,6 +193,15 @@ public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> database
         }
 
         return await deployments.ValidateAsync(files, id, settings, cancellation);
+    }
+
+    public async ValueTask<CodeSurface> SurfaceAsync(string privateKey, CancellationToken cancellation = default)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        var lambda = await LambdaGuard.RequireAsync(database, privateKey, cancellation);
+
+        return deployments.SurfaceOf(await SettingsOfAsync(database, lambda, cancellation));
     }
 
     /// <remarks>

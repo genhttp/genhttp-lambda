@@ -31,6 +31,7 @@ export const data: EditorMessages['data'] = {
   },
   readFailed: 'Nie udało się wczytać danych.',
   demo: 'Dane demonstracyjne (tylko do odczytu).',
+  kept: 'Ta lambda nie może już z tego korzystać, więc nic nowego nie zostanie dodane. To, co zapisała wcześniej, nadal możesz przeglądać, pobierać i usuwać. Wyłączenie tego w sekcji Możliwości usuwa wszystko.',
   contents: 'Pliki w przestrzeni roboczej',
   browse: 'Pliki',
   offBrowse: 'Przestrzeń robocza jest wyłączona; żadne pliki nie są przechowywane.',
@@ -40,6 +41,7 @@ export const data: EditorMessages['data'] = {
     contents: 'Tabele',
     copyContents: 'Tabele w danych testowych',
     written: 'Zapisane przez twoją aplikację. Otwórz wiersz, żeby go poprawić lub usunąć.',
+    writtenKept: 'Zapisane przez twoją aplikację. Otwórz wiersz, żeby go zobaczyć lub usunąć.',
     empty: 'Nie ma jeszcze tabel',
     emptyText: 'Tabele powstają z migracji SQL w katalogu migrations/, które Evolve stosuje przy starcie. Gdy zostaną utworzone, pojawią się tutaj.',
     offTitle: 'Baza danych jest wyłączona',
@@ -183,5 +185,6 @@ export const data: EditorMessages['data'] = {
     switchesOn: 'Zapisanie tej wartości włączy klucze i hasła dla twojej aplikacji.',
     saved: (name) => `Zapisano: ${name}. Twoja aplikacja może od razu z tego korzystać.`,
     nothing: 'Nic jeszcze nie zapisano.',
+    kept: 'Twoja aplikacja nie może już z tego korzystać, więc nie zapisuje tu niczego nowego. To, co zapisała wcześniej, nadal należy do ciebie.',
   },
 };

@@ -22,7 +22,9 @@ namespace GenHTTP.Lambda.Services.Deployment.Model;
 /// <param name="Description">What is said of the member where it is declared</param>
 /// <param name="Export">What the project carries for it</param>
 /// <param name="Namespaces">What the project imports into every file for it</param>
-public sealed record ExportedCapability(string Id, string? Member, string? TypeName, string Description, CapabilityExport Export, IReadOnlyList<string> Namespaces)
+/// <param name="Types">The types it brings that code may name without their namespace (see <see cref="CapabilityUse.TypesOf"/>)</param>
+public sealed record ExportedCapability(string Id, string? Member, string? TypeName, string Description, CapabilityExport Export, IReadOnlyList<string> Namespaces,
+                                        IReadOnlySet<string> Types)
 {
 
     #region Known
@@ -49,34 +51,43 @@ public sealed record ExportedCapability(string Id, string? Member, string? TypeN
         var binding = capability.Compilation.Binding;
 
         return new ExportedCapability(capability.Id, binding?.MemberName, binding != null ? SourceBuilder.TypeName(binding.ContractType) : null,
-                                      $"{capability.Info.Name}: {capability.Info.Summary}", capability.Export, capability.Compilation.Namespaces);
+                                      $"{capability.Info.Name}: {capability.Info.Summary}", capability.Export, capability.Compilation.Namespaces,
+                                      CapabilityUse.TypesOf(capability));
     }
 
+    /// <remarks>
+    /// Their contracts are in the assembly every lambda compiles against, so
+    /// they bring no type of their own.
+    /// </remarks>
     private static ExportedCapability? Known(string id) => id switch
     {
         CapabilityIds.Workspace => new(id, LambdaSurface.Workspace, "ILambdaWorkspace", "What the app writes, kept in workspace/ in the directory it runs in.",
-                                       BuiltInExports.Workspace, []),
+                                       BuiltInExports.Workspace, [], NoTypes),
         CapabilityIds.Secrets => new(id, LambdaSurface.Secret, "ILambdaSecrets", "The secrets it reads, which are environment variables here.",
-                                     BuiltInExports.Secrets, []),
+                                     BuiltInExports.Secrets, [], NoTypes),
         CapabilityIds.Database => new(id, LambdaSurface.Database, "ILambdaDatabase<SqliteConnection>",
                                       "What the app keeps its records in: a SQLite file in database/, made empty the first time it connects.",
-                                      BuiltInExports.Database, SqliteDatabase.Binding.Namespaces),
+                                      BuiltInExports.Database, SqliteDatabase.Binding.Namespaces, NoTypes),
         _ => null
     };
+
+    private static readonly IReadOnlySet<string> NoTypes = new HashSet<string>();
 
     #endregion
 
     #region Functionality
 
     /// <summary>
-    /// Whether code uses it: names its member, or one of its namespaces.
+    /// Whether code uses it: names its member, a type of its own, or one of
+    /// its namespaces - as a lambda's capabilities are said to be used
+    /// (<see cref="CapabilityUse"/>).
     /// </summary>
     /// <remarks>
-    /// Read off the text, as the rest of what a project references is: a
+    /// Read off the names, as the rest of what a project references is: a
     /// member named where it means something else of the author's own only
     /// adds what the project would not have needed.
     /// </remarks>
-    public bool IsUsedBy(string code) => CapabilityUse.Names(Id, Member, Namespaces, code);
+    internal bool IsUsedBy(CodeNames code) => CapabilityUse.Names(Id, Member, Namespaces, Types, code);
 
     #endregion
 

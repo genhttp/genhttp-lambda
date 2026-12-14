@@ -3,10 +3,10 @@ namespace GenHTTP.Lambda.Api.Capabilities;
 /// <summary>
 /// A package a project exported from a lambda references for a capability.
 /// </summary>
+/// <remarks>
+/// Referenced as any other package of the project, whether the code of the
+/// lambda names what it holds or only the stand-in the project carries does.
+/// </remarks>
 /// <param name="Id">Its id on the feed</param>
 /// <param name="Version">The version referenced</param>
-/// <param name="LocalOnly">
-/// Whether only the project needs it, to run the capability without the platform, while the code of the lambda
-/// never names it
-/// </param>
-public sealed record CapabilityPackage(string Id, string Version, bool LocalOnly = false);
+public sealed record CapabilityPackage(string Id, string Version);
