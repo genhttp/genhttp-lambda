@@ -33,10 +33,11 @@ public sealed class ConnectivityTests
     private const string Quiet = "return Inline.Create().Get(() => \"quiet\");";
 
     /// <summary>
-    /// Code that only the compiled lambda shows to connect: XML read from an
-    /// address, which names nothing that connects.
+    /// Code that only the compiled lambda shows to connect: the keys of a
+    /// token's issuer, fetched from its address, which names nothing that
+    /// connects.
     /// </summary>
-    private const string Feeding = "var feed = () => System.Xml.Linq.XDocument.Load(\"https://example.com/feed.xml\");\nreturn Inline.Create().Get(() => \"feeds\");";
+    private const string Feeding = "var keys = () => BearerAuthentication.Create().Issuer(\"https://login.example.com/\");\nreturn Inline.Create().Get(() => \"feeds\");";
 
     #region What is refused
 
@@ -100,7 +101,7 @@ public sealed class ConnectivityTests
 
             var http = new HttpClient();
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            var feed = System.Xml.Linq.XDocument.Load("https://example.com/feed.xml");
+            var feed = async () => System.Xml.Linq.XDocument.Load(await http.GetStreamAsync("https://example.com/feed.xml"));
 
             return Content.From(Resource.FromString("networking is available"));
             """), settings: fixture.Rules.SettingsFor(LambdaTier.Sandbox).With(CapabilityIds.Connectivity));
@@ -230,14 +231,14 @@ public sealed class ConnectivityTests
         await AskAsync(fixture, feeds.PrivateKey, "example.com, for its feed");
         await DecideAsync(fixture, "feeds", new CapabilityDecision(true));
 
-        Assert.IsTrue((await DeployAsync(fixture, feeds.PrivateKey, Feeding)).Success, "XML from an address compiles where the lambda may connect");
+        Assert.IsTrue((await DeployAsync(fixture, feeds.PrivateKey, Feeding)).Success, "the keys of an issuer compile where the lambda may connect");
         Assert.AreEqual("feeds", await ServedAsync(fixture, "http://feeds.localhost/"));
 
         await DecideAsync(fixture, "feeds", new CapabilityDecision(false));
 
         using (var stopped = await fixture.GetAsync("http://feeds.localhost/"))
         {
-            Assert.AreNotEqual(HttpStatusCode.OK, stopped.StatusCode, "built again without connectivity, what reads XML from an address no longer compiles");
+            Assert.AreNotEqual(HttpStatusCode.OK, stopped.StatusCode, "built again without connectivity, what fetches the keys of an issuer no longer compiles");
         }
 
         owner = await ConnectivityOfAsync(fixture, lambda.PrivateKey);

@@ -86,6 +86,11 @@ reading it.
   of each. Above all: the operator or the tier grants, the owner or an agent
   switches on; fail closed; taking a grant away never deletes **(owner)**.
 
+- [**The code guard**](docs/steering/guard.md) - what a lambda may reach as
+  it compiles: `CodeGuard`, `CodeReach`, `HostGuard`, the corpus. Above all:
+  decided on what the code resolves to, never its spelling; a bypass becomes
+  a corpus entry before it is fixed **(owner)**; not a sandbox.
+
 - [**Blocking and the operator's doors**](docs/steering/operator.md) - blocking,
   the panel (`GenHTTP.Lambda.Administration`), `/admin/mcp` - and any new door,
   operator route or editor section. Above all: a new door calls

@@ -1231,12 +1231,14 @@ it is allowed.
   type of something else. The code guard refuses the names and namespaces with
   `LAMBDA0003` and a message that says how to ask, rather than leaving the
   compiler to say a type is missing; and what other assemblies would fetch on
-  the code's behalf - XML read from an address, a `DataSet` read from one, the
-  keys of a bearer token's issuer, `Resource.FromWeb`, a mail client - is
-  asked of the compilation (`ConnectivityGuard`). What shares a name
-  with them stays: an address family, a mail address, XML parsed from a string,
-  a name of the lambda's own. It is governance like the rest of the guard, not
-  a sandbox.
+  the code's behalf - the keys of a bearer token's issuer, `Resource.FromWeb`,
+  a mail client - is asked of the compilation (`ConnectivityGuard`,
+  `HostGuard`). XML or a `DataSet` read from an address is refused outright
+  (`LAMBDA0001`), even where the lambda may connect, since an address may be
+  a file of the host: it is fetched with `HttpClient` and loaded from the
+  stream. What shares a name with them stays: an address family, a mail
+  address, XML parsed from a string or a stream, a name of the lambda's own.
+  It is governance like the rest of the guard, not a sandbox.
 - **Part of the build.** Whether a lambda may connect is compiled in
   (`BuildSettings`), so a decision of the operator that takes it away, or a
   change of tier or of a tier's default that does, builds a lambda that was
@@ -2393,9 +2395,20 @@ Snippets are compiled against the GenHTTP module surface with its namespaces
 already imported, so no `using` directives are needed. A guard
 (`Compilation/CodeGuard.cs`, its passes in `Compilation/Guard/`) rejects code
 that reaches for the file system, processes, reflection, sockets or the
-internals of this application before it is ever compiled, and a lambda that
-does need files gets a workspace of its own, which it reaches through the
-platform. What is generated around the code - `LambdaEnvironment`, with
+internals of this application, and a lambda that does need files gets a
+workspace of its own, which it reaches through the platform. A first pass
+reads the text before anything is compiled, for early messages; what decides
+is the pass on what the compiled code reaches (`CodeReach`, judged by
+`HostGuard`): every member called, read, written or subscribed to, what the
+compiler calls without a name (`foreach`, `await`, `using`, deconstruction),
+the type of every expression and the types a declaration names - by what
+they resolve to, so neither a name of the lambda's own nor a qualified name
+changes the verdict. A refusal is `LAMBDA0001` on the line it was written,
+naming what was reached and why. The rules, the corpus every bypass joins
+(`GuardTests`) and what stays reachable are in the steering
+(`docs/steering/guard.md`); an operator judges the lambdas online by a
+checkout's guard with `InstalledLambdasTests` (`LAMBDA_JUDGE_URL`,
+`LAMBDA_JUDGE_TOKEN`). What is generated around the code - `LambdaEnvironment`, with
 `Workspace`, `Resources`, `Secret` and `Database` typed by the contracts of
 `GenHTTP.Lambda.Capabilities` (`Compilation/LambdaSurface.cs`) - is written by
 `SourceBuilder`; once the lambda is loaded the platform puts what implements

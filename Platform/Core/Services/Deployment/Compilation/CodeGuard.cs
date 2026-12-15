@@ -11,13 +11,18 @@ namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 /// servers: HttpClient, sockets, WebSocket clients, mail.
 /// </summary>
 /// <remarks>
-/// The door to the guard, which is four passes of its own: what is written,
+/// The door to the guard, which is five passes of its own: what is written,
 /// read before anything is compiled (<see cref="SyntaxGuard"/>), and what only
-/// the compiler can tell - a database connection or context of the lambda's
-/// own (<see cref="DatabaseGuard"/>), a task waited for rather than awaited
+/// the compiler can tell - what the code reaches as the compiler resolved it,
+/// however it is spelled (<see cref="HostGuard"/> on <see cref="CodeReach"/>),
+/// a database connection or context of the lambda's own
+/// (<see cref="DatabaseGuard"/>), a task waited for rather than awaited
 /// (<see cref="WaitingGuard"/>) and, where the lambda may not connect to other
 /// servers, what would connect on its behalf (<see cref="ConnectivityGuard"/>,
 /// which also holds the names and namespaces the first pass refuses for it).
+/// The first pass decides by name and can be gone around; it stays for the
+/// messages it gives before anything is compiled, and decides nothing the
+/// pass on what is reached does not.
 /// </remarks>
 /// <remarks>
 /// This is governance, not a sandbox - the compiled code still runs in process.
@@ -65,7 +70,8 @@ public static class CodeGuard
     /// </summary>
     /// <param name="connectivity">Whether the lambda may connect to other servers</param>
     public static IReadOnlyList<CompilationDiagnostic> InspectCompilation(Microsoft.CodeAnalysis.Compilation compilation, bool connectivity)
-        => [.. DatabaseGuard.InspectConstruction(compilation), .. WaitingGuard.Inspect(compilation),
+        => [.. HostGuard.Inspect(compilation, CodeReach.Of(compilation), connectivity),
+            .. DatabaseGuard.InspectConstruction(compilation), .. WaitingGuard.Inspect(compilation),
             .. DatabaseGuard.InspectEntityFramework(compilation),
             .. (connectivity ? [] : ConnectivityGuard.Inspect(compilation))];
 
