@@ -64,6 +64,13 @@ internal static partial class HostGuard
 
     private const string Dynamic = "binding at run time goes around what a lambda may use";
 
+    /// <summary>
+    /// The feature <c>dynamic</c>, refused in the words of the features that
+    /// are not available (<see cref="FeatureGuard"/>) rather than as what it
+    /// reaches.
+    /// </summary>
+    private const string Late = "dynamic";
+
     private const string Proxying = "a lambda serves what it makes and passes no request on to another server";
 
     private const string Kept = "a request, the server and its end points are used while a request is handled - read what is needed off them, and keep or hand on that instead";
@@ -78,6 +85,14 @@ internal static partial class HostGuard
     /// Namespaces nothing of which a lambda may reach - neither a member nor a
     /// type named - with what is below them.
     /// </summary>
+    /// <remarks>
+    /// Only what a lambda is compiled against: an entry naming nothing there
+    /// refuses nothing (<see cref="Unresolved"/>). What is never handed to a
+    /// lambda - the engines, GenHTTP's dependency injection and reverse
+    /// proxy - is kept out by <see cref="ReferenceProvider"/>; an interceptor
+    /// needs a feature of the compiler the platform never switches on, so
+    /// the attribute that would make one is the lambda's own and does nothing.
+    /// </remarks>
     private static readonly (string Namespace, string Reason)[] Namespaces =
     [
         ("System.Reflection", Reflection),
@@ -106,15 +121,12 @@ internal static partial class HostGuard
         ("GenHTTP.Modules.IO.Embedded", Files),
         ("Microsoft.IdentityModel.Logging", Shared),
         ("GenHTTP.Api.Ioxide", Server),
-        ("GenHTTP.Engine", Server),
         // Interaction.Shell, Interaction.Environ, FileSystem, late binding
         ("Microsoft.VisualBasic", Host),
         ("Microsoft.CSharp", Dynamic),
         ("System.Dynamic", Dynamic),
         ("System.Xml.Resolvers", Files),
         ("Microsoft.Extensions.DependencyInjection", Reflection),
-        ("GenHTTP.Modules.DependencyInjection", Reflection),
-        ("GenHTTP.Modules.ReverseProxy", Proxying),
         ("SQLitePCL", Native),
         ("Microsoft.CodeAnalysis", Reflection)
     ];
@@ -199,7 +211,6 @@ internal static partial class HostGuard
         ["System.Runtime.CompilerServices.Unsafe"] = Native,
         ["System.Runtime.CompilerServices.ModuleInitializerAttribute"] = Native,
         ["System.Runtime.CompilerServices.UnsafeAccessorAttribute"] = Native,
-        ["System.Runtime.CompilerServices.InterceptsLocationAttribute"] = Native,
         ["System.Runtime.CompilerServices.SkipLocalsInitAttribute"] = Native,
         ["System.Runtime.CompilerServices.InlineArrayAttribute"] = Native,
         ["System.Runtime.CompilerServices.MethodImplAttribute"] = Native,
@@ -445,6 +456,7 @@ internal static partial class HostGuard
                      : $"'{Excerpt(reach.Location)}' is not available inside a lambda ({reason})";
 
             var message = id == ConnectivityGuard.Id ? $"{reason}, {ConnectivityGuard.Message}"
+                        : reason == Late ? FeatureGuard.Message("'dynamic'", "use a type, or JsonElement and JsonNode for JSON of no fixed shape")
                         : through != null ? $"{what} - reached here without being named: what is handed '{Display(through)}' here may make and fill it by reflection, as a serializer does."
                         : reach.Kind == ReachKind.Implicit ? $"{what} - reached here without being named."
                         : $"{what}.";
@@ -474,7 +486,7 @@ internal static partial class HostGuard
 
         var refused = reach.Kind switch
         {
-            ReachKind.Dynamic => Dynamic,
+            ReachKind.Dynamic => Late,
             ReachKind.Unclassified => broken.Value ? null : Unclassified,
             ReachKind.Result => reach.Symbol is ITypeSymbol result ? Refused(compilation, result, anywhere: true) ?? Consumed(result, reach.Consumer) : null,
             ReachKind.Converted => reach.Symbol is ITypeSymbol to && reach.Receiver is { } from ? HandedOn(compilation, from, to) : null,
@@ -592,7 +604,7 @@ internal static partial class HostGuard
                 return Native;
 
             case { TypeKind: TypeKind.Dynamic }:
-                return Dynamic;
+                return Late;
 
             case INamedTypeSymbol named:
                 if (IsOwn(compilation, named))

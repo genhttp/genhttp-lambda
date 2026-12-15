@@ -34,7 +34,10 @@ internal static class LambdaCompiler
             allowUnsafe: false,
             concurrentBuild: false,
             deterministic: false,
-            nullableContextOptions: NullableContextOptions.Disable
+            // '#nullable' is not available (FeatureGuard), so what it was
+            // written for - string? - is on for every lambda, without the
+            // warnings of nullable analysis
+            nullableContextOptions: NullableContextOptions.Annotations
         )
         .WithSpecificDiagnosticOptions(new Dictionary<string, ReportDiagnostic>
         {
@@ -65,7 +68,18 @@ internal static class LambdaCompiler
                             .Select(f => (File: f, Tree: SourceBuilder.ParseFile(f.Code, f.Name)))
                             .ToList();
 
-        var syntaxErrors = Translate(snippet.GetDiagnostics());
+        var roots = new List<SyntaxNode> { await snippet.GetRootAsync() };
+
+        foreach (var other in others)
+        {
+            roots.Add(await other.Tree.GetRootAsync());
+        }
+
+        // the features that are not available are said whatever else is
+        // wrong: a directive may be why the rest does not parse
+        var syntaxErrors = roots.SelectMany(CodeGuard.Unavailable).ToList();
+
+        syntaxErrors.AddRange(Translate(snippet.GetDiagnostics()));
 
         foreach (var other in others)
         {
@@ -79,12 +93,6 @@ internal static class LambdaCompiler
 
         // what the code declares is gathered across all of its files first: a
         // type declared in one and used in another is still the author's own
-        var roots = new List<SyntaxNode> { await snippet.GetRootAsync() };
-
-        foreach (var other in others)
-        {
-            roots.Add(await other.Tree.GetRootAsync());
-        }
 
         var declared = new HashSet<string>(StringComparer.Ordinal);
 
