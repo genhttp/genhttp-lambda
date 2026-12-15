@@ -178,8 +178,11 @@ when a push is refused, the line says why.
   `Workspace` and `Secret` are awaited too (`GetConnectionAsync()`,
   `ReadTextAsync(...)`, `ReadAsync(...)`). Their plain forms are kept for older
   code, and hold a thread wherever the data is on another machine.
-- Refused as well: reflection, `dynamic`, processes, the environment, the
-  file system outside `Workspace`, and anything else that reaches the host.
+- Refused as well, by what the code reaches however it is written:
+  reflection, `dynamic`, processes, the environment, the file system outside
+  `Workspace` (a reader or XML takes a stream, never a path or an address),
+  the server behind a request, what a deserializer would make of a type it
+  is given (a database connection), and anything else that reaches the host.
   All lambdas share one process. Code that compiles here can still be refused
   there - the push says so.
 - What the lambda uses beyond its code - its database, workspace and

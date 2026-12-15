@@ -1,0 +1,170 @@
+# The code guard
+
+Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, `SyntaxGuard`, `CodeReach`, `HostGuard`, `ConnectivityGuard`, `DatabaseGuard`, `WaitingGuard`, `ReferenceProvider`, `GuardTests`) - and before handing lambdas an assembly, a module or a type, or adding a member to what a request, the environment or a capability leads to. Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+
+## What it is
+
+- **Governance, not a sandbox (owner).** Lambdas run in the server's
+  process; the guard raises the cost of misbehaving and is never described
+  as isolation. What a lambda may not use is not handed to the compiler
+  where it can be left out (`ReferenceProvider`, `CapabilityGate`); the
+  guard refuses the rest as it compiles.
+- **Decided on what the code resolves to, never on how it is written
+  (owner).** Every decision is made on the symbols the compiler bound in the
+  lambda's compilation: `var`, a target-typed `new()`, `global::`, an alias,
+  an extension method called either way, a name of the author's own that
+  shadows another - each gets the verdict of what it resolves to. A type the
+  lambda declares is its own whatever it is called, and never taken for the
+  one it is named like. A name list deciding what is allowed is a bypass
+  waiting to happen (`var File = 0;` went around the first guard).
+- **One account of what code reaches** (`CodeReach`): an operation walk over
+  the author's code - what the line directives map onto their files; the
+  scaffolding is the platform's. It records every member called, read,
+  written or subscribed to (with the type it is reached on), operators and
+  conversions, what the compiler calls without a name (the enumerator of a
+  `foreach`, the awaiter of an `await`, `Dispose` of a `using`, `Deconstruct`,
+  a record's clone for `with`, a collection's builder, list and slice
+  patterns), the type of every expression and what it is used for, and the
+  types a declaration names: locals, `typeof`, patterns, `catch`, generic
+  arguments, signatures, base types, constraints, what a type of the
+  author's keeps. `HostGuard` judges it.
+- **`SyntaxGuard` reads the text before anything compiles**, for early
+  messages. It may refuse more; it never decides that something is allowed,
+  and a rule only it holds is moved onto the account. One it holds is
+  load-bearing until then: it refuses `#line` and `#pragma warning`, and the
+  account judges what maps onto the author's files - code a directive moved
+  out of them would not be judged (`GuardTests` pins every form). Moving every pass onto
+  it - connectivity, the database, waiting, `LAMBDA0004`, `CapabilityUse` -
+  is the next step.
+- **Fail closed**: `dynamic`, and what the compiler bound to nothing the
+  account can classify while the code compiles otherwise, are refused. What
+  does not compile is left to the compiler, which says what is wrong.
+
+## What it refuses (`HostGuard`)
+
+- **Reflection, however it is come by**: what reflection hands out
+  (`System.Reflection`, `System.Runtime.Loader`, runtime handles,
+  `IServiceProvider`) is refused as the type of any expression - a
+  delegate's `Method`, an exception's `TargetSite`; of `Type` only what
+  describes it (its name, what it is, its generic arguments);
+  `object.GetType()`, `Activator`, `TypeDescriptor`, `CryptoConfig`,
+  `RuntimeHelpers`, `DynamicInvoke`; `TypeNameHandling` anywhere;
+  `Microsoft.CSharp` and `System.Dynamic`; a delegate never becomes `object`.
+- **The host**: `Environment`, `AppContext`, `AppDomain`, `GC`, threads,
+  named handles, `System.Diagnostics` (but `CodeAnalysis`),
+  `Microsoft.VisualBasic` (`Interaction.Shell`, `Environ`, its file system),
+  native code and memory (`InteropServices`, `Unsafe`, pointers), the
+  attributes that change loading and calling (module initializers, unsafe
+  accessors, interceptors, method and collection builders).
+- **Files of the host through any API that takes a path or an address**:
+  `File` and its kind, and the overloads whose first parameter is a path, a
+  file, a URI or a directory by its name - readers and writers, XML
+  (documents, readers, `XDocument`, XPath, data sets, schemas), tar and zip
+  files, mail attachments, `Socket.SendFile`, GenHTTP's file and assembly
+  resources, `Assets.From(directory)`. XML from an address is refused even
+  where the lambda connects: an address may be `file:`. External entities
+  are not resolved in .NET unless a resolver is set, and the resolvers that
+  read files (`XmlUrlResolver`, `XmlSecureResolver`, `System.Xml.Resolvers`)
+  are refused.
+- **What every lambda shares**: writing a static property or field, or
+  subscribing to a static event, of a type not the lambda's (the default
+  culture, `TaskScheduler.UnobservedTaskException`); `Console.SetOut` and the
+  console's streams; `ArrayPool<T>.Shared`, which hands out what other
+  requests used (`ArrayPool<T>.Create()` is the lambda's own);
+  `Encoding.RegisterProvider`, `UriParser.Register`.
+- **The server behind a request**: an `IServer` is read for `Running`,
+  `Development`, `Version` and `ServerEngine`, or handed on as itself (a
+  handler's `PrepareAsync`), and an `IEndPoint` for what describes it -
+  nothing else; never their handler, properties, logging or end points.
+  A request, the server, its end points and property bags never become
+  `object`, are never kept by a type of the lambda's and are never the
+  argument of a generic method not GenHTTP's: a serializer reading public
+  getters walks from them into the platform.
+- **Databases of its own**: the connection string (read too), changing the
+  database, SQLite's extensions and pools, factories and data sources,
+  `UseSqlite` without the lambda's connection, EF's doors to its services and
+  options extensions, Npgsql's clones and builders - beside what
+  [data.md](data.md) lists.
+- **Listening and sockets of the machine**, even where the lambda connects:
+  listeners, `Bind`/`Listen`/`Accept`, a port taken by `UdpClient`, Unix
+  domain sockets, `SocketAddress`, a socket made of a handle.
+- **What reflection makes and fills of what it is handed**: a serializer
+  given a type (`Deserialize<T>`, `typeof(T)`), a generic method with
+  `new T()`, `PopulateObject` given a value, GenHTTP binding a handler's
+  arguments from a request - each makes values and sets their public
+  members, so what it could make (public constructors) or set (public
+  setters and fields, and what those hold) of that type is judged as if
+  written, to any depth and through the lambda's own types (their public
+  members, and those an attribute marks). `Deserialize<SqliteConnection>`
+  opened any database file. A deserializer is a generic method like any
+  other: the arguments of every generic method count, and of every member
+  of a generic type of the lambda's. A value converted to a type that shows
+  nothing of what could be filled of it (a connection as `IDisposable` or
+  `object`) is judged where it is converted; one that still shows it (a
+  `SqliteConnection` as a `DbConnection`) where it is handed on.
+- **What only connects** (`WebResource`, `SmtpClient`) is `LAMBDA0003`
+  where the lambda may not connect - [hosting.md](hosting.md).
+- **The scaffolding**: what the platform generates around the code is
+  unreachable but for its properties (`Workspace`, `Database`, the
+  capabilities' members) and `UseDatabase`; its fields are not.
+- A refusal is `LAMBDA0001`, on the author's line, naming what was reached
+  and why, and saying so where it was reached without being named.
+
+## The corpus
+
+- **Every bypass found becomes an entry of the corpus before it is fixed
+  (owner)** - `GuardTests`: refused (with `LAMBDA0001` at a line of the
+  code), accepted, and connecting (`LAMBDA0003` without connectivity,
+  compiling with it). Every false positive found becomes an accepted entry
+  in the same way. The corpus is run whole and reports every entry it gets
+  wrong at once.
+- **Before a guard that refuses more is released, the lambdas online are
+  judged by it**: `InstalledLambdasTests`, run by the operator with
+  `LAMBDA_JUDGE_URL` and `LAMBDA_JUDGE_TOKEN` (or `LAMBDA_JUDGE_DIRS` for
+  clones), compiles every version online with every capability granted and
+  writes what it refuses. False positives are fixed before the release.
+
+## What stays reachable
+
+The threat model: what a lambda can still do, and why that is accepted.
+
+- **I/O through what it is given**: its database (SQL included - on SQLite
+  the authorizer refuses `ATTACH`, `VACUUM INTO` and the directory pragmas;
+  on PostgreSQL its role reaches its own schemas), its workspace and
+  resources (both refuse paths leading out of them), and - where it may
+  connect - other servers, internal ones of the installation among them
+  (the build agent, a cloud's metadata address). The operator grants
+  connectivity knowing that.
+- **Evolve reads the migrations from whatever directory it is pointed at**:
+  `Locations` is a host path (`Resources.Root + "migrations"`), so a lambda
+  can apply the `V…__….sql` files of another directory to its own database.
+  To be closed by giving Evolve the lambda's migrations only.
+- **Callbacks**: the platform and GenHTTP call what a lambda overrides
+  (handlers, concerns, streams, `ToString`); that code is the lambda's and
+  judged as such.
+- **Serializers reuse what a value holds and fill it by what it turns out
+  to be**: the guard follows declared types - what a setter holds, what a
+  type of the lambda's holds without one - not what a framework type holds
+  without a setter, nor a value whose declared type already shows what
+  could be filled of it but is a more dangerous type at run time.
+- **Serializers read public getters**: what they make and set is judged
+  (above), and the guard keeps a request, the server and delegates from
+  them, but an object of the lambda's holding a closure
+  that captured a request is not followed. No public getter of what a
+  request, the environment or a capability leads to may hold options,
+  services or keys - `LambdaPlatform.Options` is reached by nothing a lambda
+  holds, and must stay so.
+- **`IRequest.Properties`** holds the platform's record of the request
+  (the lambda resolved, the visit) - the lambda's own.
+- **Resource exhaustion**: memory, threads of the pool, CPU, the time a
+  request holds a reactor - limited by quotas where there are any, not by
+  the guard.
+- **Exceptions and stack traces** name the platform's types and paths of
+  the host; they are what a lambda's log shows anyway.
+- **Versions built before a tightening are not judged again** until they are
+  built again. Builds live in memory: after a restart every version is
+  compiled by the guard of the running release on its first request, and one
+  it refuses answers with a server error (tried again a minute later) while
+  it stays online in the records - nothing is deleted or rolled back.
+- **The first pass's limits on Entity Framework's namespaces** are still
+  decided by name; what in them reaches the host is decided on the account.
