@@ -2404,8 +2404,8 @@ compiler calls without a name (`foreach`, `await`, `using`, deconstruction),
 the type of every expression and the types a declaration names - by what
 they resolve to, so neither a name of the lambda's own nor a qualified name
 changes the verdict - and what reflection could make and fill of a type the
-code hands it: a generic method's arguments, `typeof`, a value that becomes
-an object, a handler's arguments (`HostGuard.Making.cs`). A refusal is `LAMBDA0001` on the line it was written,
+code hands it: a generic method's arguments, `typeof`, a value converted
+to a type that hides what it is, a handler's arguments (`HostGuard.Making.cs`). A refusal is `LAMBDA0001` on the line it was written,
 naming what was reached and why. The rules, the corpus every bypass joins
 (`GuardTests`) and what stays reachable are in the steering
 (`docs/steering/guard.md`); an operator judges the lambdas online by a

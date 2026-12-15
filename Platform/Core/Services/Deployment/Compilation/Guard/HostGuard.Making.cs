@@ -22,17 +22,20 @@ internal static partial class HostGuard
     /// <para>
     /// What such code could make (the public constructors of a type) and fill
     /// (its public setters and fields) is judged as if it were written, to
-    /// any depth: through the types of what it sets and makes, the arguments
-    /// of generic types, the elements of arrays, and the lambda's own types,
-    /// every member of which a serializer may set. A type it could only fill
-    /// is one it is handed a value of - an abstract one included, since the
-    /// value is whatever it is.
+    /// any depth: through the types of what it sets and makes - and reuses,
+    /// where it fills - the arguments of generic types, the elements of
+    /// arrays, and the lambda's own types, every member of which a serializer
+    /// may set. A type it could only fill is one it is handed a value of - an
+    /// abstract one included, since the value is whatever it is.
     /// </para>
     /// <para>
-    /// The guard cannot tell a deserializer from any other generic method,
-    /// so the arguments of every generic method count, and every value that
-    /// becomes an object. A delegate's type arguments are what it takes and
-    /// returns, and nothing reflection makes of it.
+    /// The guard cannot tell a deserializer from any other generic method, nor
+    /// see what a value turns out to be once it is converted. So the
+    /// arguments of every generic method count - and of every member of a
+    /// generic type of the lambda's own - and a value converted to a type
+    /// that shows nothing of what could be filled of it - an object, an
+    /// interface, a base class - is judged for that where it is converted. A delegate's type arguments are
+    /// what it takes and returns, and nothing reflection makes of it.
     /// </para>
     /// </remarks>
     private sealed class Making(Microsoft.CodeAnalysis.Compilation compilation)
@@ -49,6 +52,11 @@ internal static partial class HostGuard
         private readonly INamedTypeSymbol? _connection = compilation.GetTypeByMetadataName("System.Data.Common.DbConnection");
 
         /// <summary>
+        /// Whether the type is one the lambda declares.
+        /// </summary>
+        internal bool Declares(INamedTypeSymbol type) => IsOwn(compilation, type);
+
+        /// <summary>
         /// What may not be made or filled of new values of the type, as a
         /// deserializer makes them.
         /// </summary>
@@ -59,6 +67,11 @@ internal static partial class HostGuard
         /// serializer populates it.
         /// </summary>
         internal (ISymbol What, string Reason)? Filled(ITypeSymbol type) => Walk(type, existing: true);
+
+        /// <summary>
+        /// What may not be made or filled of values of the type, new or handed on.
+        /// </summary>
+        internal (ISymbol What, string Reason)? Either(ITypeSymbol type) => Made(type) ?? Filled(type);
 
         private (ISymbol What, string Reason)? Walk(ITypeSymbol root, bool existing)
         {
@@ -178,6 +191,12 @@ internal static partial class HostGuard
                     }
 
                     next(holds, false);
+
+                    // a serializer reuses what a value it fills already holds
+                    if (existing)
+                    {
+                        next(holds, true);
+                    }
                 }
             }
 
@@ -185,13 +204,17 @@ internal static partial class HostGuard
         }
 
         /// <summary>
-        /// The lambda's own type: whatever a serializer may set of it - every
-        /// property and field, which the author may mark to be set - and what
-        /// it is made with, a serializer or a framework calling its public
-        /// methods with what it made of a request.
+        /// The lambda's own type: whatever a serializer may set of it - its
+        /// public properties and fields, and those the author marked to be set
+        /// - and what it is made with, a serializer or a framework calling its
+        /// public methods with what it made of a request.
         /// </summary>
         /// <remarks>
-        /// What a property without a setter or a read-only field holds is
+        /// A serializer sets what is not public only where it is told to, by an
+        /// attribute on the member or on the type (<c>[JsonInclude]</c>,
+        /// <c>[DataContract]</c>, <c>[Serializable]</c>), so a service keeping
+        /// its connection in a private field is not taken for one handing it
+        /// out. What a property without a setter or a read-only field holds is
         /// filled where it is, as a serializer reuses it. The scaffolding is
         /// the platform's: nobody marks its members.
         /// </remarks>
@@ -202,8 +225,15 @@ internal static partial class HostGuard
                 return;
             }
 
+            var marked = type.GetAttributes().Length > 0;
+
             foreach (var member in type.GetMembers())
             {
+                if (!marked && member.DeclaredAccessibility != Accessibility.Public && member.GetAttributes().Length == 0)
+                {
+                    continue;
+                }
+
                 switch (member)
                 {
                     case IPropertySymbol { IsStatic: false, IsIndexer: false } property:
@@ -296,11 +326,11 @@ internal static partial class HostGuard
 
     /// <summary>
     /// What reflection may not make or fill of what the code hands it here:
-    /// the arguments of a generic method, and of a generic type where they
-    /// are made with <c>new T()</c>; the type <c>typeof</c> describes; a
-    /// value that becomes an object; and what a delegate takes, where it
-    /// becomes a <see cref="Delegate"/> and is called with what a framework
-    /// made of a request.
+    /// the arguments of a generic method, of a generic type of the lambda's,
+    /// and of a framework's where they are made with <c>new T()</c>; the type
+    /// <c>typeof</c> describes; a value converted to another type; and what a
+    /// delegate takes, where it becomes a <see cref="Delegate"/> and is
+    /// called with what a framework made of a request.
     /// </summary>
     private static (ISymbol What, string Reason, ITypeSymbol Through)? Handed(Reach reach, Making making)
     {
@@ -309,10 +339,15 @@ internal static partial class HostGuard
             case ReachKind.Described when reach.Symbol is ITypeSymbol described:
                 return Found(described, making.Made(described));
 
+            // a value converted hides what it is from what fills it by what it
+            // turns out to be - an object, an interface, a base class - where
+            // what it is converted to shows nothing of it; one that still shows
+            // it (a SqliteConnection as a DbConnection) is judged where it is
+            // handed on
             case ReachKind.Converted when reach.Symbol is ITypeSymbol to && reach.Receiver is { } from:
-                if (to.SpecialType is SpecialType.System_Object or SpecialType.System_ValueType)
+                if (Found(from, making.Filled(from)) is { } filled && making.Filled(to) == null)
                 {
-                    return Found(from, making.Filled(from));
+                    return filled;
                 }
 
                 if (to.SpecialType is SpecialType.System_Delegate or SpecialType.System_MulticastDelegate
@@ -333,24 +368,41 @@ internal static partial class HostGuard
                 return null;
         }
 
+        // a generic method may make values of what it is called with, or fill
+        // those it is handed
         if (reach.Symbol is IMethodSymbol { IsGenericMethod: true } generic)
         {
             foreach (var argument in generic.TypeArguments)
             {
-                if (Found(argument, making.Made(argument)) is { } made)
+                if (Found(argument, making.Either(argument)) is { } made)
                 {
                     return made;
                 }
             }
         }
 
-        if (reach.Symbol?.ContainingType is { IsGenericType: true } container)
+        // and so may every member of a generic type of the lambda's own - a
+        // framework's only behind new()
+        for (var container = reach.Symbol?.ContainingType; container != null; container = container.ContainingType)
         {
+            if (!container.IsGenericType)
+            {
+                continue;
+            }
+
+            var own = making.Declares(container);
+
             for (var i = 0; i < container.TypeParameters.Length; i++)
             {
-                if (container.TypeParameters[i].HasConstructorConstraint && Found(container.TypeArguments[i], making.Made(container.TypeArguments[i])) is { } made)
+                var argument = container.TypeArguments[i];
+
+                var found = own ? making.Either(argument)
+                          : container.TypeParameters[i].HasConstructorConstraint ? making.Made(argument)
+                          : null;
+
+                if (Found(argument, found) is { } handed)
                 {
-                    return made;
+                    return handed;
                 }
             }
         }

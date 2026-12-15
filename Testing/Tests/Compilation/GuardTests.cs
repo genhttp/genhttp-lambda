@@ -162,6 +162,20 @@ public sealed class GuardTests
         ("var holders = System.Text.Json.JsonSerializer.Deserialize<List<Dictionary<string, Microsoft.Data.Sqlite.SqliteConnection>>>(\"[]\");\nreturn Inline.Create();", "a connection made by a deserializer, inside collections"),
         ("return Inline.Create();\n\nstatic class Filling { public static void Fill(System.Data.Common.DbConnection connection) => Newtonsoft.Json.JsonConvert.PopulateObject(\"{}\", connection); }", "the lambda's connection, filled by a deserializer"),
         ("var serializer = new System.Xml.Serialization.XmlSerializer(typeof(Microsoft.Data.Sqlite.SqliteConnection));\nreturn Inline.Create();", "a connection made by the XML serializer"),
+        ("var c = new Maker<Microsoft.Data.Sqlite.SqliteConnection>().Make(\"{}\");\nreturn Inline.Create();\n\nclass Maker<T> { public T Make(string json) => System.Text.Json.JsonSerializer.Deserialize<T>(json)!; }", "a connection made by a deserializer inside a generic type of the lambda's"),
+        ("var c = Maker<Microsoft.Data.Sqlite.SqliteConnection>.Make(\"{}\");\nreturn Inline.Create();\n\nstatic class Maker<T> { public static T Make(string json) => System.Text.Json.JsonSerializer.Deserialize<T>(json)!; }", "a connection made by a deserializer inside a static generic type of the lambda's"),
+        ("var c = new Connections().Make(\"{}\");\nreturn Inline.Create();\n\nclass Maker<T> { public T Make(string json) => System.Text.Json.JsonSerializer.Deserialize<T>(json)!; }\nclass Connections : Maker<Microsoft.Data.Sqlite.SqliteConnection> { }", "a connection made by a deserializer inside a generic base of the lambda's"),
+        ("return Inline.Create();\n\nstatic class Filling { public static void Fill(System.Data.Common.DbConnection c) { IDisposable held = c; Newtonsoft.Json.JsonConvert.PopulateObject(\"{}\", held); } }", "the lambda's connection, upcast before a deserializer fills it"),
+        ("return Inline.Create();\n\nstatic class Filling { public static void Fill<T>(T target) => Newtonsoft.Json.JsonConvert.PopulateObject(\"{}\", target!); public static void Use(System.Data.Common.DbConnection c) => Fill(c); }", "the lambda's connection, handed to a generic method that fills it"),
+        ("var holder = Newtonsoft.Json.JsonConvert.DeserializeObject<Holder>(\"{}\");\nreturn Inline.Create();\n\nclass Holder { [Newtonsoft.Json.JsonProperty] private Microsoft.Data.Sqlite.SqliteConnection? _connection; }", "a connection in a private field marked for a deserializer"),
+        ("return Inline.Create();\n\nclass Holder(System.Data.Common.DbConnection c) { public object Held { get; } = c; }", "the lambda's connection, kept as an object"),
+        ("return Inline.Create();\n\nstatic class Filling { public static void Fill(System.Data.Common.DbCommand command) => Newtonsoft.Json.JsonConvert.PopulateObject(\"{}\", command); }", "a command, whose connection a deserializer fills"),
+
+        // what the account judges is what maps onto the author's files: no directive moves code out of it
+        ("#line default\nvar r = new System.IO.StreamReader(\"/etc/passwd\");\nreturn Inline.Create();", "a path read after #line default"),
+        ("#line hidden\nvar r = new System.IO.StreamReader(\"/etc/passwd\");\nreturn Inline.Create();", "a path read after #line hidden"),
+        ("#line 200\nvar r = new System.IO.StreamReader(\"/etc/passwd\");\nreturn Inline.Create();", "a path read after #line with a number"),
+        ("#line (1, 1) - (1, 60) \"other.cs\"\nvar r = new System.IO.StreamReader(\"/etc/passwd\");\nreturn Inline.Create();", "a path read after #line with a span"),
 
         // the scaffolding around the code
         ("var context = __LambdaScope._context;\nreturn Inline.Create();", "a field of the scaffolding")
@@ -202,6 +216,8 @@ public sealed class GuardTests
         ("var error = new Exception(\"x\");\nConsole.WriteLine(error);\nobject boxed = 42;\nvar text = $\"{DateTime.Now} {error} {boxed} {TimeSpan.Zero} {Guid.NewGuid()}\";\nvar later = await Task.FromResult(text);\nreturn Inline.Create();", "values that become objects, interpolated and handed to generic methods"),
         ("return Inline.Create().Post((Item item) => item with { Name = item.Name.Trim() }).Get((IRequest request, int page) => page);\n\nrecord Item(string Name, DateTime Due);", "arguments a handler is called with, made of a request"),
         ("var start = TimeProvider.System.GetTimestamp();\nawait Task.Delay(1);\nvar elapsed = TimeProvider.System.GetElapsedTime(start);\nvar price = 1.5m.ToString(System.Globalization.CultureInfo.GetCultureInfo(\"de-DE\"));\nvar kind = typeof(Level).IsEnum ? typeof(Level).Name : \"\";\nreturn Inline.Create();\n\nenum Level { Low, High }", "what the guide says to use instead of what is refused"),
+        ("return Layout.Create().AddService(\"api/tasks\", new TaskService(null!));\n\nclass TaskService(System.Data.Common.DbConnection connection)\n{\n    private readonly System.Data.Common.DbConnection _connection = connection;\n\n    [ResourceMethod]\n    public string Name() => _connection.Database;\n}", "a service keeping its connection in a private field"),
+        ("return Inline.Create();\n\nclass Reports(Microsoft.Data.Sqlite.SqliteConnection connection) : Microsoft.EntityFrameworkCore.DbContext\n{\n    private System.Data.Common.DbConnection Shown => connection;\n\n    protected override void OnConfiguring(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder options)\n        => options.UseSqlite(connection, contextOwnsConnection: true);\n}", "a SQLite connection handed on as the connection it is (telemetry)"),
         ("var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };\nvar item = System.Text.Json.JsonSerializer.Deserialize<Item>(\"{}\", options);\nreturn Inline.Create();\n\nrecord Item(string Name);", "a serializer's options, made as written"),
         ("""
          var items = new List<Item> { new("a", 1), new("b", 2) };
@@ -227,6 +243,42 @@ public sealed class GuardTests
         ("""
          return Inline.Create().Get((IRequest request) => request.Header.Path.ToString() is { Length: > 1 } path ? path : "none");
          """, "patterns on what a request carries")
+    ];
+
+    /// <summary>
+    /// What a file beside lambda.cs may not do, each with what it is.
+    /// </summary>
+    private static readonly (string File, string What)[] RefusedBeside =
+    [
+        ("public static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}", "a path read in a file beside lambda.cs"),
+        ("#line default\npublic static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}", "a path read in a file beside lambda.cs, after #line default"),
+        ("#line hidden\npublic static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}", "a path read in a file beside lambda.cs, after #line hidden")
+    ];
+
+    /// <summary>
+    /// What connects to other servers, written out in full beside a member of
+    /// the lambda's own named like it: it does not compile where the lambda
+    /// may not connect, whichever pass refuses it.
+    /// </summary>
+    private static readonly (string Name, string Use)[] ConnectingBehindNames =
+    [
+        ("HttpClient", "new System.Net.Http.HttpClient()"),
+        ("HttpClientHandler", "new System.Net.Http.HttpClientHandler()"),
+        ("SocketsHttpHandler", "new System.Net.Http.SocketsHttpHandler()"),
+        ("HttpRequestMessage", "new System.Net.Http.HttpRequestMessage()"),
+        ("Socket", "new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp)"),
+        ("TcpClient", "new System.Net.Sockets.TcpClient()"),
+        ("UdpClient", "new System.Net.Sockets.UdpClient()"),
+        ("ClientWebSocket", "new System.Net.WebSockets.ClientWebSocket()"),
+        ("QuicConnection", "System.Net.Quic.QuicConnection.IsSupported"),
+        ("Dns", "System.Net.Dns.GetHostAddresses(\"agent\")"),
+        ("Ping", "new System.Net.NetworkInformation.Ping()"),
+        ("NetworkInterface", "System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()"),
+        ("SmtpClient", "new System.Net.Mail.SmtpClient()"),
+        ("WebClient", "new System.Net.WebClient()"),
+        ("WebRequest", "System.Net.WebRequest.Create(\"http://agent:8401/\")"),
+        ("NamedPipeClientStream", "new System.IO.Pipes.NamedPipeClientStream(\"x\")"),
+        ("XmlUrlResolver", "new System.Xml.XmlUrlResolver()")
     ];
 
     /// <summary>
@@ -268,13 +320,15 @@ public sealed class GuardTests
             }
         }
 
-        // a file beside lambda.cs is read as lambda.cs is
-        var beside = await fixture.Deployments.ValidateAsync([.. LambdaFixture.Snippet("return Inline.Create().Get(() => Reader.Read());"),
-            VersionFile.FromText("Reader.cs", "public static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}")]);
-
-        if (beside.Success || !beside.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.Line == 3 && d.File == "Reader.cs"))
+        // a file beside lambda.cs is read as lambda.cs is, directives or not
+        foreach (var (file, what) in RefusedBeside)
         {
-            wrong.Add($"not refused by the guard, at its line of the file: a path read in a file beside lambda.cs - {Describe(beside)}");
+            var outcome = await fixture.Deployments.ValidateAsync([.. LambdaFixture.Snippet("return Inline.Create().Get(() => Reader.Read());"), VersionFile.FromText("Reader.cs", file)]);
+
+            if (outcome.Success || !outcome.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.Line > 0))
+            {
+                wrong.Add($"not refused by the guard, at a line of the code: {what} - {Describe(outcome)}");
+            }
         }
 
         foreach (var (code, what) in Accepted)
@@ -301,6 +355,15 @@ public sealed class GuardTests
             var allowed = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code), settings: connects);
 
             Assert.IsTrue(allowed.Success, $"{what}: compiles where the lambda may connect - {Describe(allowed)}");
+        }
+
+        // a name the code declares hides nothing that connects
+        foreach (var (name, use) in ConnectingBehindNames)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet($"var used = {use};\nreturn Inline.Create();\n\nclass Named {{ public int {name} => 0; }}"), settings: fixture.Rules.SettingsFor(LambdaTier.Sandbox));
+
+            // the guard's, the gate's, or the compiler's where it is never handed over (System.Net.Quic)
+            Assert.IsTrue(!outcome.Success && outcome.Diagnostics.Any(d => d.Severity == "Error" && d.Line == 1), $"{name} beside a member named like it: does not compile where the lambda may not connect - {Describe(outcome)}");
         }
 
         // where it may connect, what reaches the host is refused all the same

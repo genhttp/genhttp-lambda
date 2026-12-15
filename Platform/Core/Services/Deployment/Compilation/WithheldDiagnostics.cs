@@ -41,9 +41,13 @@ internal static class WithheldDiagnostics
     /// What the lambda is told for an error, where it is about a capability it
     /// may not use, or nothing.
     /// </summary>
+    /// <remarks>
+    /// A type written out in full whose assembly is withheld is one the
+    /// compiler finds forwarded to an assembly it was not given (CS1069).
+    /// </remarks>
     internal static string? Explain(Diagnostic diagnostic, CapabilityGate gate)
     {
-        if (gate.Withheld.Count == 0 || diagnostic.Id is not ("CS0103" or "CS0246" or "CS0234") || Named(diagnostic) is not { } name)
+        if (gate.Withheld.Count == 0 || diagnostic.Id is not ("CS0103" or "CS0246" or "CS0234" or "CS1069") || Named(diagnostic) is not { } name)
         {
             return null;
         }

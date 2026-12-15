@@ -30,7 +30,10 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   author's keeps. `HostGuard` judges it.
 - **`SyntaxGuard` reads the text before anything compiles**, for early
   messages. It may refuse more; it never decides that something is allowed,
-  and a rule only it holds is moved onto the account. Moving every pass onto
+  and a rule only it holds is moved onto the account. One it holds is
+  load-bearing until then: it refuses `#line` and `#pragma warning`, and the
+  account judges what maps onto the author's files - code a directive moved
+  out of them would not be judged (`GuardTests` pins every form). Moving every pass onto
   it - connectivity, the database, waiting, `LAMBDA0004`, `CapabilityUse` -
   is the next step.
 - **Fail closed**: `dynamic`, and what the compiler bound to nothing the
@@ -87,15 +90,18 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   domain sockets, `SocketAddress`, a socket made of a handle.
 - **What reflection makes and fills of what it is handed**: a serializer
   given a type (`Deserialize<T>`, `typeof(T)`), a generic method with
-  `new T()`, `PopulateObject` given a value as an object, GenHTTP binding a
-  handler's arguments from a request - each makes values and sets their
-  public members, so what it could make (public constructors) or set
-  (public setters and fields) of that type is judged as if written, to any
-  depth and through the lambda's own types, every member of which a
-  serializer may be told to set. `Deserialize<SqliteConnection>` opened any
-  database file. A deserializer is a generic method like any other: the
-  arguments of every generic method count, and every value that becomes an
-  object.
+  `new T()`, `PopulateObject` given a value, GenHTTP binding a handler's
+  arguments from a request - each makes values and sets their public
+  members, so what it could make (public constructors) or set (public
+  setters and fields, and what those hold) of that type is judged as if
+  written, to any depth and through the lambda's own types (their public
+  members, and those an attribute marks). `Deserialize<SqliteConnection>`
+  opened any database file. A deserializer is a generic method like any
+  other: the arguments of every generic method count, and of every member
+  of a generic type of the lambda's. A value converted to a type that shows
+  nothing of what could be filled of it (a connection as `IDisposable` or
+  `object`) is judged where it is converted; one that still shows it (a
+  `SqliteConnection` as a `DbConnection`) where it is handed on.
 - **What only connects** (`WebResource`, `SmtpClient`) is `LAMBDA0003`
   where the lambda may not connect - [hosting.md](hosting.md).
 - **The scaffolding**: what the platform generates around the code is
@@ -136,6 +142,11 @@ The threat model: what a lambda can still do, and why that is accepted.
 - **Callbacks**: the platform and GenHTTP call what a lambda overrides
   (handlers, concerns, streams, `ToString`); that code is the lambda's and
   judged as such.
+- **Serializers reuse what a value holds and fill it by what it turns out
+  to be**: the guard follows declared types - what a setter holds, what a
+  type of the lambda's holds without one - not what a framework type holds
+  without a setter, nor a value whose declared type already shows what
+  could be filled of it but is a more dangerous type at run time.
 - **Serializers read public getters**: what they make and set is judged
   (above), and the guard keeps a request, the server and delegates from
   them, but an object of the lambda's holding a closure
