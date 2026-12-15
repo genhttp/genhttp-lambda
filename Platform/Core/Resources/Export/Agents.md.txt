@@ -207,10 +207,12 @@ when a push is refused, the line says why.
   (`EventSource.Create()`, `new EventSource("events")` in the browser) when
   the page only listens, a websocket when it talks back.
 - Say what the platform cannot do, or does only with somebody - the
-  operator's permission to connect, a key of the user's own, a tier with a
-  domain - rather than build something that pretends, and offer to ask for
-  what the operator may permit: `platform_guide`, possible. A lambda here has no AI of its own; one that needs a model calls
-  a service with a key its owner enters.
+  operator's permission to connect or run built-in AI tasks (`agent`), a key of
+  the user's own, a tier with a domain - rather than build something that
+  pretends, and offer to ask for what the operator may permit: `platform_guide`,
+  `capabilities` and `possible`. Built-in AI tasks are available only where the
+  installation offers the `agent` capability; otherwise an app that needs a
+  model calls an external service with a key its owner enters.
 
 ## Data
 

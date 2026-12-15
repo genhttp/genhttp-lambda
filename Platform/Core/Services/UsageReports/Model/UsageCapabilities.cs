@@ -9,4 +9,4 @@ namespace GenHTTP.Lambda.Services.UsageReports;
 /// has the same ones.
 /// </remarks>
 public sealed record UsageCapabilities(UsageCapability Database, UsageCapability Workspace, UsageCapability Secrets, UsageCapability Connectivity,
-                                       UsageCustomCapabilities Custom);
+                                       UsageCustomCapabilities Custom, UsageCapability? Agent = null);

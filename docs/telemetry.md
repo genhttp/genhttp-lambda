@@ -45,11 +45,11 @@ on next.
   analytics, showcase, published source, custom domain, connectivity (allowed
   and requested) and git;
 - the number of apps holding each of the platform's own capabilities -
-  database, workspace, secrets, connectivity - by whether they may use it,
-  have it, asked for it or were declined it (`capabilities`, since 0.17); and
-  of the capabilities an installation adds of its own only how many there
-  are and how many apps hold one of them (`custom`) - never their names,
-  which would say what the installation runs;
+  database, workspace, secrets, connectivity, and `agent` where supported - by
+  whether they may use it, have it, asked for it or were declined it
+  (`capabilities`, since 0.17); and of the capabilities an installation adds
+  of its own only how many there are and how many apps hold one of them
+  (`custom`) - never their names, which would say what the installation runs;
 - the number of versions saved in the last 30 days, by origin: an agent over
   MCP, the REST API or the editor, a git push, or a new app;
 - of those, how many the installation's own build agent wrote - through MCP,
@@ -63,7 +63,11 @@ on next.
   above;
 - how its runs went in the last 30 days (`runs`): how many, how many of them
   built a new app, how long they worked together, and the same by each value
-  of each option - never what anybody asked, attached or got back.
+  of each option - never what anybody asked, attached or got back;
+- aggregate usage of the built-in `agent` capability by deployed apps over the
+  last 30 days (`agentTasks`, where supported): total spent queries,
+  completed, failed, aggregate execution seconds, and distinct active lambdas -
+  never naming lambdas or prompts.
 
 The demo apps, which every installation has, are not counted.
 

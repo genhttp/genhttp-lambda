@@ -151,7 +151,9 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
     public sealed record TierChange([Summary("The room for a version, its code and resources, in bytes.")] long? BuildBytes = null,
                                     [Summary("The room for the data, the database and the workspace together, in bytes.")] long? DataBytes = null,
                                     [Summary("How many days of analytics its lambdas are shown.")] int? AnalyticsDays = null,
-                                    [Summary("What the tier is called on the pages; empty for the platform's own name for it."), MaxLength(40)] string? Label = null);
+                                    [Summary("What the tier is called on the pages; empty for the platform's own name for it."), MaxLength(40)] string? Label = null,
+                                    [Summary("Daily query allowance per lambda for the built-in agent capability (0 = disallowed)."), Range(0, 1_000_000)] int? AgentQueriesPerDay = null,
+                                    [Summary("Set true to make daily agent queries unlimited in this tier.")] bool? UnlimitedAgentQueries = null);
 
     /// <summary>
     /// What a change of the limits names, as the tool takes it.
@@ -217,7 +219,8 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
          : new TierSettings(change.BuildBytes ?? current.BuildBytes,
                             change.DataBytes ?? current.DataBytes,
                             change.AnalyticsDays ?? current.AnalyticsDays,
-                            change.Label == null ? current.Label : string.IsNullOrWhiteSpace(change.Label) ? null : change.Label.Trim());
+                            change.Label == null ? current.Label : string.IsNullOrWhiteSpace(change.Label) ? null : change.Label.Trim(),
+                            change.UnlimitedAgentQueries == true ? null : change.AgentQueriesPerDay ?? current.AgentQueriesPerDay);
 
     private static object Describe(ProductLimits limits) => new
     {
@@ -239,7 +242,8 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
         buildBytes = values.BuildBytes,
         dataBytes = values.DataBytes,
         analyticsDays = values.AnalyticsDays,
-        label = values.Label
+        label = values.Label,
+        agentQueriesPerDay = values.AgentQueriesPerDay
     };
 
     #endregion

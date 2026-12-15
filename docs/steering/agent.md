@@ -54,7 +54,8 @@ from those records. These rules hold for any agent; the runner's own follow.
   (`AgentOutcome`). A build that wrote no code is no success.
 - **Honest about limits**: a run says what it waits for and whom; the guide's
   `possible` says what an app cannot do, or does only with the operator, a key
-  of the user's own or another tier - an app here has no AI of its own.
+  of the user's own or another tier - mentioning the built-in `agent`
+  capability when offered, or stating apps have no AI of their own otherwise.
 - **Never asks for a key or password** in the conversation: it names them, the
   owner enters them in the editor or the workspace.
 - New pieces go into `Services/Agents`, a unit beside the service, and a new
@@ -166,6 +167,13 @@ the release notes say.
   unbounded runs one per installation. A new file of the runner is copied in
   its Dockerfile by name (`image.test.mjs` checks it), and a rule of it is
   tested without docker (`deploy/claude-code/*.test.mjs`).
-- Builds load no built-in tool (`--tools ""` plus the denylist) but
-  `WebSearch` where they search. `verify-tools.sh` checks what a build loaded from
-  the CLI's first line; run it after every change of the CLI's version.
+- **App tasks (`IAgentProvider.Tasks`, `IAgentTaskProvider`)**: optional role
+  backing the built-in `agent` capability (default `null`). Claude Code
+  (`POST /task`, `DELETE /task/:id`) defaults to Sonnet/medium, runs offline
+  in throwaway containers (no platform MCP, editor key, `X-Lambda-Agent`,
+  bash/FS, or web search/fetch regardless of `AGENT_WEB`/`AGENT_SEARCH`),
+  shares `AGENT_CONCURRENCY` in a lower-priority queue, enforces DB daily
+  quotas and per-lambda concurrency, and never logs or retains end-user
+  content (never in `agent_runs`).
+- Builds load no built-in tool (`--tools ""` + denylist) except `WebSearch`
+  when searching; tasks load none. Run `verify-tools.sh` after CLI updates.

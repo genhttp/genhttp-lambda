@@ -38,6 +38,18 @@ public sealed class FakeAgent : IAsyncDisposable
     /// <summary>Every job it was asked for, as it was asked.</summary>
     public ConcurrentQueue<JsonObject> Received { get; } = [];
 
+    /// <summary>Every app task POST /task body received.</summary>
+    public ConcurrentQueue<JsonObject> ReceivedTasks { get; } = [];
+
+    /// <summary>Every DELETE /task/:id cancellation id received.</summary>
+    public ConcurrentQueue<string> CancelledTasks { get; } = [];
+
+    /// <summary>Optional custom handler returning NDJSON events for POST /task.</summary>
+    public Func<JsonObject, IReadOnlyList<JsonObject>>? OnTask { get; set; }
+
+    /// <summary>When set, POST /task responds with this HTTP status code (e.g. 503 for busy).</summary>
+    public HttpStatusCode? RefuseTask { get; set; }
+
     /// <summary>Every job it was asked for, as the bytes that came, in UTF-8.</summary>
     public ConcurrentQueue<byte[]> Bodies { get; } = [];
 
@@ -288,10 +300,77 @@ public sealed class FakeAgent : IAsyncDisposable
                 health["attachments"] = new JsonObject { ["types"] = new JsonArray("image/png", "text/*"), ["maxBytes"] = 1024 * 1024, ["maxCount"] = 3 };
                 health["files"] = true;
                 health["asks"] = true;
+                health["tasks"] = new JsonObject
+                {
+                    ["running"] = 0,
+                    ["queued"] = 0,
+                    ["defaultModel"] = "sonnet",
+                    ["defaultEffort"] = "medium",
+                    ["timeout"] = 120,
+                    ["maxTurns"] = 10,
+                    ["returnsFiles"] = true,
+                    ["structuredOutput"] = true,
+                    ["attachments"] = new JsonObject { ["types"] = new JsonArray("image/png", "text/*"), ["maxBytes"] = 1024 * 1024, ["maxCount"] = 3 }
+                };
             }
 
             await SendAsync(context, HttpStatusCode.OK, health);
 
+            return;
+        }
+
+        if (request.HttpMethod == "POST" && path == "/task")
+        {
+            using var bytes = new MemoryStream();
+            await request.InputStream.CopyToAsync(bytes);
+
+            var body = (JsonObject)JsonNode.Parse(Encoding.UTF8.GetString(bytes.ToArray()))!;
+            ReceivedTasks.Enqueue(body);
+
+            if (RefuseTask is { } refusedTask)
+            {
+                await SendAsync(context, refusedTask, new JsonObject { ["error"] = "Task queue is busy." });
+                return;
+            }
+
+            IReadOnlyList<JsonObject> taskEvents = OnTask != null
+                ? OnTask(body)
+                :
+                [
+                    new JsonObject { ["type"] = "started", ["at"] = DateTimeOffset.UtcNow.ToString("O") },
+                    new JsonObject
+                    {
+                        ["type"] = "completed",
+                        ["at"] = DateTimeOffset.UtcNow.ToString("O"),
+                        ["outcome"] = "completed",
+                        ["elements"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = $"runner: {body["prompt"]?.GetValue<string>()}" })
+                    }
+                ];
+
+            context.Response.StatusCode = 200;
+            context.Response.ContentType = "application/x-ndjson";
+            context.Response.SendChunked = true;
+
+            try
+            {
+                foreach (var ev in taskEvents)
+                {
+                    await context.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(ev.ToJsonString() + "\n"));
+                    await context.Response.OutputStream.FlushAsync();
+                }
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+
+            return;
+        }
+
+        if (request.HttpMethod == "DELETE" && path.StartsWith("/task/", StringComparison.Ordinal))
+        {
+            CancelledTasks.Enqueue(path["/task/".Length..]);
+            await SendAsync(context, HttpStatusCode.OK, new JsonObject { ["cancelled"] = true });
             return;
         }
 

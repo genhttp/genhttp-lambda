@@ -33,7 +33,8 @@ public static class TierDescription
         policy.ExpiresWhenUnused,
         policy.Installation,
         above == null ? null : LambdaTierNames.Name(above.Tier),
-        above?.Label
+        above?.Label,
+        policy.AgentQueriesPerDay
     );
 
     public static TierResponse Of(ILimitsService limits, LambdaTier tier) => Of(limits.PolicyOf(tier), limits.Above(tier));

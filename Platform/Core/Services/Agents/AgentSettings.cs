@@ -28,8 +28,11 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// <param name="Defaults">The value each option takes where nobody chose, by option name; one not named here takes the integration's</param>
 /// <param name="Limits">What a run may take, where the agent holds runs to limits; nothing of either for what the integration holds a run to by default</param>
 /// <param name="GuardedLimits">What a run on a value behind the password may take; nothing of either for no limit</param>
+/// <param name="TaskOptions">Optional operator overrides for app-task provider options; omitted entries use the integration's task defaults</param>
+/// <param name="TaskLimits">Optional operator maximum timeout (seconds) and turns for app tasks; null entries use the integration's task defaults</param>
 public sealed record AgentSettings(bool Builds, bool Changes, IReadOnlyDictionary<string, IReadOnlyDictionary<string, OptionAccess>> Access,
-                                   IReadOnlyDictionary<string, string> Defaults, LimitSetting Limits, LimitSetting GuardedLimits)
+                                   IReadOnlyDictionary<string, string> Defaults, LimitSetting Limits, LimitSetting GuardedLimits,
+                                   IReadOnlyDictionary<string, string>? TaskOptions = null, LimitSetting? TaskLimits = null)
 {
 
     /// <summary>
@@ -39,7 +42,16 @@ public sealed record AgentSettings(bool Builds, bool Changes, IReadOnlyDictionar
     /// behind the password to nothing.
     /// </summary>
     public static readonly AgentSettings Default = new(true, true, new Dictionary<string, IReadOnlyDictionary<string, OptionAccess>>(),
-                                                       new Dictionary<string, string>(), LimitSetting.Agents, LimitSetting.Agents);
+                                                       new Dictionary<string, string>(), LimitSetting.Agents, LimitSetting.Agents,
+                                                       new Dictionary<string, string>(), LimitSetting.Agents);
+
+    /// <summary>Resolved non-null task option overrides.</summary>
+    public IReadOnlyDictionary<string, string> EffectiveTaskOptions => TaskOptions ?? EmptyOptions;
+
+    /// <summary>Resolved non-null task limit overrides.</summary>
+    public LimitSetting EffectiveTaskLimits => TaskLimits ?? LimitSetting.Agents;
+
+    private static readonly IReadOnlyDictionary<string, string> EmptyOptions = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>
     /// Who may choose a value, as decided here or - where nothing was - as the

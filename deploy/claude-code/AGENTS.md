@@ -88,10 +88,12 @@ Otherwise choose, and say what you chose. Never ask for the value of a key or
 a password: name the ones the app needs - the owner enters them in the editor.
 
 What the platform cannot do, or does only with somebody - the operator's
-permission to connect to other servers, a key of the owner's own, a tier with
-a domain - say so in those words rather than build something that pretends:
-`platform_guide`, `possible`, says which is which. An app here gets no AI of
-its own.
+permission to connect to other servers or run built-in AI tasks (`agent`), a
+key of the owner's own, a tier with a domain - say so in those words rather
+than build something that pretends: `platform_guide`, `capabilities` and
+`possible`, say which is which. Where `agent` is offered in an `ask` tier,
+offer to ask the operator with `request_capability 'agent'`; where it is not
+offered, an app gets no AI of its own and needs a key of the owner's own.
 
 ## You have a clock and a budget
 

@@ -10,10 +10,13 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// <param name="Defaults">What each option takes where nobody chose, by option name</param>
 /// <param name="Limits">What a run may take, replacing what was set: nothing of either for the agent's default, zero for no limit</param>
 /// <param name="GuardedLimits">The same, for a run behind the password</param>
+/// <param name="TaskOptions">Optional operator overrides for app-task options; empty value clears back to integration default</param>
+/// <param name="TaskLimits">Optional maximum timeout (seconds) and turns for app tasks; null clears back to integration default</param>
 public sealed record AgentSettingsChange(bool? Builds = null, bool? Changes = null,
                                          IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? Access = null,
                                          IReadOnlyDictionary<string, string>? Defaults = null,
-                                         LimitSetting? Limits = null, LimitSetting? GuardedLimits = null)
+                                         LimitSetting? Limits = null, LimitSetting? GuardedLimits = null,
+                                         IReadOnlyDictionary<string, string?>? TaskOptions = null, LimitSetting? TaskLimits = null)
 {
 
     /// <summary>Whether it changes anything of the given option.</summary>
@@ -32,7 +35,8 @@ public sealed record AgentSettingsChange(bool? Builds = null, bool? Changes = nu
                                            IEnumerable<(string Name, IEnumerable<(string Value, string Access)>? Values, string? Default)>? options = null,
                                            IEnumerable<(string Value, string Access)>? models = null, string? model = null,
                                            IEnumerable<string>? efforts = null, string? effort = null,
-                                           LimitSetting? limits = null, LimitSetting? guardedLimits = null)
+                                           LimitSetting? limits = null, LimitSetting? guardedLimits = null,
+                                           IReadOnlyDictionary<string, string?>? taskOptions = null, LimitSetting? taskLimits = null)
     {
         var access = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
         var defaults = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -94,7 +98,7 @@ public sealed record AgentSettingsChange(bool? Builds = null, bool? Changes = nu
             }
         }
 
-        return new AgentSettingsChange(builds, changes, access.Count > 0 ? access : null, defaults.Count > 0 ? defaults : null, limits, guardedLimits);
+        return new AgentSettingsChange(builds, changes, access.Count > 0 ? access : null, defaults.Count > 0 ? defaults : null, limits, guardedLimits, taskOptions, taskLimits);
     }
 
 }

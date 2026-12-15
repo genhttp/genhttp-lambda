@@ -27,6 +27,8 @@ interface Limit {
   bytes?: boolean;
   /** Words rather than a number, which may be left empty. */
   text?: boolean;
+  /** Optional non-negative integer: empty means unlimited (null), 0 means disallowed. */
+  nullable?: boolean;
 }
 
 /** What each tier has, the same for every tier: a column each. */
@@ -39,6 +41,8 @@ const TIER: (Limit & { key: keyof TierLimits })[] = [
     note: 'Combined storage quota for a lambda’s database and workspace, shared by every capability that keeps data. Enforced on new writes without deleting existing data. A lambda can be given its own allowance on its page, or when approving a request.' },
   { key: 'analyticsDays', title: 'Analytics window', unit: 'days',
     note: 'Maximum analytics history visible to owners (up to 365 days). Full 12-month data is always stored, so upgrading a tier immediately reveals older history.' },
+  { key: 'agentQueriesPerDay', title: 'Agent queries per day', unit: '/ day', nullable: true,
+    note: 'Daily UTC query allowance per lambda for the built-in agent capability. Enter 0 to disallow queries, or leave empty for unlimited. Individual lambdas can be given their own limit on their page.' },
 ];
 
 /** Only the sandbox's: production and system lambdas are kept online and kept. */
@@ -82,7 +86,11 @@ function toDraft(limits: AdminLimits): Draft {
     for (const limit of TIER) {
       const value = limits[tier][limit.key];
 
-      draft[`${tier}.${limit.key}`] = limit.text ? String(value ?? '') : show(value as number, limit.bytes);
+      draft[`${tier}.${limit.key}`] = limit.text
+        ? String(value ?? '')
+        : limit.nullable
+          ? (value == null ? '' : String(value))
+          : show(value as number, limit.bytes);
     }
   }
 
@@ -108,9 +116,24 @@ function parse(text: string, bytes?: boolean): number | null {
   return Number.isInteger(value) ? value : null;
 }
 
+/** What a nullable non-negative integer field says: empty -> null (unlimited), 0..1_000_000 -> int, invalid -> undefined. */
+function parseNullable(text: string): number | null | undefined {
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0 || value > 1_000_000) {
+    return undefined;
+  }
+  return value;
+}
+
 /** Whether a field holds what the server takes for it. */
 const valid = (limit: Limit, text: string) =>
-  limit.text ? text.trim().length <= 24 : parse(text, limit.bytes) !== null;
+  limit.text
+    ? text.trim().length <= 24
+    : limit.nullable
+      ? parseNullable(text) !== undefined
+      : parse(text, limit.bytes) !== null;
 
 function fromDraft(draft: Draft): AdminLimits | null {
   const read = (key: string, bytes?: boolean) => parse(draft[key] ?? '', bytes);
@@ -125,6 +148,7 @@ function fromDraft(draft: Draft): AdminLimits | null {
       dataBytes: read(`${name}.dataBytes`, true)!,
       analyticsDays: read(`${name}.analyticsDays`)!,
       label: value('label').trim() === '' ? null : value('label').trim(),
+      agentQueriesPerDay: parseNullable(value('agentQueriesPerDay')) ?? null,
     };
   };
 
@@ -331,7 +355,7 @@ export function LimitsSection({ access }: { access: Access }) {
 
             <span className="text-[13px] text-slate-500">
               {parsed === null
-                ? 'Values must be positive whole numbers (MB sizes allow decimals; labels up to 24 characters).'
+                ? 'Values must be positive whole numbers (MB sizes allow decimals; agent queries allow 0 or empty for unlimited; labels up to 24 characters).'
                 : dirty
                   ? 'Unsaved changes.'
                   : 'All changes saved.'}
@@ -397,7 +421,7 @@ function Input({ id, label, column, limit, value, changed, valid, onChange }: {
           autoComplete="off"
           aria-label={label}
           aria-invalid={!valid}
-          placeholder={limit.text ? column : undefined}
+          placeholder={limit.text ? column : limit.nullable ? 'Unlimited' : undefined}
           style={{ paddingRight: `${(unit === '' ? 0.75 : unit.length * 0.5 + 1.4) + (changed ? 0.75 : 0)}rem` }}
           className={`field py-1.5 text-sm ${limit.text ? '' : 'text-right font-mono'} ${valid ? '' : '!border-red-500 !ring-red-500'}`}
         />

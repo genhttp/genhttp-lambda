@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 
 using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Lambda.Data.Entities;
 
@@ -127,7 +128,7 @@ public sealed record LambdaOptions
     /// keeps files has all of it for them. Each feature's copy of the data is
     /// held to it on its own.
     /// </remarks>
-    public TierSettings Sandbox { get; init; } = new(32L * 1024 * 1024, 512L * 1024 * 1024, 7);
+    public TierSettings Sandbox { get; init; } = new(32L * 1024 * 1024, 512L * 1024 * 1024, 7, AgentQueriesPerDay: 25);
 
     /// <summary>
     /// What a lambda in production may have: room for pictures, recordings
@@ -137,7 +138,7 @@ public sealed record LambdaOptions
     /// <remarks>
     /// Never less than a sandbox lambda may have, however the two are set.
     /// </remarks>
-    public TierSettings Production { get; init; } = new(128L * 1024 * 1024, 4096L * 1024 * 1024, 365);
+    public TierSettings Production { get; init; } = new(128L * 1024 * 1024, 4096L * 1024 * 1024, 365, AgentQueriesPerDay: 500);
 
     /// <summary>
     /// What a system lambda may have: the same as one in production, since
@@ -148,7 +149,17 @@ public sealed record LambdaOptions
     /// Limits nonetheless: the installation's own lambdas run in the same
     /// process and on the same disk as everybody else's.
     /// </remarks>
-    public TierSettings System { get; init; } = new(128L * 1024 * 1024, 4096L * 1024 * 1024, 365);
+    public TierSettings System { get; init; } = new(128L * 1024 * 1024, 4096L * 1024 * 1024, 365, AgentQueriesPerDay: null);
+
+    /// <summary>
+    /// Host-level overrides for default capability tier rules, applied when
+    /// the operator has not saved rules in Platform → Capabilities.
+    /// </summary>
+    /// <remarks>
+    /// Allows a host (such as Cloud) to choose stricter default tier rules
+    /// declaratively without Core branching on <see cref="InstallationProfile"/>.
+    /// </remarks>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<LambdaTier, CapabilityRule>>? CapabilityDefaults { get; init; }
 
     /// <summary>
     /// The tier a new lambda starts in.

@@ -13,5 +13,7 @@ public sealed record AgentUsageSummary(
     [Summary("How long they worked, together, in seconds")]
     long Seconds,
     [Summary("The runs and their time by each value of each option they ran on")]
-    IReadOnlyList<OptionUsage> Options
+    IReadOnlyList<OptionUsage> Options,
+    [Summary("Aggregate usage of the built-in agent capability by deployed lambdas, where supported")]
+    AgentTaskUsageSummary? Tasks = null
 );

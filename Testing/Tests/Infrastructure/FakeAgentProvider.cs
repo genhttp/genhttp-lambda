@@ -17,12 +17,35 @@ namespace GenHTTP.Lambda.Tests.Infrastructure;
 /// Its options are named as no real integration's are, so a test proves the
 /// platform offers, records and counts whatever an integration brings.
 /// </remarks>
-public sealed class FakeAgentProvider : IAgentProvider, IIntegrationBuilder<IAgentProvider>
+public sealed class FakeAgentProvider : IAgentProvider, IAgentTaskProvider, IIntegrationBuilder<IAgentProvider>
 {
     private readonly ConcurrentDictionary<string, FakeRun> _runs = new(StringComparer.Ordinal);
 
     /// <summary>What it says it can do; a test changes it to see the pages follow.</summary>
     public AgentCapabilities Capabilities { get; set; } = Everything;
+
+    /// <summary>Whether this fake agent exposes app-task execution (<see cref="IAgentProvider.Tasks"/>).</summary>
+    public bool SupportsTasks { get; set; } = true;
+
+    /// <summary>Task-specific capabilities advertised when <see cref="SupportsTasks"/> is true.</summary>
+    public AgentTaskCapabilities TaskCapabilities { get; set; } = new(
+        Everything.Attachments,
+        ReturnsFiles: true,
+        StructuredOutput: true,
+        new AgentLimitSupport(true, true, new AgentLimits(TimeSpan.FromSeconds(120), 10)),
+        new Dictionary<string, string> { ["engine"] = "swift", ["tone"] = "plain" });
+
+    /// <summary>Exposed when <see cref="SupportsTasks"/> is true; null otherwise.</summary>
+    public IAgentTaskProvider? Tasks => SupportsTasks ? this : null;
+
+    /// <summary>Every app task request received by <see cref="ExecuteTaskAsync"/>.</summary>
+    public ConcurrentQueue<AgentTaskRequest> ReceivedTasks { get; } = [];
+
+    /// <summary>Task ids whose CancellationToken fired while executing.</summary>
+    public ConcurrentQueue<string> CancelledTasks { get; } = [];
+
+    /// <summary>Custom handler for app tasks; defaults to echoing the prompt as text.</summary>
+    public Func<AgentTaskRequest, CancellationToken, IAsyncEnumerable<AgentTaskEvent>>? TaskHandler { get; set; }
 
     /// <summary>Every run it was handed, as it was handed.</summary>
     public ConcurrentQueue<AgentRun> Received { get; } = [];
@@ -140,6 +163,32 @@ public sealed class FakeAgentProvider : IAgentProvider, IIntegrationBuilder<IAge
         => ValueTask.FromResult(Reachable
             ? new AgentLoad(true, 2, _runs.Values.Count(r => r.Working), _runs.Values.Count(r => r.Waiting), [new IntegrationDetail("Played by", "a test")])
             : AgentLoad.Unreachable);
+
+    #endregion
+
+    #region App Tasks
+
+    public async IAsyncEnumerable<AgentTaskEvent> ExecuteTaskAsync(AgentTaskRequest request, [EnumeratorCancellation] CancellationToken cancellation = default)
+    {
+        ReceivedTasks.Enqueue(request);
+
+        using var reg = cancellation.Register(() => CancelledTasks.Enqueue(request.Id));
+
+        if (TaskHandler != null)
+        {
+            await foreach (var ev in TaskHandler(request, cancellation))
+            {
+                yield return ev;
+            }
+            yield break;
+        }
+
+        yield return new AgentTaskStarted(DateTimeOffset.UtcNow);
+        yield return new AgentTaskCompleted(
+            DateTimeOffset.UtcNow,
+            AgentTaskOutcome.Completed,
+            [new AgentTaskText($"echo: {request.Prompt}")]);
+    }
 
     #endregion
 

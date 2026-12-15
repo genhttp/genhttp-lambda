@@ -27,6 +27,13 @@ export const capabilities: EditorMessages['capabilities'] = {
       simpleSummary: 'Pozwala twojej aplikacji pobierać dane z innych usług w internecie, takich jak pogoda czy płatności.',
       requestHint: 'Z jakimi usługami się łączy i po co.',
     },
+    agent: {
+      name: 'Agent',
+      summary: 'Uruchamia zadania agenta AI z kodu po stronie serwera, aby generować tekst, ustrukturyzowany JSON lub pliki.',
+      simpleName: 'Asystent AI',
+      simpleSummary: 'Pozwala twojej aplikacji streszczać, klasyfikować, redagować teksty lub tworzyć pliki z pomocą AI.',
+      requestHint: 'Jakie zadania twoja aplikacja wykonuje z pomocą AI i dla kogo.',
+    },
   },
 
   states: {
@@ -99,6 +106,17 @@ export const capabilities: EditorMessages['capabilities'] = {
     notCovered:
       'Żądania z przeglądarki nie są ograniczane: front end może wywoływać publiczne API bezpośrednio, a żądania przychodzące, webhooki i WebSockety zawsze działają. Dla publicznych API, które na to pozwalają, lepiej użyć przeglądarki.',
   },
+  quota: {
+    today: 'Dzisiejsze zapytania',
+    unlimited: (used) => `Dzisiejsze zapytania: ${used} (bez dziennego limitu)`,
+    disallowed: '0 dozwolonych zapytań dziennie',
+    resets: 'Resetuje się codziennie o 00:00 UTC.',
+  },
+  disclosure: {
+    title: 'Dostawca AI i przetwarzanie danych',
+    poweredBy: (agent) => `Obsługiwane przez ${agent}.`,
+    poweredByVendor: (agent, vendor) => `Obsługiwane przez ${agent} (${vendor}).`,
+  },
 
   refused: 'Ten kod najpierw potrzebuje możliwości',
   refusedText: 'Używa czegoś, z czego ta lambda nie może jeszcze korzystać. Poproś o to operatora strony w sekcji Możliwości.',
@@ -134,5 +152,11 @@ export const capabilities: EditorMessages['capabilities'] = {
     refused: 'Twoja zmiana najpierw potrzebuje zgody',
     refusedText: 'Używa czegoś, z czego twoja aplikacja nie może jeszcze korzystać. Najpierw poproś o to operatora strony.',
     openCapabilities: 'Zobacz, co potrafi twoja aplikacja',
+    quotaUsed: (used, limit) => `Wykorzystano dziś: ${used} z ${limit}`,
+    quotaUnlimited: (used) => `Wykorzystano dziś: ${used}`,
+    quotaDisallowed: 'Dzienny limit wynosi 0',
+    quotaResets: 'Resetuje się o 00:00 UTC',
+    disclosure: (agent) => `Obsługiwane przez ${agent}`,
+    disclosureVendor: (agent, vendor) => `Obsługiwane przez ${agent} (${vendor})`,
   },
 };

@@ -52,6 +52,12 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
 
     private const string GuardedStepsKey = "agent.limit.guarded-steps";
 
+    private const string TaskOptionPrefix = "agent.task.option.";
+
+    private const string TaskTimeKey = "agent.task.limit.time";
+
+    private const string TaskStepsKey = "agent.task.limit.steps";
+
     private const string LegacyModelPrefix = "agent.model.";
 
     private const string LegacyDefaultModelKey = "agent.default-model";
@@ -98,6 +104,7 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
 
         var access = new Dictionary<string, Dictionary<string, OptionAccess>>(StringComparer.Ordinal);
         var defaults = new Dictionary<string, string>(StringComparer.Ordinal);
+        var taskOptions = new Dictionary<string, string>(StringComparer.Ordinal);
 
         void Decide(string option, string value, OptionAccess decided, bool overwrite)
         {
@@ -153,13 +160,20 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
             {
                 defaults[key[DefaultPrefix.Length..]] = value;
             }
+
+            if (key.StartsWith(TaskOptionPrefix, StringComparison.Ordinal) && Named(key[TaskOptionPrefix.Length..]) && Named(value))
+            {
+                taskOptions[key[TaskOptionPrefix.Length..]] = value;
+            }
         }
 
         return new AgentSettings(Flag(stored, BuildsKey, fallback.Builds), Flag(stored, ChangesKey, fallback.Changes),
                                  access.ToDictionary(a => a.Key, a => (IReadOnlyDictionary<string, OptionAccess>)a.Value, StringComparer.Ordinal),
                                  defaults,
                                  new LimitSetting(Number(stored, TimeKey), Number(stored, StepsKey)),
-                                 new LimitSetting(Number(stored, GuardedTimeKey), Number(stored, GuardedStepsKey)));
+                                 new LimitSetting(Number(stored, GuardedTimeKey), Number(stored, GuardedStepsKey)),
+                                 taskOptions,
+                                 new LimitSetting(Number(stored, TaskTimeKey), Number(stored, TaskStepsKey)));
     }
 
     private static bool Flag(Dictionary<string, string> stored, string key, bool fallback)
@@ -202,6 +216,15 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
             await using var database = await databases.CreateDbContextAsync(cancellation);
 
             var rows = Flatten(settings).ToList();
+
+            // Remove any task option overrides that were cleared back to integration defaults.
+            var keptTaskKeys = settings.EffectiveTaskOptions.Keys.Select(k => TaskOptionPrefix + k).ToHashSet(StringComparer.Ordinal);
+            var staleTaskRows = await database.Settings.Where(s => s.Key.StartsWith(TaskOptionPrefix)).ToListAsync(cancellation);
+
+            foreach (var stale in staleTaskRows.Where(s => !keptTaskKeys.Contains(s.Key)))
+            {
+                database.Settings.Remove(stale);
+            }
 
             foreach (var (key, value) in rows)
             {
@@ -260,6 +283,14 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
         yield return (StepsKey, Text(settings.Limits.Steps));
         yield return (GuardedTimeKey, Text(settings.GuardedLimits.Seconds));
         yield return (GuardedStepsKey, Text(settings.GuardedLimits.Steps));
+
+        foreach (var (option, value) in settings.EffectiveTaskOptions)
+        {
+            yield return (TaskOptionPrefix + option, value);
+        }
+
+        yield return (TaskTimeKey, Text(settings.EffectiveTaskLimits.Seconds));
+        yield return (TaskStepsKey, Text(settings.EffectiveTaskLimits.Steps));
     }
 
     private static string? Text(int? number) => number?.ToString(CultureInfo.InvariantCulture);

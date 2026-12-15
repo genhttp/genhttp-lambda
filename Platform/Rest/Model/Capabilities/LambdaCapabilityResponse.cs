@@ -43,7 +43,11 @@ public sealed record LambdaCapabilityResponse(
     [Summary("What to say asking for it - what the operator needs to know to decide")]
     string? RequestHint,
     [Summary("Whether the code uses it, as far as what is written tells: of the newest version - in a lambda's summary, of the version online or else the newest - or of the feature where one was named")]
-    bool? Uses
+    bool? Uses,
+    [Summary("Today's UTC daily quota usage and allowance, for quota-governed capabilities such as `agent`")]
+    CapabilityQuotaResponse? Quota = null,
+    [Summary("Provider disclosure showing which agent system backs this capability and where task data is sent")]
+    CapabilityDisclosureResponse? Disclosure = null
 )
 {
 
@@ -51,6 +55,8 @@ public sealed record LambdaCapabilityResponse(
         => new(standing.Capability, standing.Info.Name, standing.Info.Summary, standing.Info.SimpleName, standing.Info.SimpleSummary, standing.Info.BuiltIn,
                CapabilityStateNames.Name(standing.State), CapabilityRuleNames.Name(standing.Rule), standing.Stateful, standing.On,
                standing.Data != null ? DataStoreResponse.Of(standing.Data) : null, CapabilityGrantStatusNames.Name(standing.Status), standing.Changed,
-               standing.Purpose, standing.Note, [.. standing.Elsewhere.Select(LambdaTierNames.Name)], standing.Info.RequestHint, standing.Uses);
+               standing.Purpose, standing.Note, [.. standing.Elsewhere.Select(LambdaTierNames.Name)], standing.Info.RequestHint, standing.Uses,
+               standing.Quota != null ? CapabilityQuotaResponse.Of(standing.Quota) : null,
+               standing.Disclosure != null ? CapabilityDisclosureResponse.Of(standing.Disclosure) : null);
 
 }

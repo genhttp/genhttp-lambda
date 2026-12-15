@@ -32,6 +32,12 @@ public interface IAgentService
     AgentCapabilities? Capabilities { get; }
 
     /// <summary>
+    /// Task-specific capabilities of the installation's agent where app tasks are supported,
+    /// or nothing when the integration does not expose <see cref="IAgentProvider.Tasks"/>.
+    /// </summary>
+    AgentTaskCapabilities? TaskCapabilities { get; }
+
+    /// <summary>
     /// How many builds and messages one address is allowed in a day.
     /// </summary>
     int PerDay { get; }

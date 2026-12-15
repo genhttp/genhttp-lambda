@@ -27,6 +27,13 @@ export const capabilities: EditorMessages['capabilities'] = {
       simpleSummary: 'Memungkinkan aplikasi Anda mengambil data dari layanan lain di internet, seperti cuaca atau pembayaran.',
       requestHint: 'Layanan mana yang dihubungi, dan untuk apa.',
     },
+    agent: {
+      name: 'Agen',
+      summary: 'Menjalankan tugas agen AI dari kode sisi server untuk menghasilkan teks, JSON terstruktur, atau file.',
+      simpleName: 'Asisten AI',
+      simpleSummary: 'Memungkinkan aplikasi Anda merangkum, mengelompokkan, menyusun teks, atau membuat file dengan AI.',
+      requestHint: 'Tugas apa yang dijalankan aplikasi Anda dengan AI, dan untuk siapa.',
+    },
   },
 
   states: {
@@ -99,6 +106,17 @@ export const capabilities: EditorMessages['capabilities'] = {
     notCovered:
       'Permintaan dari sisi browser tidak dibatasi: front end dapat memanggil API publik secara langsung, dan permintaan masuk, webhook, serta WebSocket selalu berfungsi. Gunakan browser untuk API publik yang mengizinkannya.',
   },
+  quota: {
+    today: 'Kueri hari ini',
+    unlimited: (used) => `${used} kueri digunakan hari ini (tanpa batas harian)`,
+    disallowed: '0 kueri diizinkan per hari',
+    resets: 'Diatur ulang setiap hari pukul 00:00 UTC.',
+  },
+  disclosure: {
+    title: 'Penyedia AI dan penanganan data',
+    poweredBy: (agent) => `Didukung oleh ${agent}.`,
+    poweredByVendor: (agent, vendor) => `Didukung oleh ${agent} (${vendor}).`,
+  },
 
   refused: 'Kode ini membutuhkan kemampuan terlebih dahulu',
   refusedText: 'Kode ini menggunakan sesuatu yang belum boleh digunakan lambda ini. Mintalah kepada operator situs di Kemampuan.',
@@ -134,5 +152,11 @@ export const capabilities: EditorMessages['capabilities'] = {
     refused: 'Perubahan Anda memerlukan izin terlebih dahulu',
     refusedText: 'Perubahan ini menggunakan sesuatu yang belum boleh digunakan aplikasi Anda. Mintalah dahulu kepada operator situs.',
     openCapabilities: 'Lihat apa yang dapat dilakukan aplikasi Anda',
+    quotaUsed: (used, limit) => `${used} dari ${limit} digunakan hari ini`,
+    quotaUnlimited: (used) => `${used} digunakan hari ini`,
+    quotaDisallowed: 'Batas harian adalah 0',
+    quotaResets: 'Diatur ulang pukul 00:00 UTC',
+    disclosure: (agent) => `Didukung oleh ${agent}`,
+    disclosureVendor: (agent, vendor) => `Didukung oleh ${agent} (${vendor})`,
   },
 };

@@ -296,6 +296,36 @@ public sealed class LambdaHosting(IDbContextFactory<LambdaDbContext> databases, 
         return await describer.DescribeAsync(database, lambda, CancellationToken.None);
     }
 
+    public async ValueTask<LambdaInfo> ChangeAgentLimitAsync(string privateKey, int? queriesPerDay, CancellationToken cancellation = default)
+    {
+        if (queriesPerDay is < 0 or > 1_000_000)
+        {
+            throw LambdaException.Invalid("Agent queries per day must be zero or greater (at most 1,000,000), or null to use the tier's allowance.");
+        }
+
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        var lambda = await LambdaGuard.RequireAsync(database, privateKey, cancellation);
+
+        if (limits.PolicyOf(lambda.Tier).ReadOnly)
+        {
+            throw LambdaException.Forbidden($"'{lambda.PublicKey}' is a demo, which the installation keeps: it cannot be given an agent quota override.");
+        }
+
+        if (lambda.AgentQueriesPerDay != queriesPerDay)
+        {
+            lambda.AgentQueriesPerDay = queriesPerDay;
+            lambda.Modified = DateTime.UtcNow;
+
+            await database.SaveChangesAsync(cancellation);
+
+            logger.LogInformation("Changed agent query limit of lambda {Lambda} #{LambdaId} to {Limit}", lambda.PublicKey, lambda.Id,
+                                  queriesPerDay?.ToString(CultureInfo.InvariantCulture) ?? "(its tier's)");
+        }
+
+        return await describer.DescribeAsync(database, lambda, CancellationToken.None);
+    }
+
     /// <summary>
     /// What an owner is told who asks for a domain where the tier of their
     /// lambda has none: which tier has, as the installation calls it.

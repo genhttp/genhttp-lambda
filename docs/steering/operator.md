@@ -50,9 +50,9 @@ timer).
   (owner)**: its page sums up every editor section, read only. A feature the
   editor gains gets its line there (`console/uses.tsx`) and a census count.
 - **The operator's actions**: online, tier, domain, a capability allowed,
-  declined or revoked, its own data allowance, block, remove. Nothing that is
-  the owner's (switching a capability on or off, data, analytics, showcase,
-  source).
+  declined or revoked, its own data allowance and daily agent query allowance,
+  block, remove. Nothing that is the owner's (switching a capability on or
+  off, data, analytics, showcase, source).
 - **Capabilities are decided in two places (owner, #264)**: the rules per
   tier in Platform → Capabilities, a matrix of Allow, Ask and Deny per
   capability (Ask disabled where a tier has no owner to ask); and the

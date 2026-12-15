@@ -205,6 +205,8 @@ public sealed class LambdaOperatorTools(IOperatorOverview overview, IOperatorLam
                 database = summary.Database.Enabled ? new { items = summary.Database.Items, bytes = summary.Database.UsedBytes } : null,
                 dataAllowance = lambda.DataBytes ?? lambda.Policy.MaxDataBytes,
                 dataAllowanceOwn = lambda.DataBytes != null,
+                agentAllowance = lambda.AgentQueriesPerDay ?? lambda.Policy.AgentQueriesPerDay,
+                agentAllowanceOwn = lambda.AgentQueriesPerDay != null,
                 secrets = summary.Secrets.Enabled ? new { count = summary.Secrets.Secrets.Count, missing = summary.Secrets.Missing } : null
             },
             problems = summary.Problems.Select(l => new
@@ -230,7 +232,8 @@ public sealed class LambdaOperatorTools(IOperatorOverview overview, IOperatorLam
                 changed = c.Changed,
                 purpose = c.Purpose,
                 note = c.Note,
-                uses = c.Uses
+                uses = c.Uses,
+                quota = c.Quota == null ? null : new { used = c.Quota.Used, limit = c.Quota.Limit, resetsAt = c.Quota.ResetsAt, own = c.Quota.Own }
             }),
             uses = new
             {

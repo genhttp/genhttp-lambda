@@ -83,7 +83,7 @@
         <!-- the files every exported project gets, see ProjectPacker -->
         <EmbeddedResource Include="Resources/Export/*.txt" WithCulture="false" />
         <!-- and the contracts its code compiles against, where they are not taken from NuGet (see ProjectContracts) -->
-        <EmbeddedResource Include="../../API/Capabilities/*.cs" LogicalName="GenHTTP.Lambda.Resources.Contracts.%(Filename)%(Extension)" WithCulture="false" />
+        <EmbeddedResource Include="../../API/Capabilities/**/*.cs" Exclude="../../API/Capabilities/obj/**;../../API/Capabilities/bin/**" LogicalName="GenHTTP.Lambda.Resources.Contracts.%(Filename)%(Extension)" WithCulture="false" />
         <!-- the texts of the licenses a lambda's source can be published under, see SourceLicenses -->
         <EmbeddedResource Include="Resources/Licenses/*.txt" WithCulture="false" />
     </ItemGroup>

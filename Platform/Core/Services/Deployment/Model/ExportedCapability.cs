@@ -1,4 +1,5 @@
 using GenHTTP.Lambda.Api.Capabilities;
+using GenHTTP.Lambda.Capabilities.Agent;
 using GenHTTP.Lambda.Integrations.Sqlite;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment.Compilation;
@@ -68,10 +69,19 @@ public sealed record ExportedCapability(string Id, string? Member, string? TypeN
         CapabilityIds.Database => new(id, LambdaSurface.Database, "ILambdaDatabase<SqliteConnection>",
                                       "What the app keeps its records in: a SQLite file in database/, made empty the first time it connects.",
                                       BuiltInExports.Database, SqliteDatabase.Binding.Namespaces, NoTypes),
+        CapabilityIds.Agent => new(id, LambdaSurface.Agent, "ILambdaAgent",
+                                   "Built-in AI agent tasks (local stand-in; wire your own ILambdaAgent implementation when running outside GenHTTP Lambda).",
+                                   BuiltInExports.Agent, ["GenHTTP.Lambda.Capabilities.Agent"], AgentTypes),
         _ => null
     };
 
     private static readonly IReadOnlySet<string> NoTypes = new HashSet<string>();
+
+    private static readonly IReadOnlySet<string> AgentTypes = typeof(ILambdaAgent).Assembly
+        .GetExportedTypes()
+        .Where(t => !t.IsNested && t.Namespace == typeof(ILambdaAgent).Namespace)
+        .Select(t => t.Name.Contains('`') ? t.Name[..t.Name.IndexOf('`')] : t.Name)
+        .ToHashSet(StringComparer.Ordinal);
 
     #endregion
 

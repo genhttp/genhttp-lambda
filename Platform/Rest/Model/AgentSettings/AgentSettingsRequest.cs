@@ -31,7 +31,11 @@ public sealed record AgentSettingsRequest(
     [Summary("What a run may take, where the agent holds runs to limits - replacing what was set")]
     AgentLimitsModel? Limits = null,
     [Summary("What a run on a value behind the password may take - replacing what was set")]
-    AgentLimitsModel? GuardedLimits = null
+    AgentLimitsModel? GuardedLimits = null,
+    [Summary("Optional default provider options for app tasks (empty string clears an override back to the integration default)")]
+    IReadOnlyDictionary<string, string?>? TaskOptions = null,
+    [Summary("Optional maximum timeout (seconds) and turns for app tasks - replacing what was set")]
+    AgentLimitsModel? TaskLimits = null
 )
 {
 
@@ -49,7 +53,9 @@ public sealed record AgentSettingsRequest(
             Efforts,
             Effort,
             Limits is { } limits ? new LimitSetting(limits.Seconds, limits.Steps) : null,
-            GuardedLimits is { } guarded ? new LimitSetting(guarded.Seconds, guarded.Steps) : null
+            GuardedLimits is { } guarded ? new LimitSetting(guarded.Seconds, guarded.Steps) : null,
+            TaskOptions,
+            TaskLimits is { } taskLimits ? new LimitSetting(taskLimits.Seconds, taskLimits.Steps) : null
         );
 
 }

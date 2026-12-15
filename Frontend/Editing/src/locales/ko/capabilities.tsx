@@ -27,6 +27,13 @@ export const capabilities: EditorMessages['capabilities'] = {
       simpleSummary: '앱이 날씨나 결제처럼 인터넷의 다른 서비스에서 데이터를 가져올 수 있게 해 줘요.',
       requestHint: '어떤 서비스에 왜 연결하나요?',
     },
+    agent: {
+      name: '에이전트',
+      summary: '서버 측 코드에서 AI 에이전트 작업을 실행해 텍스트, 구조화된 JSON 또는 파일을 생성해요.',
+      simpleName: 'AI 어시스턴트',
+      simpleSummary: '앱에서 AI로 내용을 요약하거나 분류하고, 글을 쓰거나 파일을 만들 수 있어요.',
+      requestHint: '앱이 AI로 어떤 작업을 하는지, 누구를 위한 것인지 적어 주세요.',
+    },
   },
 
   states: {
@@ -99,6 +106,17 @@ export const capabilities: EditorMessages['capabilities'] = {
     notCovered:
       '브라우저 쪽 요청은 제한되지 않아요. 프런트엔드는 공개 API를 직접 호출할 수 있고, 들어오는 요청, 웹훅, WebSocket은 항상 작동해요. 허용되는 공개 API는 브라우저에서 호출하는 편이 좋아요.',
   },
+  quota: {
+    today: '오늘 쿼리',
+    unlimited: (used) => `오늘 쿼리 ${used}건 사용 (일일 제한 없음)`,
+    disallowed: '일일 허용 쿼리 0건',
+    resets: '매일 00:00 UTC에 초기화돼요.',
+  },
+  disclosure: {
+    title: 'AI 제공업체 및 데이터 처리',
+    poweredBy: (agent) => `${agent} 기반으로 동작해요.`,
+    poweredByVendor: (agent, vendor) => `${agent} (${vendor}) 기반으로 동작해요.`,
+  },
 
   refused: '이 코드는 먼저 기능이 필요해요',
   refusedText: '이 람다가 아직 쓸 수 없는 것을 사용해요. 기능에서 사이트 운영자에게 요청하세요.',
@@ -134,5 +152,11 @@ export const capabilities: EditorMessages['capabilities'] = {
     refused: '변경하려면 먼저 허락이 필요해요',
     refusedText: '앱이 아직 쓸 수 없는 것을 사용해요. 먼저 사이트 운영자에게 요청하세요.',
     openCapabilities: '내 앱이 할 수 있는 것 보기',
+    quotaUsed: (used, limit) => `오늘 ${limit}회 중 ${used}회 사용`,
+    quotaUnlimited: (used) => `오늘 ${used}회 사용`,
+    quotaDisallowed: '하루 한도 0회',
+    quotaResets: '00:00 UTC에 초기화',
+    disclosure: (agent) => `${agent} 기반`,
+    disclosureVendor: (agent, vendor) => `${agent} (${vendor}) 기반`,
   },
 };

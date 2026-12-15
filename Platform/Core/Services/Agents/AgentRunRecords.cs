@@ -214,6 +214,37 @@ public sealed class AgentRunRecords(IDbContextFactory<LambdaDbContext> databases
     }
 
     /// <summary>
+    /// Aggregate app-task usage counters since a UTC calendar day (<c>yyyy-MM-dd</c>),
+    /// excluding demos and never returning prompts or lambda identities.
+    /// </summary>
+    public async ValueTask<AgentTaskUsageSummary> TaskUsageSinceAsync(string sinceDay, CancellationToken cancellation = default)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        var rows = await database.AgentTaskUsage.AsNoTracking()
+                                 .Where(u => string.Compare(u.Day, sinceDay) >= 0 && u.Used > 0 && u.Lambda!.Tier != GenHTTP.Lambda.Api.LambdaTier.Demo)
+                                 .Select(u => new { u.LambdaId, u.Used, u.Completed, u.Failed, u.DurationMs })
+                                 .ToListAsync(cancellation);
+
+        var queries = 0;
+        var completed = 0;
+        var failed = 0;
+        var durationMs = 0L;
+        var lambdas = new HashSet<long>();
+
+        foreach (var row in rows)
+        {
+            queries += row.Used;
+            completed += row.Completed;
+            failed += row.Failed;
+            durationMs += row.DurationMs;
+            lambdas.Add(row.LambdaId);
+        }
+
+        return new AgentTaskUsageSummary(queries, completed, failed, durationMs / 1000L, lambdas.Count);
+    }
+
+    /// <summary>
     /// Removes the runs that ended before a moment, with their events, and
     /// says which files went with them.
     /// </summary>

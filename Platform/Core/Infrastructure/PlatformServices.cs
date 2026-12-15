@@ -136,6 +136,11 @@ internal static class PlatformServices
         services.AddSingleton<WorkspaceCapability>();
         services.AddSingleton<SecretsCapability>();
         services.AddSingleton<ConnectivityCapability>();
+        services.AddSingleton<AgentTaskQuota>();
+        services.AddSingleton(provider => new Lazy<ICapabilityRules>(provider.GetRequiredService<ICapabilityRules>));
+        services.AddSingleton(provider => new Lazy<IAgentService>(provider.GetRequiredService<IAgentService>));
+        services.AddSingleton<AgentTaskExecutor>();
+        services.AddSingleton<AgentCapability>();
         services.AddSingleton<PlatformCapabilityLimits>();
         services.AddSingleton<CapabilityRegistry>();
         services.AddSingleton<ICapabilityCatalog>(provider => provider.GetRequiredService<CapabilityRegistry>());

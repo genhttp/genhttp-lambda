@@ -71,6 +71,12 @@ public sealed class CapabilityOperatorTools(ICapabilityService capabilities, ICa
                                              [Summary("The room in bytes, at least 4096; left out for the tier's."), Range(4096, long.MaxValue)] long? bytes = null)
         => Refusing.Async(() => DataLimitAsync(publicKey, bytes));
 
+    [Tool("change_agent_limit", Title = "Change a lambda's daily agent query limit", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Summary("Sets a per-lambda daily query allowance override for the built-in agent capability (0 disallows queries, up to 1,000,000), or omits queriesPerDay to inherit the tier's allowance again (read_limits). Applies immediately to the lambda and previews of its features. Demos are refused.")]
+    public ValueTask<object> ChangeAgentLimit([Summary(PublicKey)] string publicKey,
+                                              [Summary("Daily agent query allowance (0 to 1,000,000); omit to inherit the tier's allowance."), Range(0, 1_000_000)] int? queriesPerDay = null)
+        => Refusing.Async(() => AgentLimitAsync(publicKey, queriesPerDay));
+
     #endregion
 
     #region Implementation
@@ -156,6 +162,15 @@ public sealed class CapabilityOperatorTools(ICapabilityService capabilities, ICa
         logger.DataLimitChanged(changed.PublicKey, changed.DataBytes);
 
         return new { ok = true, publicKey = changed.PublicKey, dataBytes = changed.DataBytes, tierDataBytes = changed.Policy.MaxDataBytes };
+    }
+
+    private async ValueTask<object> AgentLimitAsync(string publicKey, int? queriesPerDay)
+    {
+        var changed = await hosting.ChangeAgentLimitAsync(await lambdas.RequirePrivateKeyAsync(publicKey), queriesPerDay);
+
+        logger.AgentLimitChanged(changed.PublicKey, changed.AgentQueriesPerDay);
+
+        return new { ok = true, publicKey = changed.PublicKey, agentQueriesPerDay = changed.AgentQueriesPerDay, tierAgentQueriesPerDay = changed.Policy.AgentQueriesPerDay };
     }
 
     private static object Describe(CapabilitySetting setting, CapabilityCensus? counted) => new

@@ -66,6 +66,13 @@ export function CapabilitiesCard({ token, detail, onChanged, deny }: {
                   <p className="mt-0.5 text-xs text-slate-500">
                     <Why capability={c} />
                     <Holds capability={c} storage={summary?.storage} />
+                    {c.quota && (
+                      <>
+                        {' · '}
+                        today: {c.quota.used} / {c.quota.limit == null ? 'unlimited' : c.quota.limit}
+                        {c.quota.own && ' (own limit)'}
+                      </>
+                    )}
                   </p>
                   {c.purpose && (c.status === 'Requested' || c.status === 'Declined') && (
                     <p className="mt-1 whitespace-pre-line break-words text-xs text-slate-600 dark:text-slate-400">Purpose: “{c.purpose}”</p>
@@ -255,6 +262,111 @@ export function DataAllowanceAction({ token, detail, onChanged, deny }: {
             className={`field w-32 text-sm ${value.trim() === '' || valid ? '' : '!border-red-500'}`}
           />
           <span className="text-[13px] text-slate-500">MB</span>
+        </div>
+      </Dialog>
+    </Action>
+  );
+}
+
+/**
+ * Per-lambda daily query allowance for the built-in `agent` capability,
+ * overriding the tier default (0 = disallowed, null = inherit tier).
+ */
+export function AgentAllowanceAction({ token, detail, onChanged, deny }: {
+  token: string;
+  detail: AdminLambdaDetail;
+  onChanged: (detail: AdminLambdaDetail) => void;
+  deny: () => void;
+}) {
+  const toast = useToast();
+
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const { lambda } = detail;
+  const tier = lambda.tierPolicy.agentQueriesPerDay ?? null;
+  const own = lambda.agentQueriesPerDay ?? null;
+
+  useEffect(() => {
+    if (open) {
+      setValue(own != null ? String(own) : '');
+    }
+  }, [open, own]);
+
+  const parsed = Number(value.trim());
+  const valid = value.trim() !== '' && Number.isFinite(parsed) && Number.isInteger(parsed) && parsed >= 0 && parsed <= 1_000_000;
+
+  async function save(queriesPerDay: number | null) {
+    setBusy(true);
+
+    try {
+      onChanged(await api.admin.changeAgentLimit(token, lambda.publicKey, queriesPerDay));
+      setOpen(false);
+      toast(queriesPerDay == null ? `“${lambda.publicKey}” uses its tier’s agent quota again.` : `Changed the daily agent quota of “${lambda.publicKey}”.`, 'success');
+    } catch (error) {
+      if (refusedToken(error) && !(error as ApiError).kind) {
+        deny();
+      } else {
+        toast(error instanceof ApiError ? error.message : 'Could not change the daily agent quota.', 'error');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const demo = isDemo(lambda.tier);
+  const showQuota = (limit: number | null) => (limit == null ? 'Unlimited' : `${limit} / day`);
+
+  return (
+    <Action
+      label="Agent quota"
+      state={own != null
+        ? <>{showQuota(own)} <span className="text-slate-500">(its own; tier {showQuota(tier).toLowerCase()})</span></>
+        : <>{showQuota(tier)} <span className="text-slate-500">(its tier’s)</span></>}
+      note={demo ? 'Demo tiers are managed automatically.' : undefined}
+    >
+      {!demo && (
+        <button type="button" onClick={() => setOpen(true)} className={`btn-ghost ${actionButton}`}>
+          Change…
+        </button>
+      )}
+
+      <Dialog
+        title={`Agent quota of “${lambda.publicKey}”`}
+        open={open}
+        onClose={() => setOpen(false)}
+        footer={
+          <>
+            {own != null && (
+              <button type="button" onClick={() => save(null)} disabled={busy} className="btn-ghost mr-auto">
+                Use tier’s
+              </button>
+            )}
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">Cancel</button>
+            <button type="button" onClick={() => save(parsed)} disabled={busy || !valid} className="btn-primary">
+              {busy && <IconSpinner />}
+              Save
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          Daily UTC query allowance for this lambda’s built-in agent capability, in place of its tier’s {showQuota(tier).toLowerCase()}.
+          Enter 0 to disallow queries, or clear to inherit the tier’s limit. Tier defaults are under{' '}
+          <Link to="/admin/limits" className="text-accent-600 hover:underline dark:text-accent-400">Limits</Link>.
+        </p>
+        <label className="mt-4 block text-[13px] font-medium" htmlFor="agent-allowance">Queries per day</label>
+        <div className="mt-1 flex items-center gap-2">
+          <input
+            id="agent-allowance"
+            inputMode="numeric"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder={tier == null ? 'Unlimited' : String(tier)}
+            className={`field w-32 text-sm ${value.trim() === '' || valid ? '' : '!border-red-500'}`}
+          />
+          <span className="text-[13px] text-slate-500">/ day</span>
         </div>
       </Dialog>
     </Action>

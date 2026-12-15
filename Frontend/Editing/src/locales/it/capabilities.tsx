@@ -27,6 +27,13 @@ export const capabilities: EditorMessages['capabilities'] = {
       simpleSummary: 'Permette alla tua app di recuperare dati da altri servizi su internet, come meteo o pagamenti.',
       requestHint: 'A quali servizi si collega e perché.',
     },
+    agent: {
+      name: 'Agente',
+      summary: 'Esegue attività con un agente IA dal codice lato server per generare testo, JSON strutturato o file.',
+      simpleName: 'Assistente IA',
+      simpleSummary: 'Permette alla tua app di riassumere, classificare, scrivere testi o creare file con l’IA.',
+      requestHint: 'Quali attività esegue la tua app con l’IA e per chi.',
+    },
   },
 
   states: {
@@ -99,6 +106,17 @@ export const capabilities: EditorMessages['capabilities'] = {
     notCovered:
       'Le richieste lato browser non sono limitate: il front end può chiamare direttamente API pubbliche, e le richieste in entrata, i webhook e i WebSocket funzionano sempre. Per le API pubbliche che lo consentono, preferisci il browser.',
   },
+  quota: {
+    today: 'Richieste oggi',
+    unlimited: (used) => `${used} richieste usate oggi (nessun limite giornaliero)`,
+    disallowed: '0 richieste consentite al giorno',
+    resets: 'Si azzera ogni giorno alle 00:00 UTC.',
+  },
+  disclosure: {
+    title: 'Fornitore IA e gestione dei dati',
+    poweredBy: (agent) => `Basato su ${agent}.`,
+    poweredByVendor: (agent, vendor) => `Basato su ${agent} (${vendor}).`,
+  },
 
   refused: 'Questo codice ha prima bisogno di una capacità',
   refusedText: 'Usa qualcosa che questa lambda non può ancora usare. Richiedilo al gestore del sito in Capacità.',
@@ -134,5 +152,11 @@ export const capabilities: EditorMessages['capabilities'] = {
     refused: 'La tua modifica ha prima bisogno di un permesso',
     refusedText: 'Usa qualcosa che la tua app non può ancora usare. Chiedilo prima al gestore del sito.',
     openCapabilities: 'Vedi cosa può fare la tua app',
+    quotaUsed: (used, limit) => `${used} su ${limit} usati oggi`,
+    quotaUnlimited: (used) => `${used} usati oggi`,
+    quotaDisallowed: 'Il limite giornaliero è 0',
+    quotaResets: 'Si azzera alle 00:00 UTC',
+    disclosure: (agent) => `Basato su ${agent}`,
+    disclosureVendor: (agent, vendor) => `Basato su ${agent} (${vendor})`,
   },
 };

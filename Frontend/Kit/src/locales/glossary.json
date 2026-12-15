@@ -298,6 +298,11 @@
       "id": "menggunakan layanan lain", "de": "andere Dienste nutzen", "es": "usar otros servicios", "fr": "utiliser d’autres services", "it": "usare altri servizi", "nl": "andere diensten gebruiken", "pl": "korzystać z innych usług", "pt": "usar outros serviços", "pt-pt": "usar outros serviços", "tr": "başka hizmetleri kullanmak", "ja": "他のサービスを使う", "ko": "다른 서비스 사용"
     },
     {
+      "en": "AI assistant",
+      "note": "the simple view's name for the built-in agent capability that lets an app run AI tasks",
+      "id": "Asisten AI", "de": "KI-Assistent", "es": "Asistente de IA", "fr": "Assistant IA", "it": "Assistente IA", "nl": "AI-assistent", "pl": "Asystent AI", "pt": "Assistente de IA", "pt-pt": "Assistente de IA", "tr": "Yapay zeka asistanı", "ja": "AIアシスタント", "ko": "AI 어시스턴트"
+    },
+    {
       "en": "community edition",
       "note": "the open source edition anybody runs on a server of their own, the Docker image genhttp/lambda; genhttp.dev is the cloud",
       "id": "edisi Community", "de": "Community Edition", "es": "edición Community", "fr": "édition Community", "it": "edizione Community", "nl": "community-editie", "pl": "edycja Community", "pt": "edição Community", "pt-pt": "edição Community", "tr": "Community sürümü", "ja": "コミュニティ版", "ko": "커뮤니티 에디션"

@@ -98,10 +98,15 @@ internal static class CapabilityUse
             return new HashSet<string>();
         }
 
-        var imported = compilation.Namespaces.ToHashSet(StringComparer.Ordinal);
+        var rootNamespace = typeof(ILambdaResources).Namespace ?? string.Empty;
+        var imported = compilation.Namespaces.Where(n => n != rootNamespace).ToHashSet(StringComparer.Ordinal);
+
+        if (imported.Count == 0)
+        {
+            return new HashSet<string>();
+        }
 
         var assemblies = compilation.Assemblies.Concat(compilation.Binding is { } binding ? [binding.ContractType.Assembly] : [])
-                                    .Where(a => a != typeof(ILambdaResources).Assembly)
                                     .Distinct();
 
         return assemblies.SelectMany(a => Declared.GetValue(a, Read))

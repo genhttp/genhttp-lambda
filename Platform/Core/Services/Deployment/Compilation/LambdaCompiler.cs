@@ -108,6 +108,7 @@ internal static class LambdaCompiler
         foreach (var node in roots)
         {
             rejections.AddRange(CodeGuard.Inspect(node, declared, request.Gate.Connects));
+            rejections.AddRange(WithheldDiagnostics.InspectNamespaces(node, request.Gate));
         }
 
         if (rejections.Count > 0)

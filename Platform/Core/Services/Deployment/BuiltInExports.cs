@@ -35,4 +35,10 @@ internal static class BuiltInExports
         "new LocalSecrets()"
     );
 
+    internal static CapabilityExport Agent => new(
+        [],
+        [new CapabilityFile("LocalAgent.cs", ExportTemplates.Read("LocalAgent.cs"))],
+        "new LocalAgent()"
+    );
+
 }

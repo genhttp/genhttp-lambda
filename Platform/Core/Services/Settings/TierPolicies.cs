@@ -47,22 +47,28 @@ public static class TierPolicies
             {
                 BuildBytes = Math.Max(limits.Production.BuildBytes, sandbox.BuildBytes),
                 DataBytes = Math.Max(limits.Production.DataBytes, sandbox.DataBytes),
-                AnalyticsDays = Math.Max(limits.Production.AnalyticsDays, sandbox.AnalyticsDays)
+                AnalyticsDays = Math.Max(limits.Production.AnalyticsDays, sandbox.AnalyticsDays),
+                AgentQueriesPerDay = MaxQuota(limits.Production.AgentQueriesPerDay, sandbox.AgentQueriesPerDay)
             }, ownDomain: true, expires: false, installation: false, warm: true),
 
             LambdaTier.System => Make(tier, limits.System, ownDomain: true, expires: false, installation: true, warm: true),
 
             // held to what a sandbox may have: a demo teaches what anybody's
-            // lambda can do
-            LambdaTier.Demo => Make(tier, sandbox with { Label = null }, ownDomain: false, expires: false, installation: true, warm: false,
+            // lambda can do, and demos never run agent tasks
+            LambdaTier.Demo => Make(tier, sandbox with { Label = null, AgentQueriesPerDay = 0 }, ownDomain: false, expires: false, installation: true, warm: false,
                                     readOnly: true),
 
             _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "This tier has no policy.")
         };
     }
 
+    /// <summary>Returns the larger of two daily quotas where <c>null</c> means unlimited.</summary>
+    private static int? MaxQuota(int? a, int? b)
+        => a == null || b == null ? null : Math.Max(a.Value, b.Value);
+
     private static TierPolicy Make(LambdaTier tier, TierSettings settings, bool ownDomain, bool expires, bool installation, bool warm,
                                    bool readOnly = false)
-        => new(tier, settings.Label, settings.BuildBytes, settings.DataBytes, settings.AnalyticsDays, ownDomain, expires, installation, readOnly, warm);
+        => new(tier, settings.Label, settings.BuildBytes, settings.DataBytes, settings.AnalyticsDays, ownDomain, expires, installation, readOnly, warm,
+               settings.AgentQueriesPerDay);
 
 }

@@ -55,6 +55,8 @@ export interface Lambda {
    * tier's holds. What it may use beyond its code is its capabilities'.
    */
   dataBytes?: number | null;
+  /** Per-lambda daily query allowance override for the built-in agent capability; absent where the tier's holds. */
+  agentQueriesPerDay?: number | null;
 }
 
 /**
@@ -77,6 +79,8 @@ export interface TierPolicy {
   /** The tier an app in it would be moved to for more; absent where there is none. */
   above?: string | null;
   aboveLabel?: string | null;
+  /** Daily query allowance for the built-in agent capability (`0` = disallowed, absent = unlimited). */
+  agentQueriesPerDay?: number | null;
 }
 
 /**

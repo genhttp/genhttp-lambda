@@ -172,7 +172,8 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
                               byOption,
                               new UsageRuns(runs.Runs, runs.Builds, runs.Seconds,
                                             runs.Options.ToDictionary(o => o.Option,
-                                                                      o => (IReadOnlyDictionary<string, UsageRunTime>)o.Values.ToDictionary(v => v.Value, v => new UsageRunTime(v.Runs, v.Seconds))))),
+                                                                      o => (IReadOnlyDictionary<string, UsageRunTime>)o.Values.ToDictionary(v => v.Value, v => new UsageRunTime(v.Runs, v.Seconds)))),
+                              runs.Tasks is { } tasks ? new UsageAgentTasks(tasks.Queries, tasks.Completed, tasks.Failed, tasks.Seconds, tasks.Lambdas) : null),
             held
         );
     }
@@ -207,8 +208,11 @@ public sealed class UsageSurvey(IDbContextFactory<LambdaDbContext> databases, ID
 
         int Any(Func<CapabilityHolders.Holders, HashSet<long>> of) => custom.SelectMany(of).Distinct().Count();
 
+        UsageCapability? agentHeld = capabilities.Find(CapabilityIds.Agent) != null ? Own(CapabilityIds.Agent) : null;
+
         return new UsageCapabilities(Own(CapabilityIds.Database), Own(CapabilityIds.Workspace), Own(CapabilityIds.Secrets), Own(CapabilityIds.Connectivity),
-                                     new UsageCustomCapabilities(custom.Count, Any(h => h.Granted), Any(h => h.Active), Any(h => h.Pending)));
+                                     new UsageCustomCapabilities(custom.Count, Any(h => h.Granted), Any(h => h.Active), Any(h => h.Pending)),
+                                     agentHeld);
     }
 
     #endregion

@@ -81,6 +81,37 @@ export function SimpleCapabilities({ list, readOnly, busy, onAsk, onTakeBack }: 
                   {where[state]}
                 </p>
 
+                {c.quota && (c.state === 'Active' || c.state === 'Available' || c.quota.used > 0) && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    {c.quota.limit != null && c.quota.limit > 0
+                      ? said.quotaUsed(c.quota.used, c.quota.limit)
+                      : c.quota.limit === 0
+                        ? said.quotaDisallowed
+                        : said.quotaUnlimited(c.quota.used)}
+                    {' · '}
+                    {said.quotaResets}
+                  </p>
+                )}
+
+                {c.disclosure && (
+                  <details className="mt-1.5 text-xs text-slate-500">
+                    <summary className="cursor-pointer hover:text-slate-700 dark:hover:text-slate-300">
+                      {c.disclosure.vendor
+                        ? said.disclosureVendor(c.disclosure.agent, c.disclosure.vendor)
+                        : said.disclosure(c.disclosure.agent)}
+                    </summary>
+                    {c.disclosure.destinations.length > 0 && (
+                      <ul className="mt-1 space-y-0.5 pl-4">
+                        {c.disclosure.destinations.map((dest) => (
+                          <li key={`${dest.name}-${dest.address}`} className="list-disc">
+                            {dest.name} ({dest.address}) — {dest.what}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </details>
+                )}
+
                 {(c.state === 'Pending' || c.state === 'Denied') && (c.purpose || c.note) && (
                   <div className="mt-2 space-y-1 text-[13px]">
                     {c.purpose && c.state === 'Pending' && (

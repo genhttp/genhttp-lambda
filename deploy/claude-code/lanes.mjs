@@ -37,13 +37,20 @@ export class Lane {
 
     /** How many jobs run, by installation. */
     this.running = new Map();
+
+    /** Isolated queue for app tasks, sharing this lane's concurrency budget at lower priority. */
+    this.taskQueue = [];
+
+    /** How many app tasks run, by installation. */
+    this.runningTasks = new Map();
   }
 
-  /** How many jobs run now, of every installation. */
+  /** How many jobs run now, of every installation (interactive builds and app tasks together). */
   get busy() {
     let total = 0;
 
     for (const count of this.running.values()) total += count;
+    for (const count of this.runningTasks.values()) total += count;
 
     return total;
   }
@@ -58,9 +65,24 @@ export class Lane {
     return this.queue.filter(job => job.host === host).length;
   }
 
+  /** How many app tasks of an installation run now. */
+  runningTasksOf(host) {
+    return this.runningTasks.get(host) ?? 0;
+  }
+
+  /** How many app tasks of an installation wait. */
+  waitingTasksOf(host) {
+    return this.taskQueue.filter(task => task.host === host).length;
+  }
+
   /** Puts a job at the end of the queue. */
   add(job) {
     this.queue.push(job);
+  }
+
+  /** Puts an app task at the end of its isolated queue. */
+  addTask(task) {
+    this.taskQueue.push(task);
   }
 
   /** Takes a job that has not started off the queue; whether it was on it. */
@@ -70,6 +92,16 @@ export class Lane {
     if (at < 0) return false;
 
     this.queue.splice(at, 1);
+    return true;
+  }
+
+  /** Takes an app task that has not started off the task queue; whether it was on it. */
+  removeTask(task) {
+    const at = this.taskQueue.indexOf(task);
+
+    if (at < 0) return false;
+
+    this.taskQueue.splice(at, 1);
     return true;
   }
 
@@ -84,12 +116,18 @@ export class Lane {
     return this.queue.indexOf(job) + 1;
   }
 
+  /** 1-based queue position of a waiting app task, or 0 if not waiting. */
+  taskPlaceOf(task) {
+    return this.taskQueue.indexOf(task) + 1;
+  }
+
   /**
    * The job to start next, taken off the queue and counted as running - or
    * nothing, where the lane is full or nothing that waits may start.
    *
-   * Counting it here, rather than when it actually starts, means a second
-   * call before it does cannot hand out the same place twice.
+   * Interactive builds and changes take priority over queued app tasks so
+   * heavy app traffic cannot starve human builds; both share the same
+   * concurrency limit.
    */
   take() {
     if (this.busy >= this.limit) return null;
@@ -105,21 +143,41 @@ export class Lane {
       if (best < 0 || count < this.runningOf(this.queue[best].host)) best = at;
     }
 
-    if (best < 0) return null;
+    if (best >= 0) {
+      const [job] = this.queue.splice(best, 1);
 
-    const [job] = this.queue.splice(best, 1);
+      this.running.set(job.host, this.runningOf(job.host) + 1);
 
-    this.running.set(job.host, this.runningOf(job.host) + 1);
+      return job;
+    }
 
-    return job;
+    let bestTask = -1;
+
+    for (let at = 0; at < this.taskQueue.length; at++) {
+      const candidate = this.taskQueue[at];
+      const count = this.runningTasksOf(candidate.host);
+
+      if (count >= this.each) continue;
+
+      if (bestTask < 0 || count < this.runningTasksOf(this.taskQueue[bestTask].host)) bestTask = at;
+    }
+
+    if (bestTask < 0) return null;
+
+    const [task] = this.taskQueue.splice(bestTask, 1);
+
+    this.runningTasks.set(task.host, this.runningTasksOf(task.host) + 1);
+
+    return task;
   }
 
-  /** Gives back the place of a job that took one, once it has ended. */
+  /** Gives back the place of a job or app task that took one, once it has ended. */
   done(job) {
-    const count = this.runningOf(job.host) - 1;
+    const map = job.kind === 'task' ? this.runningTasks : this.running;
+    const count = (map.get(job.host) ?? 0) - 1;
 
-    if (count > 0) this.running.set(job.host, count);
-    else this.running.delete(job.host);
+    if (count > 0) map.set(job.host, count);
+    else map.delete(job.host);
   }
 
 }

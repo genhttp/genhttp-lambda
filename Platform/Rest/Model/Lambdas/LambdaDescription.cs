@@ -34,6 +34,7 @@ public static class LambdaDescription
         PlatformRoutes.RepositoryOf(lambda.PrivateKey, lambda.PublicKey),
         lambda.Blocked,
         lambda.BlockReason,
-        lambda.DataBytes
+        lambda.DataBytes,
+        lambda.AgentQueriesPerDay
     );
 }

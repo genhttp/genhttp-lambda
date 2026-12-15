@@ -186,9 +186,9 @@ public sealed class AdminSettingsResource(ISettingsService settings, ILimitsServ
     }
 
     private static TierSettings Tier(TierLimitsModel model)
-        => new(model.BuildBytes, model.DataBytes, model.AnalyticsDays, model.Label);
+        => new(model.BuildBytes, model.DataBytes, model.AnalyticsDays, model.Label, model.AgentQueriesPerDay);
 
-    private static TierLimitsModel Describe(TierSettings limits) => new(limits.BuildBytes, limits.DataBytes, limits.AnalyticsDays, limits.Label);
+    private static TierLimitsModel Describe(TierSettings limits) => new(limits.BuildBytes, limits.DataBytes, limits.AnalyticsDays, limits.Label, limits.AgentQueriesPerDay);
 
     private static LimitsModel Describe(ProductLimits limits)
         => new(LambdaTierNames.Name(limits.DefaultTier), Describe(limits.Sandbox), Describe(limits.Production), Describe(limits.System), limits.Versions, limits.Features, (int)limits.OfflineAfter.TotalHours, (int)limits.RemovedAfter.TotalHours,

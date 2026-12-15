@@ -45,6 +45,21 @@ export interface Capability {
   guide?: string | null;
 }
 
+/** Daily query allowance and current UTC-day usage for a quota-governed capability. */
+export interface CapabilityQuota {
+  used: number;
+  limit?: number | null;
+  resetsAt: string;
+  own: boolean;
+}
+
+/** Provider disclosure explaining which agent system backs a capability and where task data is sent. */
+export interface CapabilityDisclosure {
+  agent: string;
+  vendor?: string | null;
+  destinations: { name: string; address: string; what: string }[];
+}
+
 /** Where a capability stands for one lambda, or for a draft of it. */
 export interface LambdaCapability {
   id: string;
@@ -71,6 +86,10 @@ export interface LambdaCapability {
   requestHint?: string | null;
   /** Whether the code uses it - the newest version's, or the draft's. */
   uses?: boolean | null;
+  /** Today's UTC daily quota usage and allowance, for quota-governed capabilities. */
+  quota?: CapabilityQuota | null;
+  /** Provider disclosure showing which agent system backs this capability and where task data is sent. */
+  disclosure?: CapabilityDisclosure | null;
 }
 
 const capability = (privateKey: string, id: string) => `/lambdas/${privateKey}/capabilities/${encodeURIComponent(id)}`;
