@@ -2404,10 +2404,16 @@ compiler calls without a name (`foreach`, `await`, `using`, deconstruction),
 the type of every expression and the types a declaration names - by what
 they resolve to, so neither a name of the lambda's own nor a qualified name
 changes the verdict - and what reflection could make and fill of a type the
-code hands it: a generic method's arguments, `typeof`, a value converted
-to a type that hides what it is, a handler's arguments (`HostGuard.Making.cs`). A refusal is `LAMBDA0001` on the line it was written,
+code hands it: the arguments of every generic method (a deserializer is
+one like any other) and of every member of a generic type of the lambda's,
+`typeof`, a value converted to a type that hides what it is - but handed to
+a constructor assessed to keep it to itself and use it as that type
+(`HttpClient`'s, `Keeping`) - a handler's arguments (`HostGuard.Making.cs`). A refusal is `LAMBDA0001` on the line it was written,
 naming what was reached and why. The APIs that take a path or an address,
-refused as files of the host: readers and writers, XML (documents, readers,
+refused as files of the host - with `File` and its kind, and `Path` but for
+its work on strings (`GetExtension`, `Combine`, `Join` and their kind,
+listed in `Assessed`; `GetFullPath`, `GetRelativePath`, `Exists`, the
+temporary files and `InvalidPathChars` stay refused): readers and writers, XML (documents, readers,
 `XDocument`, XPath, data sets, schemas), tar and zip files, mail
 attachments, `Socket.SendFile`, GenHTTP's file and assembly resources,
 `Assets.From(directory)`; external entities are not resolved in .NET unless

@@ -57,6 +57,19 @@ internal static partial class HostGuard
             }
         }
 
+        foreach (var (type, members) in Assessed)
+        {
+            foreach (var member in members.Where(m => !HasMember(compilation, type, m)))
+            {
+                unresolved.Add($"member {type}.{member}");
+            }
+        }
+
+        foreach (var type in Keeping.Where(k => TypesOf(compilation, k).Count == 0))
+        {
+            unresolved.Add($"type {type}");
+        }
+
         foreach (var member in TypeMembers)
         {
             if (!HasMember(compilation, "System.Type", member))

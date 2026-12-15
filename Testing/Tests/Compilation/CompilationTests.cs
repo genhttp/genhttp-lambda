@@ -39,7 +39,7 @@ public sealed class CompilationTests
         ("Environment.Exit(1); return Content.From(Resource.FromString(\"x\"));", "the lifetime of the host"),
         ("dynamic o = new object(); return Content.From(Resource.FromString(\"x\"));", "members bound at runtime, which the guard never sees"),
         ("global::System.Reflection.Emit.DynamicMethod m = null; return Content.From(Resource.FromString(\"x\"));", "a banned namespace behind global::"),
-        ("System.IO.Path.Combine(\"a\", \"b\"); return Content.From(Resource.FromString(\"x\"));", "a banned type reached through its namespace"),
+        ("System.IO.Path.GetFullPath(\"a\"); return Content.From(Resource.FromString(\"x\"));", "a banned type reached through its namespace"),
         ("var p = Path.GetTempPath(); return Content.From(Resource.FromString(p));", "a banned type written bare")
     ];
 

@@ -69,10 +69,11 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   attributes that change loading and calling (module initializers, unsafe
   accessors, interceptors, method and collection builders).
 - **Files of the host through any API that takes a path or an address**:
-  `File` and its kind, and the overloads whose first parameter is a path, a
-  file, a URI or a directory by its name (which, in the reference). XML from
-  an address is refused even where the lambda connects: an address may be
-  `file:`; so are the resolvers that read files.
+  `File` and its kind; `Path` but for its work on strings (`Assessed`, an
+  allow-list within a refused type); the overloads whose first parameter is
+  a path, a file, a URI or a directory by its name (which, in the
+  reference). XML from an address is refused even where the lambda
+  connects: an address may be `file:`; so are the resolvers that read files.
 - **What every lambda shares**: writing a static property or field, or
   subscribing to a static event, of a type not the lambda's (the default
   culture, `TaskScheduler.UnobservedTaskException`); `Console.SetOut` and the
@@ -103,12 +104,12 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   setters and fields, and what those hold) of that type is judged as if
   written, to any depth and through the lambda's own types (their public
   members, and those an attribute marks). `Deserialize<SqliteConnection>`
-  opened any database file. A deserializer is a generic method like any
-  other: the arguments of every generic method count, and of every member
-  of a generic type of the lambda's. A value converted to a type that shows
+  opened any database file. A value converted to a type that shows
   nothing of what could be filled of it (a connection as `IDisposable` or
-  `object`) is judged where it is converted; one that still shows it (a
-  `SqliteConnection` as a `DbConnection`) where it is handed on.
+  `object`) is judged where it is converted - unless handed to a
+  constructor assessed to keep it to itself (`Keeping`: `HttpClient`'s); one
+  that still shows it (a `SqliteConnection` as a `DbConnection`) where it is
+  handed on.
 - **What only connects** (`WebResource`, `SmtpClient`) is `LAMBDA0003`
   where the lambda may not connect - [hosting.md](hosting.md).
 - **The scaffolding**: what the platform generates around the code is

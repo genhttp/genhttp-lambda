@@ -99,20 +99,6 @@ internal static class SyntaxGuard
         "System", "Microsoft", "global"
     };
 
-    /// <summary>
-    /// Banned names that are types only, and so mean nothing as a member.
-    /// </summary>
-    /// <remarks>
-    /// Kept short on purpose, and grown only when something a lambda has a
-    /// real reason to write turns out to be refused. Every entry here is a
-    /// name that cannot reach anything on its own: reading <c>.Path</c> off an
-    /// object gives whatever that object calls its path.
-    /// </remarks>
-    private static readonly HashSet<string> HarmlessMembers = new(StringComparer.Ordinal)
-    {
-        "Path"
-    };
-
     #region Functionality
 
     /// <summary>
@@ -148,7 +134,7 @@ internal static class SyntaxGuard
                     break;
 
                 case IdentifierNameSyntax identifier
-                    when !IsHarmlessMember(identifier) && !declared.Contains(identifier.Identifier.ValueText):
+                    when !declared.Contains(identifier.Identifier.ValueText):
                     CheckName(identifier.Identifier.ValueText, identifier.GetLocation(), findings);
 
                     if (!connectivity && !IsMember(identifier))
@@ -383,45 +369,6 @@ internal static class SyntaxGuard
     }
 
     /// <summary>
-    /// Whether this occurrence of a banned name is harmless: a member read off
-    /// some object rather than the type of the same name.
-    /// </summary>
-    /// <remarks>
-    /// This reads what was written rather than what it means, so
-    /// <c>request.Header.Path</c> looked exactly like <c>System.IO.Path</c>
-    /// and was refused - a name a handler has every reason to ask for.
-    ///
-    /// Only the names in <see cref="HarmlessMembers" /> are let through this
-    /// way, and only where the left of the dot is an expression rather than a
-    /// namespace. It cannot be every banned name: <c>Assembly</c> is a type
-    /// and also the property that <c>typeof(x).Assembly</c> reaches reflection
-    /// through, so letting members past wholesale would open the door this is
-    /// here to hold shut.
-    /// </remarks>
-    private static bool IsHarmlessMember(IdentifierNameSyntax identifier)
-    {
-        if (!HarmlessMembers.Contains(identifier.Identifier.ValueText))
-        {
-            return false;
-        }
-
-        if (identifier.Parent is not MemberAccessExpressionSyntax access || access.Name != identifier)
-        {
-            return false;
-        }
-
-        var root = access.Expression;
-
-        while (root is MemberAccessExpressionSyntax inner)
-        {
-            root = inner.Expression;
-        }
-
-        // a chain rooted in a namespace is a type being named, not a member
-        return root is not IdentifierNameSyntax start || !BannedRoots.Contains(start.Identifier.ValueText);
-    }
-
-    /// <summary>
     /// Whether a name is read off an expression - <c>connection.Ping</c> -
     /// rather than naming a type, written alone or after its namespace.
     /// </summary>
@@ -482,7 +429,7 @@ internal static class SyntaxGuard
         var banned = new Dictionary<string, string>(StringComparer.Ordinal);
 
         Add("use the Workspace object for storage", "File", "FileInfo", "Directory", "DirectoryInfo", "DriveInfo",
-            "Path", "FileStream", "FileSystemInfo", "FileSystemWatcher", "IsolatedStorageFile");
+            "FileStream", "FileSystemInfo", "FileSystemWatcher", "IsolatedStorageFile");
 
         Add("processes and the host environment are off limits", "Process", "ProcessStartInfo", "Environment",
             "AppDomain", "AppContext", "Registry", "EventLog", "Debugger");
