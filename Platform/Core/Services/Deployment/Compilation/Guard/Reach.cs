@@ -14,6 +14,7 @@ namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 /// </param>
 /// <param name="Consumer">
 /// For the type of an expression, the member it is used for right away - <c>request.Server.Running</c> reads
-/// the server for its <c>Running</c> and nothing else
+/// the server for its <c>Running</c> and nothing else; for a conversion of an argument, the parameter it is
+/// handed to
 /// </param>
 internal sealed record Reach(ISymbol? Symbol, ReachKind Kind, Location Location, ITypeSymbol? Receiver = null, ISymbol? Consumer = null);

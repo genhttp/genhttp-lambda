@@ -8,6 +8,25 @@ internal static partial class HostGuard
     #region Making and filling by reflection
 
     /// <summary>
+    /// Types of the framework, each assessed, whose constructors keep what
+    /// they are handed to themselves and use it as the class they take: a
+    /// handler handed to an <c>HttpClient</c> is sent with, never filled or
+    /// handed back.
+    /// </summary>
+    /// <remarks>
+    /// An allow-list, since a parameter of the framework's says nothing of
+    /// what becomes of a value: <c>DelegatingHandler</c> hands its inner
+    /// handler back as <c>InnerHandler</c>, as the class it took, ready to be
+    /// filled. Constructors only, since what a virtual method does with it is
+    /// up to whoever overrides it.
+    /// </remarks>
+    internal static readonly HashSet<string> Keeping = new(StringComparer.Ordinal)
+    {
+        "System.Net.Http.HttpMessageInvoker",
+        "System.Net.Http.HttpClient"
+    };
+
+    /// <summary>
     /// What reflection may not make or fill of a type the code hands to it.
     /// </summary>
     /// <remarks>
@@ -345,7 +364,7 @@ internal static partial class HostGuard
             // it (a SqliteConnection as a DbConnection) is judged where it is
             // handed on
             case ReachKind.Converted when reach.Symbol is ITypeSymbol to && reach.Receiver is { } from:
-                if (Found(from, making.Filled(from)) is { } filled && making.Filled(to) == null)
+                if (Found(from, making.Filled(from)) is { } filled && making.Filled(to) == null && !KeptToItself(reach, to))
                 {
                     return filled;
                 }
@@ -412,6 +431,16 @@ internal static partial class HostGuard
         static (ISymbol What, string Reason, ITypeSymbol Through)? Found(ITypeSymbol through, (ISymbol What, string Reason)? found)
             => found is var (what, reason) ? (what, reason, through) : null;
     }
+
+    /// <summary>
+    /// Whether a value converted to a base class is handed, as it is
+    /// converted, to a constructor of <see cref="Keeping"/> that takes that
+    /// very class - a handler to <c>new HttpClient(handler)</c>.
+    /// </summary>
+    private static bool KeptToItself(Reach reach, ITypeSymbol to)
+        => reach.Consumer is IParameterSymbol { ContainingSymbol: IMethodSymbol { MethodKind: MethodKind.Constructor } constructor } parameter
+        && SymbolEqualityComparer.Default.Equals(parameter.Type, to)
+        && Keeping.Contains(FullName(constructor.ContainingType.OriginalDefinition));
 
     #endregion
 

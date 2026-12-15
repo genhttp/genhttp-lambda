@@ -165,7 +165,8 @@ internal static partial class HostGuard
 
     /// <summary>
     /// Types none of whose members a lambda may reach, and which it may not
-    /// name either, by their full metadata names.
+    /// name either, by their full metadata names - but for what
+    /// <see cref="Assessed"/> lists.
     /// </summary>
     private static readonly Dictionary<string, string> Types = new(StringComparer.Ordinal)
     {
@@ -271,6 +272,32 @@ internal static partial class HostGuard
     };
 
     /// <summary>
+    /// Members of a type of <see cref="Types"/> a lambda may reach all the
+    /// same: each assessed, and reaching nothing of the host.
+    /// </summary>
+    /// <remarks>
+    /// An allow-list within the type, so that a member the framework adds
+    /// later is refused with its type until somebody looked at it. Of
+    /// <c>Path</c>, what works on the string it is handed - every app that
+    /// tells a file's type by its name needs <c>GetExtension</c>; what
+    /// resolves against the directory of the process (<c>GetFullPath</c>,
+    /// <c>GetRelativePath</c>), looks at the disk (<c>Exists</c>,
+    /// <c>GetTempFileName</c>) or names a place of the host
+    /// (<c>GetTempPath</c>) stays refused, as does <c>InvalidPathChars</c>,
+    /// an array every lambda shares.
+    /// </remarks>
+    internal static readonly Dictionary<string, HashSet<string>> Assessed = new(StringComparer.Ordinal)
+    {
+        ["System.IO.Path"] =
+        [
+            "GetExtension", "GetFileName", "GetFileNameWithoutExtension", "GetDirectoryName", "GetPathRoot", "ChangeExtension",
+            "HasExtension", "Combine", "Join", "TryJoin", "IsPathRooted", "IsPathFullyQualified", "EndsInDirectorySeparator",
+            "TrimEndingDirectorySeparator", "GetInvalidFileNameChars", "GetInvalidPathChars", "GetRandomFileName",
+            "DirectorySeparatorChar", "AltDirectorySeparatorChar", "PathSeparator", "VolumeSeparatorChar"
+        ]
+    };
+
+    /// <summary>
     /// Members refused by themselves, by the full metadata name of the type
     /// that declares them and their name - or only some of their overloads,
     /// or only writing them.
@@ -285,8 +312,8 @@ internal static partial class HostGuard
         new("System.Console", "Out", Shared), new("System.Console", "Error", Shared), new("System.Console", "In", Shared),
         new("System.Console", "OpenStandardInput", Shared), new("System.Console", "OpenStandardOutput", Shared), new("System.Console", "OpenStandardError", Shared),
         new("System.Threading.SynchronizationContext", "SetSynchronizationContext", Shared),
-        // what other requests rented and gave back is in there, uncleared - ArrayPool<T>.Create() makes a pool of the lambda's own
-        new("System.Buffers.ArrayPool`1", "Shared", Shared),
+        // what other requests rented and gave back is in there, uncleared
+        new("System.Buffers.ArrayPool`1", "Shared", Shared + " - ArrayPool<T>.Create() makes a pool of the lambda's own"),
         new("System.Buffers.MemoryPool`1", "Shared", Shared),
         new("System.Text.Encoding", "RegisterProvider", Shared),
         new("System.UriParser", "Register", Shared),
@@ -558,7 +585,7 @@ internal static partial class HostGuard
             return TypeMembers.Contains(member.Name) ? null : Reflection;
         }
 
-        if (Refused(compilation, owner, anywhere: false) is { } refused)
+        if (Refused(compilation, owner, anywhere: false) is { } refused && !IsAssessed(owner, member))
         {
             return refused;
         }
@@ -734,6 +761,9 @@ internal static partial class HostGuard
     };
 
     private static bool IsGenHttp(INamedTypeSymbol? type) => type != null && Contains("GenHTTP", NamespaceOf(type));
+
+    private static bool IsAssessed(INamedTypeSymbol owner, ISymbol member)
+        => Assessed.TryGetValue(FullName(owner.OriginalDefinition), out var members) && members.Contains(member.Name);
 
     /// <summary>
     /// What connects to other servers on the code's behalf, or nothing.
