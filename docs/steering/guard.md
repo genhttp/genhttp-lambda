@@ -85,6 +85,17 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
 - **Listening and sockets of the machine**, even where the lambda connects:
   listeners, `Bind`/`Listen`/`Accept`, a port taken by `UdpClient`, Unix
   domain sockets, `SocketAddress`, a socket made of a handle.
+- **What reflection makes and fills of what it is handed**: a serializer
+  given a type (`Deserialize<T>`, `typeof(T)`), a generic method with
+  `new T()`, `PopulateObject` given a value as an object, GenHTTP binding a
+  handler's arguments from a request - each makes values and sets their
+  public members, so what it could make (public constructors) or set
+  (public setters and fields) of that type is judged as if written, to any
+  depth and through the lambda's own types, every member of which a
+  serializer may be told to set. `Deserialize<SqliteConnection>` opened any
+  database file. A deserializer is a generic method like any other: the
+  arguments of every generic method count, and every value that becomes an
+  object.
 - **What only connects** (`WebResource`, `SmtpClient`) is `LAMBDA0003`
   where the lambda may not connect - [hosting.md](hosting.md).
 - **The scaffolding**: what the platform generates around the code is
@@ -125,8 +136,9 @@ The threat model: what a lambda can still do, and why that is accepted.
 - **Callbacks**: the platform and GenHTTP call what a lambda overrides
   (handlers, concerns, streams, `ToString`); that code is the lambda's and
   judged as such.
-- **Serializers read public getters**: the guard keeps a request, the server
-  and delegates from them, but an object of the lambda's holding a closure
+- **Serializers read public getters**: what they make and set is judged
+  (above), and the guard keeps a request, the server and delegates from
+  them, but an object of the lambda's holding a closure
   that captured a request is not followed. No public getter of what a
   request, the environment or a capability leads to may hold options,
   services or keys - `LambdaPlatform.Options` is reached by nothing a lambda

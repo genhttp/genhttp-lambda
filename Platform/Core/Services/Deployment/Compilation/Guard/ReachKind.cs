@@ -46,6 +46,9 @@ internal enum ReachKind
     /// <summary>A type named or declared: <c>typeof</c>, a cast, a pattern, a local, a catch, a base type, an attribute.</summary>
     Type,
 
+    /// <summary>A type made a <see cref="System.Type"/> of by <c>typeof</c>, from which reflection - a serializer given it - makes and fills values.</summary>
+    Described,
+
     /// <summary>Bound at run time (<c>dynamic</c>): what it reaches cannot be told.</summary>
     Dynamic,
 

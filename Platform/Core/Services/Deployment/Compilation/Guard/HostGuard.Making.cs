@@ -1,0 +1,366 @@
+using Microsoft.CodeAnalysis;
+
+namespace GenHTTP.Lambda.Services.Deployment.Compilation;
+
+internal static partial class HostGuard
+{
+
+    #region Making and filling by reflection
+
+    /// <summary>
+    /// What reflection may not make or fill of a type the code hands to it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A serializer called as <c>Deserialize&lt;SqliteConnection&gt;</c> or
+    /// given <c>typeof(SqliteConnection)</c> makes a connection and sets its
+    /// connection string - neither written by the code, both reached through
+    /// it. So does <c>PopulateObject</c> given the lambda's connection as an
+    /// object, a generic method with <c>new T()</c>, and GenHTTP binding the
+    /// arguments of a handler's delegate from a request.
+    /// </para>
+    /// <para>
+    /// What such code could make (the public constructors of a type) and fill
+    /// (its public setters and fields) is judged as if it were written, to
+    /// any depth: through the types of what it sets and makes, the arguments
+    /// of generic types, the elements of arrays, and the lambda's own types,
+    /// every member of which a serializer may set. A type it could only fill
+    /// is one it is handed a value of - an abstract one included, since the
+    /// value is whatever it is.
+    /// </para>
+    /// <para>
+    /// The guard cannot tell a deserializer from any other generic method,
+    /// so the arguments of every generic method count, and every value that
+    /// becomes an object. A delegate's type arguments are what it takes and
+    /// returns, and nothing reflection makes of it.
+    /// </para>
+    /// </remarks>
+    private sealed class Making(Microsoft.CodeAnalysis.Compilation compilation)
+    {
+
+        /// <summary>
+        /// How many types one walk may look at before the guard gives up on
+        /// telling what it reaches, and refuses.
+        /// </summary>
+        private const int Limit = 5000;
+
+        private readonly Dictionary<(ITypeSymbol Type, bool Existing), (ISymbol What, string Reason)?> _judged = new(new Comparer());
+
+        private readonly INamedTypeSymbol? _connection = compilation.GetTypeByMetadataName("System.Data.Common.DbConnection");
+
+        /// <summary>
+        /// What may not be made or filled of new values of the type, as a
+        /// deserializer makes them.
+        /// </summary>
+        internal (ISymbol What, string Reason)? Made(ITypeSymbol type) => Walk(type, existing: false);
+
+        /// <summary>
+        /// What may not be filled of a value of the type that exists, as a
+        /// serializer populates it.
+        /// </summary>
+        internal (ISymbol What, string Reason)? Filled(ITypeSymbol type) => Walk(type, existing: true);
+
+        private (ISymbol What, string Reason)? Walk(ITypeSymbol root, bool existing)
+        {
+            if (_judged.TryGetValue((root, existing), out var known))
+            {
+                return known;
+            }
+
+            var seen = new HashSet<(ITypeSymbol Type, bool Existing)>(new Comparer()) { (root, existing) };
+
+            var queue = new Queue<(ITypeSymbol Type, bool Existing)>();
+
+            queue.Enqueue((root, existing));
+
+            (ISymbol What, string Reason)? found = null;
+
+            while (found == null && queue.Count > 0)
+            {
+                if (seen.Count > Limit)
+                {
+                    found = (root, Unclassified);
+                    break;
+                }
+
+                var (type, filled) = queue.Dequeue();
+
+                found = Look(type, filled, Next);
+            }
+
+            _judged[(root, existing)] = found;
+
+            return found;
+
+            void Next(ITypeSymbol type, bool filled)
+            {
+                if (seen.Add((type, filled)))
+                {
+                    queue.Enqueue((type, filled));
+                }
+            }
+        }
+
+        private (ISymbol What, string Reason)? Look(ITypeSymbol type, bool existing, Action<ITypeSymbol, bool> next)
+        {
+            switch (type)
+            {
+                case IArrayTypeSymbol array:
+                    next(array.ElementType, false);
+                    return null;
+
+                // what a delegate takes and returns is not made by whoever holds it
+                case INamedTypeSymbol { TypeKind: TypeKind.Delegate or TypeKind.Enum or TypeKind.Error }:
+                    return null;
+
+                case INamedTypeSymbol named:
+                    return Look(named, existing, next);
+
+                // a type parameter is judged where it is given, a pointer where it is named
+                default:
+                    return null;
+            }
+        }
+
+        private (ISymbol What, string Reason)? Look(INamedTypeSymbol type, bool existing, Action<ITypeSymbol, bool> next)
+        {
+            foreach (var argument in type.TypeArguments)
+            {
+                next(argument, false);
+            }
+
+            if (IsOwn(compilation, type))
+            {
+                Own(type, next);
+                return null;
+            }
+
+            var made = !existing && type is { IsAbstract: false, IsStatic: false, TypeKind: TypeKind.Class or TypeKind.Struct };
+
+            if (made)
+            {
+                if (Refused(compilation, type, anywhere: false) is { } refused)
+                {
+                    return (type, refused);
+                }
+
+                if (IsConnection(type))
+                {
+                    return (type, Database);
+                }
+
+                foreach (var constructor in type.InstanceConstructors)
+                {
+                    if (constructor.DeclaredAccessibility != Accessibility.Public)
+                    {
+                        continue;
+                    }
+
+                    if (Member(compilation, constructor, ReachKind.Invoked, type) is { } why)
+                    {
+                        return (constructor, why);
+                    }
+
+                    foreach (var parameter in constructor.Parameters)
+                    {
+                        next(parameter.Type, false);
+                    }
+                }
+            }
+
+            if (made || existing)
+            {
+                foreach (var (member, holds) in Settable(type))
+                {
+                    if (Member(compilation, member, ReachKind.Written, type) is { } why)
+                    {
+                        return (member, why);
+                    }
+
+                    next(holds, false);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The lambda's own type: whatever a serializer may set of it - every
+        /// property and field, which the author may mark to be set - and what
+        /// it is made with, a serializer or a framework calling its public
+        /// methods with what it made of a request.
+        /// </summary>
+        /// <remarks>
+        /// What a property without a setter or a read-only field holds is
+        /// filled where it is, as a serializer reuses it. The scaffolding is
+        /// the platform's: nobody marks its members.
+        /// </remarks>
+        private static void Own(INamedTypeSymbol type, Action<ITypeSymbol, bool> next)
+        {
+            if (CodeReach.IsGenerated(type))
+            {
+                return;
+            }
+
+            foreach (var member in type.GetMembers())
+            {
+                switch (member)
+                {
+                    case IPropertySymbol { IsStatic: false, IsIndexer: false } property:
+                        next(property.Type, property.SetMethod == null);
+                        break;
+
+                    case IFieldSymbol { IsStatic: false, IsConst: false, IsImplicitlyDeclared: false } field:
+                        next(field.Type, field.IsReadOnly);
+                        break;
+
+                    case IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.Ordinary, DeclaredAccessibility: Accessibility.Public } method:
+                        foreach (var parameter in method.Parameters)
+                        {
+                            next(parameter.Type, false);
+                        }
+                        break;
+                }
+            }
+
+            if (type.BaseType is { SpecialType: not (SpecialType.System_Object or SpecialType.System_ValueType) } inherited)
+            {
+                next(inherited, true);
+            }
+        }
+
+        /// <summary>
+        /// The public properties and fields of a value of the type that a
+        /// serializer sets, with the type of what each holds - the most
+        /// derived of each, inherited ones and those of its interfaces included.
+        /// </summary>
+        private static IEnumerable<(ISymbol Member, ITypeSymbol Holds)> Settable(INamedTypeSymbol type)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+
+            IEnumerable<INamedTypeSymbol> declaring = type.TypeKind == TypeKind.Interface ? type.AllInterfaces.Prepend(type) : Bases(type);
+
+            foreach (var current in declaring)
+            {
+                foreach (var member in current.GetMembers())
+                {
+                    switch (member)
+                    {
+                        case IPropertySymbol { IsStatic: false, IsIndexer: false, DeclaredAccessibility: Accessibility.Public, SetMethod.DeclaredAccessibility: Accessibility.Public } property
+                            when names.Add(property.Name):
+                            yield return (property, property.Type);
+                            break;
+
+                        case IFieldSymbol { IsStatic: false, IsConst: false, IsReadOnly: false, DeclaredAccessibility: Accessibility.Public } field
+                            when names.Add(field.Name):
+                            yield return (field, field.Type);
+                            break;
+                    }
+                }
+            }
+
+            static IEnumerable<INamedTypeSymbol> Bases(INamedTypeSymbol type)
+            {
+                for (var current = type; current != null; current = current.BaseType)
+                {
+                    yield return current;
+                }
+            }
+        }
+
+        private bool IsConnection(INamedTypeSymbol type)
+        {
+            for (var current = type.BaseType; current != null && _connection != null; current = current.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, _connection))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private sealed class Comparer : IEqualityComparer<(ITypeSymbol Type, bool Existing)>
+        {
+
+            public bool Equals((ITypeSymbol Type, bool Existing) x, (ITypeSymbol Type, bool Existing) y)
+                => x.Existing == y.Existing && SymbolEqualityComparer.IncludeNullability.Equals(x.Type, y.Type);
+
+            public int GetHashCode((ITypeSymbol Type, bool Existing) value)
+                => HashCode.Combine(SymbolEqualityComparer.IncludeNullability.GetHashCode(value.Type), value.Existing);
+
+        }
+
+    }
+
+    /// <summary>
+    /// What reflection may not make or fill of what the code hands it here:
+    /// the arguments of a generic method, and of a generic type where they
+    /// are made with <c>new T()</c>; the type <c>typeof</c> describes; a
+    /// value that becomes an object; and what a delegate takes, where it
+    /// becomes a <see cref="Delegate"/> and is called with what a framework
+    /// made of a request.
+    /// </summary>
+    private static (ISymbol What, string Reason, ITypeSymbol Through)? Handed(Reach reach, Making making)
+    {
+        switch (reach.Kind)
+        {
+            case ReachKind.Described when reach.Symbol is ITypeSymbol described:
+                return Found(described, making.Made(described));
+
+            case ReachKind.Converted when reach.Symbol is ITypeSymbol to && reach.Receiver is { } from:
+                if (to.SpecialType is SpecialType.System_Object or SpecialType.System_ValueType)
+                {
+                    return Found(from, making.Filled(from));
+                }
+
+                if (to.SpecialType is SpecialType.System_Delegate or SpecialType.System_MulticastDelegate
+                    && from is INamedTypeSymbol { DelegateInvokeMethod: { } invoke })
+                {
+                    foreach (var parameter in invoke.Parameters)
+                    {
+                        if (Found(parameter.Type, making.Made(parameter.Type)) is { } taken)
+                        {
+                            return taken;
+                        }
+                    }
+                }
+
+                return null;
+
+            case ReachKind.Result or ReachKind.Converted or ReachKind.Kept or ReachKind.Type or ReachKind.Dynamic or ReachKind.Unclassified:
+                return null;
+        }
+
+        if (reach.Symbol is IMethodSymbol { IsGenericMethod: true } generic)
+        {
+            foreach (var argument in generic.TypeArguments)
+            {
+                if (Found(argument, making.Made(argument)) is { } made)
+                {
+                    return made;
+                }
+            }
+        }
+
+        if (reach.Symbol?.ContainingType is { IsGenericType: true } container)
+        {
+            for (var i = 0; i < container.TypeParameters.Length; i++)
+            {
+                if (container.TypeParameters[i].HasConstructorConstraint && Found(container.TypeArguments[i], making.Made(container.TypeArguments[i])) is { } made)
+                {
+                    return made;
+                }
+            }
+        }
+
+        return null;
+
+        static (ISymbol What, string Reason, ITypeSymbol Through)? Found(ITypeSymbol through, (ISymbol What, string Reason)? found)
+            => found is var (what, reason) ? (what, reason, through) : null;
+    }
+
+    #endregion
+
+}

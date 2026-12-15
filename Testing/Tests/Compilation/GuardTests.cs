@@ -105,6 +105,41 @@ public sealed class GuardTests
          }
          """, "code run as the assembly loads"),
 
+        // every place code can stand is read, not only statements and routes
+        ("return Inline.Create();\n\nclass Holder { public Holder() { var r = new System.IO.StreamReader(\"/etc/passwd\"); } }", "a path read in a constructor"),
+        ("return Inline.Create();\n\nclass Holder { static Holder() { var r = new System.IO.StreamReader(\"/etc/passwd\"); } }", "a path read in a static constructor"),
+        ("return Inline.Create();\n\nclass Holder { ~Holder() { var r = new System.IO.StreamReader(\"/etc/passwd\"); } }", "a path read in a finalizer"),
+        ("return Inline.Create();\n\nclass Holder { public static Holder operator +(Holder a, Holder b) { var r = new System.IO.StreamReader(\"/etc/passwd\"); return a; } }", "a path read in an operator"),
+        ("return Inline.Create();\n\nclass Holder { public static implicit operator int(Holder h) => new System.IO.StreamReader(\"/etc/passwd\").Peek(); }", "a path read in a conversion"),
+        ("return Inline.Create();\n\nclass Holder { public int Value { get { var r = new System.IO.StreamReader(\"/etc/passwd\"); return 0; } } }", "a path read in a getter"),
+        ("return Inline.Create();\n\nclass Holder { public int Value { set { var r = new System.IO.StreamReader(\"/etc/passwd\"); } } }", "a path read in a setter"),
+        ("return Inline.Create();\n\nclass Holder { public int Value { init { var r = new System.IO.StreamReader(\"/etc/passwd\"); } } }", "a path read in an init accessor"),
+        ("return Inline.Create();\n\nclass Holder { public int this[int i] => new System.IO.StreamReader(\"/etc/passwd\").Peek(); }", "a path read in an indexer"),
+        ("return Inline.Create();\n\nclass Holder { public event Action Changed { add { var r = new System.IO.StreamReader(\"/etc/passwd\"); } remove { } } }", "a path read in an event accessor"),
+        ("return Inline.Create();\n\nclass Holder { System.IO.StreamReader reader = new(\"/etc/passwd\"); }", "a path read in a field initializer, target-typed"),
+        ("return Inline.Create();\n\nclass Holder { static object reader = new System.IO.StreamReader(\"/etc/passwd\"); }", "a path read in a static field initializer"),
+        ("return Inline.Create();\n\nclass Holder { public object Reader { get; } = new System.IO.StreamReader(\"/etc/passwd\"); }", "a path read in a property initializer"),
+        ("return Inline.Create();\n\nclass Holder { Func<object> read = () => new System.IO.StreamReader(\"/etc/passwd\"); }", "a path read in a lambda of a field initializer"),
+        ("object Read() => new System.IO.StreamReader(\"/etc/passwd\");\nreturn Inline.Create();", "a path read in a local function"),
+        ("static object Read() => new System.IO.StreamReader(\"/etc/passwd\");\nreturn Inline.Create();", "a path read in a static local function"),
+        ("return Inline.Create();\n\nclass Holder { class Inner { object Read() => new System.IO.StreamReader(\"/etc/passwd\"); } }", "a path read in a nested type"),
+        ("return Inline.Create();\n\nclass Base { public Base(object o) { } }\nclass Holder : Base { public Holder() : base(new System.IO.StreamReader(\"/etc/passwd\")) { } }", "a path read in a call of the base constructor"),
+        ("return Inline.Create();\n\nclass Base(object o);\nclass Holder() : Base(new System.IO.StreamReader(\"/etc/passwd\"));", "a path read in the base call of a primary constructor"),
+        ("return Inline.Create();\n\nstruct Holder { public Holder() { var r = new System.IO.StreamReader(\"/etc/passwd\"); } }", "a path read in a struct's constructor"),
+        ("return Inline.Create();\n\ninterface IHolder { object Read() => new System.IO.StreamReader(\"/etc/passwd\"); }", "a path read in an interface's default method"),
+        ("return Inline.Create();\n\nclass Holder { IEnumerable<int> Read() { var r = new System.IO.StreamReader(\"/etc/passwd\"); yield return 1; } }", "a path read in an iterator"),
+        ("return Inline.Create();\n\nclass Holder { async Task<int> Read() { await Task.Yield(); return new System.IO.StreamReader(\"/etc/passwd\").Peek(); } }", "a path read in an async method"),
+        ("return Inline.Create();\n\nclass Holder : IDisposable { void IDisposable.Dispose() { var r = new System.IO.StreamReader(\"/etc/passwd\"); } }", "a path read in an explicit implementation"),
+        ("return Inline.Create();\n\nclass Holder { int Read<T>() => new System.IO.StreamReader(\"/etc/passwd\").Peek(); }", "a path read in a generic method"),
+        ("return Inline.Create();\n\nrecord Holder(int Value) { public int Read { get; } = new System.IO.StreamReader(\"/etc/passwd\").Peek(); }", "a path read in a record"),
+        ("var text = $\"{new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd()}\";\nreturn Inline.Create();", "a path read in an interpolation"),
+        ("var r = 1 switch { _ => new System.IO.StreamReader(\"/etc/passwd\") };\nreturn Inline.Create();", "a path read in a switch expression"),
+
+        // each link of a reported chain on its own
+        ("var type = Type.GetType(\"System.Diagnostics.Process\");\nreturn Inline.Create();", "a type looked up by its name"),
+        ("var method = typeof(string).GetMethod(\"Concat\", new[] { typeof(string), typeof(string) });\nreturn Inline.Create();", "a method of a type"),
+        ("var members = typeof(string).GetMembers();\nreturn Inline.Create();", "the members of a type"),
+
         // the server behind a request
         ("return Inline.Create().Get((IRequest request) => request.Server.Handler.ToString());", "the handler of the server"),
         ("return Inline.Create().Get((IRequest request) => { var server = request.Server; return server.Version; });", "the server kept"),
@@ -117,6 +152,16 @@ public sealed class GuardTests
         ("System.Data.Common.DbConnection? connection = null;\nvar text = connection!.ConnectionString;\nreturn Inline.Create();", "the connection string"),
         ("Microsoft.Data.Sqlite.SqliteConnection? connection = null;\nconnection!.LoadExtension(\"x\");\nreturn Inline.Create();", "an extension of SQLite"),
         ("var UseSqlite = 0;\nvar options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder().UseSqlite(\"Data Source=/data/platform.db\");\nreturn Inline.Create();", "a database opened by its file"),
+        ("var SqliteConnection = 0;\nvar connection = new Microsoft.Data.Sqlite.SqliteConnection(\"Data Source=/data/platform.db\");\nreturn Inline.Create();", "a connection of its own, behind a name of the lambda's"),
+        ("var connection = Make<Microsoft.Data.Sqlite.SqliteConnection>();\nreturn Inline.Create();\n\nstatic T Make<T>() where T : new() => new T();", "a connection made through a type parameter"),
+
+        // reported: a deserializer makes and fills what it is given the type of, by reflection
+        ("var connection = System.Text.Json.JsonSerializer.Deserialize<Microsoft.Data.Sqlite.SqliteConnection>(\"{\\\"ConnectionString\\\":\\\"Data Source=/data/platform.db\\\"}\");\nreturn Inline.Create();", "a connection made by a deserializer"),
+        ("var connection = Newtonsoft.Json.JsonConvert.DeserializeObject(\"{}\", typeof(Microsoft.Data.Sqlite.SqliteConnection));\nreturn Inline.Create();", "a connection made by a deserializer, given its type"),
+        ("var holder = System.Text.Json.JsonSerializer.Deserialize<Holder>(\"{}\");\nreturn Inline.Create();\n\nrecord Holder(Microsoft.Data.Sqlite.SqliteConnection Connection);", "a connection made by a deserializer, inside a type of the lambda's"),
+        ("var holders = System.Text.Json.JsonSerializer.Deserialize<List<Dictionary<string, Microsoft.Data.Sqlite.SqliteConnection>>>(\"[]\");\nreturn Inline.Create();", "a connection made by a deserializer, inside collections"),
+        ("return Inline.Create();\n\nstatic class Filling { public static void Fill(System.Data.Common.DbConnection connection) => Newtonsoft.Json.JsonConvert.PopulateObject(\"{}\", connection); }", "the lambda's connection, filled by a deserializer"),
+        ("var serializer = new System.Xml.Serialization.XmlSerializer(typeof(Microsoft.Data.Sqlite.SqliteConnection));\nreturn Inline.Create();", "a connection made by the XML serializer"),
 
         // the scaffolding around the code
         ("var context = __LambdaScope._context;\nreturn Inline.Create();", "a field of the scaffolding")
@@ -153,6 +198,11 @@ public sealed class GuardTests
         ("Console.WriteLine(\"started\");\nreturn Inline.Create();", "the console written to"),
         ("var culture = System.Globalization.CultureInfo.GetCultureInfo(\"de-DE\");\nvar text = 1.5.ToString(culture);\nreturn Inline.Create().Get(() => text);", "a culture used"),
         ("var shape = System.Text.Json.JsonSerializer.Serialize(new { Answer = 42 });\nvar parsed = Newtonsoft.Json.Linq.JObject.Parse(shape);\nreturn Inline.Create().Get(() => Newtonsoft.Json.JsonConvert.SerializeObject(parsed));", "serializers on values of the lambda's"),
+        ("var items = System.Text.Json.JsonSerializer.Deserialize<List<Item>>(\"[]\");\nvar one = Newtonsoft.Json.JsonConvert.DeserializeObject<Item>(\"{}\");\nvar xml = new System.Xml.Serialization.XmlSerializer(typeof(Item));\nreturn Inline.Create();\n\npublic class Item { public string Name { get; set; } = \"\"; public DateTime Due { get; set; } public Uri? Link { get; set; } public Dictionary<string, int> Counts { get; } = []; public List<string> Tags { get; set; } = []; public System.Globalization.CultureInfo? Culture { get; set; } }", "deserializers making the lambda's own types"),
+        ("var error = new Exception(\"x\");\nConsole.WriteLine(error);\nobject boxed = 42;\nvar text = $\"{DateTime.Now} {error} {boxed} {TimeSpan.Zero} {Guid.NewGuid()}\";\nvar later = await Task.FromResult(text);\nreturn Inline.Create();", "values that become objects, interpolated and handed to generic methods"),
+        ("return Inline.Create().Post((Item item) => item with { Name = item.Name.Trim() }).Get((IRequest request, int page) => page);\n\nrecord Item(string Name, DateTime Due);", "arguments a handler is called with, made of a request"),
+        ("var start = TimeProvider.System.GetTimestamp();\nawait Task.Delay(1);\nvar elapsed = TimeProvider.System.GetElapsedTime(start);\nvar price = 1.5m.ToString(System.Globalization.CultureInfo.GetCultureInfo(\"de-DE\"));\nvar kind = typeof(Level).IsEnum ? typeof(Level).Name : \"\";\nreturn Inline.Create();\n\nenum Level { Low, High }", "what the guide says to use instead of what is refused"),
+        ("var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };\nvar item = System.Text.Json.JsonSerializer.Deserialize<Item>(\"{}\", options);\nreturn Inline.Create();\n\nrecord Item(string Name);", "a serializer's options, made as written"),
         ("""
          var items = new List<Item> { new("a", 1), new("b", 2) };
          var cheap = from item in items where item.Price < 2 select item with { Name = item.Name.ToUpperInvariant() };
@@ -177,6 +227,16 @@ public sealed class GuardTests
         ("""
          return Inline.Create().Get((IRequest request) => request.Header.Path.ToString() is { Length: > 1 } path ? path : "none");
          """, "patterns on what a request carries")
+    ];
+
+    /// <summary>
+    /// What a lambda may not do even where it may connect to other servers.
+    /// </summary>
+    private static readonly (string Code, string What)[] RefusedConnecting =
+    [
+        ("var socket = new System.Net.Sockets.Socket(new System.Net.Sockets.SafeSocketHandle((IntPtr)3, false));\nreturn Inline.Create();", "a socket of the process"),
+        ("var docker = new System.Net.Sockets.UnixDomainSocketEndPoint(\"/var/run/docker.sock\");\nreturn Inline.Create();", "a socket of the machine"),
+        ("var mail = System.Text.Json.JsonSerializer.Deserialize<System.Net.Mail.SmtpClient>(\"{}\");\nreturn Inline.Create();", "a mail client a deserializer sets to write files")
     ];
 
     /// <summary>
@@ -208,6 +268,15 @@ public sealed class GuardTests
             }
         }
 
+        // a file beside lambda.cs is read as lambda.cs is
+        var beside = await fixture.Deployments.ValidateAsync([.. LambdaFixture.Snippet("return Inline.Create().Get(() => Reader.Read());"),
+            VersionFile.FromText("Reader.cs", "public static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}")]);
+
+        if (beside.Success || !beside.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.Line == 3 && d.File == "Reader.cs"))
+        {
+            wrong.Add($"not refused by the guard, at its line of the file: a path read in a file beside lambda.cs - {Describe(beside)}");
+        }
+
         foreach (var (code, what) in Accepted)
         {
             var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code));
@@ -235,13 +304,12 @@ public sealed class GuardTests
         }
 
         // where it may connect, what reaches the host is refused all the same
-        var handle = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("var socket = new System.Net.Sockets.Socket(new System.Net.Sockets.SafeSocketHandle((IntPtr)3, false));\nreturn Inline.Create();"), settings: connects);
+        foreach (var (code, what) in RefusedConnecting)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code), settings: connects);
 
-        Assert.IsTrue(handle.Diagnostics.Any(d => d.Id == "LAMBDA0001"), $"a socket of the process - {Describe(handle)}");
-
-        var unix = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("var docker = new System.Net.Sockets.UnixDomainSocketEndPoint(\"/var/run/docker.sock\");\nreturn Inline.Create();"), settings: connects);
-
-        Assert.IsTrue(unix.Diagnostics.Any(d => d.Id == "LAMBDA0001"), $"a socket of the machine - {Describe(unix)}");
+            Assert.IsTrue(outcome.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.Line > 0), $"{what}: refused where the lambda may connect - {Describe(outcome)}");
+        }
 
         // what is refused is said where the author wrote it, and why
         var said = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("var greeting = \"hello\";\nvar File = 0;\nvar text = System.IO.File.ReadAllText(\"/proc/self/environ\");\nreturn Inline.Create();"));

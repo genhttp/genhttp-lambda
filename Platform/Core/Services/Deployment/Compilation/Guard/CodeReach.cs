@@ -309,6 +309,7 @@ internal static class CodeReach
 
                 case ITypeOfOperation typeOf:
                     Add(typeOf.TypeOperand, ReachKind.Type, at);
+                    Add(typeOf.TypeOperand, ReachKind.Described, at);
                     break;
 
                 case ISizeOfOperation sizeOf:

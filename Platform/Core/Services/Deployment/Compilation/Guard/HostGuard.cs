@@ -37,7 +37,7 @@ namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 /// state or hand out what other requests used.
 /// </para>
 /// </remarks>
-internal static class HostGuard
+internal static partial class HostGuard
 {
 
     #region Reasons
@@ -428,19 +428,24 @@ internal static class HostGuard
         // what the compiler binds to nothing it refuses itself, saying what is wrong
         var broken = new Lazy<bool>(() => compilation.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error));
 
+        var making = new Making(compilation);
+
         foreach (var reach in reached)
         {
-            if (Judge(compilation, reach, connectivity, broken) is not var (id, reason))
+            if (Judge(compilation, reach, connectivity, broken, making) is not var (id, reason, found, through))
             {
                 continue;
             }
 
             var span = reach.Location.GetMappedLineSpan();
 
-            var what = reach.Symbol != null ? $"'{Display(reach.Symbol)}' is not available inside a lambda ({reason})"
+            var shown = found ?? reach.Symbol;
+
+            var what = shown != null ? $"'{Display(shown)}' is not available inside a lambda ({reason})"
                      : $"'{Excerpt(reach.Location)}' is not available inside a lambda ({reason})";
 
             var message = id == ConnectivityGuard.Id ? $"{reason}, {ConnectivityGuard.Message}"
+                        : through != null ? $"{what} - reached here without being named: what is handed '{Display(through)}' here may make and fill it by reflection, as a serializer does."
                         : reach.Kind == ReachKind.Implicit ? $"{what} - reached here without being named."
                         : $"{what}.";
 
@@ -460,7 +465,7 @@ internal static class HostGuard
 
     #region Judging
 
-    private static (string Id, string Reason)? Judge(Microsoft.CodeAnalysis.Compilation compilation, Reach reach, bool connectivity, Lazy<bool> broken)
+    private static (string Id, string Reason, ISymbol? What, ITypeSymbol? Through)? Judge(Microsoft.CodeAnalysis.Compilation compilation, Reach reach, bool connectivity, Lazy<bool> broken, Making making)
     {
         if (!CodeReach.IsWritten(reach.Location))
         {
@@ -475,17 +480,23 @@ internal static class HostGuard
             ReachKind.Converted => reach.Symbol is ITypeSymbol to && reach.Receiver is { } from ? HandedOn(compilation, from, to) : null,
             ReachKind.Kept => reach.Symbol is ITypeSymbol kept && Leads(kept) ? Kept : null,
             ReachKind.Type => reach.Symbol is ITypeSymbol type ? Refused(compilation, type, anywhere: false) : null,
+            ReachKind.Described => null,
             _ => reach.Symbol != null ? Member(compilation, reach.Symbol, reach.Kind, reach.Receiver) : null
         };
 
         if (refused != null)
         {
-            return ("LAMBDA0001", refused);
+            return ("LAMBDA0001", refused, null, null);
+        }
+
+        if (Handed(reach, making) is var (found, why, through))
+        {
+            return ("LAMBDA0001", why, found, through);
         }
 
         if (!connectivity && reach.Symbol != null && Connects(reach.Symbol) is { } connects)
         {
-            return (ConnectivityGuard.Id, connects);
+            return (ConnectivityGuard.Id, connects, null, null);
         }
 
         return null;
