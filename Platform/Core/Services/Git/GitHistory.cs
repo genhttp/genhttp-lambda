@@ -1,5 +1,6 @@
 using GenHTTP.Modules.Git;
 
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Features;
@@ -38,7 +39,8 @@ namespace GenHTTP.Lambda.Services.Git;
 /// lays out every version - from their manifests and the git ids the store
 /// knows, copying into the commits' files what they do not have yet.
 /// </remarks>
-public sealed class GitHistory(GitStore store, ILambdaVersioning meta, IFeatureService features, IStorageService storage, ILogger<GitHistory> logger)
+public sealed class GitHistory(GitStore store, ILambdaVersioning meta, IFeatureService features, IStorageService storage, ICapabilityCatalog capabilities,
+                               ILogger<GitHistory> logger)
 {
 
     /// <summary>
@@ -307,7 +309,7 @@ public sealed class GitHistory(GitStore store, ILambdaVersioning meta, IFeatureS
         // copied from the store below, while a save of the feature may land
         await storage.ReadingAsync(lambda.Id, files);
 
-        var laid = ProjectTree.Lay(files, project, previous, await storage.GitIdsAsync(lambda.Id, files));
+        var laid = ProjectTree.Lay(files, project, previous, await storage.GitIdsAsync(lambda.Id, files), capabilities.Exports);
 
         foreach (var (blob, content) in laid.Contents)
         {

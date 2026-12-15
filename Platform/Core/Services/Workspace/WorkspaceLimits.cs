@@ -8,7 +8,7 @@ namespace GenHTTP.Lambda.Services.Workspace;
 /// Enforced by the generated workspace class from inside the lambda, where
 /// nothing of this application is reachable: the quota is read through a
 /// function the platform hands the class once the lambda is loaded
-/// (<c>IDatabaseVault.DataRoomFor</c>), as the lambda's tier allows it now -
+/// (<c>IDataAllowance</c>), as the lambda's tier allows it now -
 /// so a lambda moved to another tier, or whose tier the operator gives other
 /// room, writes into the new room from its next write, without being
 /// compiled or started again.

@@ -1,4 +1,5 @@
 using GenHTTP.Lambda.Api.Secrets;
+using GenHTTP.Lambda.Capabilities;
 
 namespace GenHTTP.Lambda.Services.Secrets;
 
@@ -17,9 +18,10 @@ public interface ISecretVault
 {
 
     /// <summary>
-    /// What a compiled lambda is handed to read its secrets with.
+    /// What a compiled lambda - or the preview of a feature - reads its
+    /// secrets with: <c>Secret</c> in its code.
     /// </summary>
-    SecretReader ReaderFor(long lambdaId, long? featureId);
+    ILambdaSecrets Bind(long lambdaId, long? featureId);
 
     /// <summary>
     /// What is stored for the lambda, or for a feature's copy, by name.

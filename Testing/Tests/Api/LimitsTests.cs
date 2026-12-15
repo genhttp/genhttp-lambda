@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
@@ -38,8 +39,6 @@ public sealed class LimitsTests
         Assert.AreEqual(fixture.Options.Production.DataBytes, limits.Production.DataBytes);
         Assert.AreEqual(fixture.Options.System.DataBytes, limits.System.DataBytes);
         Assert.AreEqual("Sandbox", limits.DefaultTier);
-        Assert.IsTrue(limits.Production.Connectivity, "production connects by default, as the premium tier did");
-        Assert.IsFalse(limits.Sandbox.Connectivity);
         Assert.AreEqual(36, limits.OfflineAfterHours);
         Assert.AreEqual(fixture.Options.RateLimit, limits.RequestsPerSecond);
         Assert.AreEqual(7, limits.Sandbox.AnalyticsDays);
@@ -106,7 +105,7 @@ public sealed class LimitsTests
         }
 
         // a lowered data limit holds from the next connection
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{production.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{production.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }

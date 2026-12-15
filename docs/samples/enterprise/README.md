@@ -2,7 +2,8 @@
 
 A sample host, not an edition: how an organization puts the platform's
 components together with the integrations it chose - here every database in
-PostgreSQL - written into `Program.cs` rather than read from the environment.
+PostgreSQL - and a capability of its own - its staff directory - written into
+`Program.cs` rather than read from the environment.
 Whoever builds an installation like this knows what it runs on, so nothing is
 configurable: change the values in the code.
 
@@ -26,6 +27,40 @@ in the image. Then open <http://localhost:8080>, and the panel at
 **Integrations** section shows the records, the analytics and every app's
 database in PostgreSQL; the apps' code, their files and the key of their
 secrets are in the volume `lambda-data`.
+
+## A capability of its own
+
+Apps may use what the platform brings - a database, files, secrets,
+connecting to other servers - and what an organization adds: here its staff
+directory, which an app's code reaches as `Colleagues`:
+
+```csharp
+var designers = await Colleagues.FindAsync("design");
+```
+
+- `Colleagues/` is the contract apps are compiled against (`IColleagues`,
+  `Colleague`), a project of its own: an app sees the contract and nothing
+  of what implements it.
+- `StaffDirectory.cs` is the directory as the host reaches it - a few
+  made-up people here, an LDAP server or Microsoft Graph in a real
+  installation. `Program.cs` registers it in the host's services, which it
+  hands to the platform (`.Services(...)`).
+- `ColleaguesCapability.cs` describes it to the platform: its name and what
+  it does, in the words of developers and of people who build without code;
+  what each tier allows by default - every tier with owners asks the
+  operator, since it is about people; what apps are compiled with; what
+  agents are told; and what an exported project carries. It takes the
+  directory from the host's services as it is built.
+- An app may not use it until the operator allows it: its owner, or the
+  agent working for them, asks with a purpose in the editor or over MCP, and
+  the operator decides in the panel (**Requests**, or a rule per tier under
+  **Capabilities**). Until then code that names `Colleagues` does not
+  compile, and the refusal says how to ask.
+- There is no package feed in this sample, so an app's download or clone
+  carries the contract as source, with a stand-in
+  (`Export/LocalColleagues.cs`) that reads its colleagues from the JSON file
+  the variable `COLLEAGUES` names, or makes three up. An organization with a
+  feed would name its package instead.
 
 ## Make it yours
 

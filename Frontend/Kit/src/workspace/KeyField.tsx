@@ -24,7 +24,7 @@ export function KeyField({ privateKey, name, enabled, onSaved }: { privateKey: s
 
     try {
       if (!enabled) {
-        await api.enableData(privateKey, 'secrets');
+        await api.enableCapability(privateKey, 'secrets');
       }
 
       await api.secrets.set(privateKey, name, value);

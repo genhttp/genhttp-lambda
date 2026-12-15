@@ -12,6 +12,7 @@ using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 
 using Microsoft.EntityFrameworkCore;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Meta;
@@ -27,6 +28,7 @@ using GenHTTP.Lambda.Services.Logging;
 using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Sources;
 using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Api.Agents;
 using GenHTTP.Lambda.Integrations.ClaudeCode;
 using GenHTTP.Lambda.Api.Databases;
@@ -108,6 +110,14 @@ internal sealed class LambdaFixture : IAsyncDisposable
     /// </summary>
     public ILimitsService Limits => Platform.Services.GetRequiredService<ILimitsService>();
 
+    public ICapabilityRules Rules => Platform.Services.GetRequiredService<ICapabilityRules>();
+
+    /// <summary>
+    /// What lambdas may use, and what the operator decides of it - for what
+    /// no door offers the operator yet.
+    /// </summary>
+    public ICapabilityService Capabilities => Platform.Services.GetRequiredService<ICapabilityService>();
+
     /// <summary>
     /// Brings the demos into existence, which the application does in the
     /// background at startup and a test has to ask for so it can wait for it.
@@ -165,14 +175,14 @@ internal sealed class LambdaFixture : IAsyncDisposable
     /// </param>
     public static Task<LambdaFixture> CreateAsync(Func<LambdaOptions, LambdaOptions>? configure = null, ServerSettings? server = null,
                                                   bool compiled = false)
-        => CreateAsync(Edition.Cloud, configure, server, compiled, null, null, null, null, null);
+        => CreateAsync(Edition.Cloud, configure, server, compiled, null, null, null, null, null, null);
 
     /// <summary>
     /// Creates and starts the cloud's composition with the given agent - one
     /// played in the test's own process (<see cref="FakeAgentProvider"/>).
     /// </summary>
     public static Task<LambdaFixture> CreateWithAgentAsync(IIntegrationBuilder<IAgentProvider> agent, Func<LambdaOptions, LambdaOptions>? configure = null)
-        => CreateAsync(Edition.Cloud, configure, null, false, null, null, null, agent, null);
+        => CreateAsync(Edition.Cloud, configure, null, false, null, null, null, agent, null, null);
 
     /// <summary>
     /// Creates and starts the cloud's composition with the given log - one
@@ -180,7 +190,14 @@ internal sealed class LambdaFixture : IAsyncDisposable
     /// (<see cref="WriteOnlyLog"/>).
     /// </summary>
     public static Task<LambdaFixture> CreateWithLogAsync(IIntegrationBuilder<ILogProvider> log, Func<LambdaOptions, LambdaOptions>? configure = null)
-        => CreateAsync(Edition.Cloud, configure, null, false, null, null, null, null, log);
+        => CreateAsync(Edition.Cloud, configure, null, false, null, null, null, null, log, null);
+
+    /// <summary>
+    /// Creates and starts the cloud's composition with a capability its host
+    /// adds, such as the order system of an organization (<see cref="OrdersCapability"/>).
+    /// </summary>
+    public static Task<LambdaFixture> CreateWithCapabilityAsync(ICapabilityBuilder capability, Func<LambdaOptions, LambdaOptions>? configure = null)
+        => CreateAsync(Edition.Cloud, configure, null, false, null, null, null, null, null, capability);
 
     /// <summary>
     /// Creates and starts the community edition: put together the way its
@@ -196,12 +213,13 @@ internal sealed class LambdaFixture : IAsyncDisposable
                                                            IIntegrationBuilder<IDatabaseProvider>? database = null,
                                                            IIntegrationBuilder<IFileProvider>? files = null,
                                                            IIntegrationBuilder<ISecretProvider>? secrets = null)
-        => CreateAsync(Edition.Community, configure, null, false, database, files, secrets, null, null);
+        => CreateAsync(Edition.Community, configure, null, false, database, files, secrets, null, null, null);
 
     private static async Task<LambdaFixture> CreateAsync(Edition edition, Func<LambdaOptions, LambdaOptions>? configure, ServerSettings? server,
                                                          bool compiled, IIntegrationBuilder<IDatabaseProvider>? database,
                                                          IIntegrationBuilder<IFileProvider>? files, IIntegrationBuilder<ISecretProvider>? secrets,
-                                                         IIntegrationBuilder<IAgentProvider>? agent, IIntegrationBuilder<ILogProvider>? log)
+                                                         IIntegrationBuilder<IAgentProvider>? agent, IIntegrationBuilder<ILogProvider>? log,
+                                                         ICapabilityBuilder? capability)
     {
         var root = Path.Combine(Path.GetTempPath(), "genhttp-lambda-tests", Guid.NewGuid().ToString("n"));
 
@@ -261,6 +279,11 @@ internal sealed class LambdaFixture : IAsyncDisposable
             // the runner of the platform's own agent, as an installation names
             // it - asked after its runs often, so a test does not wait long
             building.Agent(ClaudeCodeRunner.Create(options.AgentUrl).Token(options.AgentToken).Poll(TimeSpan.FromMilliseconds(40)));
+        }
+
+        if (capability != null)
+        {
+            building.Capability(capability);
         }
 
         var platform = await building.BuildAsync();

@@ -27,6 +27,7 @@ namespace GenHTTP.Lambda.Services.UsageReports;
 /// <param name="Data">How much room the lambdas take</param>
 /// <param name="Switches">How many lambdas use each of the platform's features</param>
 /// <param name="Activity">How the lambdas were changed recently</param>
+/// <param name="Capabilities">How many lambdas hold each capability - those the installation adds only together (since 0.17)</param>
 public sealed record UsageReport(
     int Schema,
     string Installation,
@@ -38,7 +39,8 @@ public sealed record UsageReport(
     UsageLambdas Lambdas,
     UsageData Data,
     UsageSwitches Switches,
-    UsageActivity Activity
+    UsageActivity Activity,
+    UsageCapabilities? Capabilities = null
 )
 {
 

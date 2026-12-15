@@ -20,8 +20,11 @@ export const frame = {
     /** Who visits the lambda - from where, to which pages, on what - once its owner switched it on. */
     analytics: 'Analytics',
     logs: 'Logs',
-    /** Whether the code may connect to other servers - call an API, open a socket - which the operator allows, in the full view only. */
-    connectivity: 'Connectivity',
+    /**
+     * What the lambda may use beyond its code - a database, files, secrets, connecting to other servers - in the full
+     * view; the simple view calls it what the app can do (simple.canDo, capabilities.simple.title).
+     */
+    capabilities: 'Capabilities',
     /** Every file of a version - its code and its resources - to read and to change, in the full view only. */
     code: 'Code',
   },

@@ -141,7 +141,7 @@ public sealed class AgentJournal(AgentRunRecords records, IFileProvider files, I
             AgentEffectKind.Enabled => new AgentStep(0, "data", Data: effect.Name, Done: true),
             AgentEffectKind.Counted => new AgentStep(0, "analytics", Done: true),
             AgentEffectKind.Published => new AgentStep(0, "source", Done: true),
-            AgentEffectKind.Requested => new AgentStep(0, "connectivity", Done: true),
+            AgentEffectKind.Requested => AgentStep.Requested(effect.Name, done: true),
             AgentEffectKind.Showcased => new AgentStep(0, "showcase", Done: true),
             AgentEffectKind.Viewed => new AgentStep(0, "other", Tool: "update_lambda", Done: true),
             AgentEffectKind.Wrote => new AgentStep(0, "upload", Path: effect.Name, Preview: preview, Done: true),

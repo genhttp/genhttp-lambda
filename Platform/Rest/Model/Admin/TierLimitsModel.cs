@@ -10,8 +10,6 @@ public sealed record TierLimitsModel(
     long DataBytes,
     [Summary("How many days of its analytics its owner is shown, of the year that is kept")]
     int AnalyticsDays,
-    [Summary("Whether a lambda in it may connect to other servers while the operator decided nothing about it. A decision about the lambda - allowed or declined - comes first either way.")]
-    bool Connectivity,
     [Summary("What the tier is called on the installation's pages, shown as written in every language, up to 24 characters; absent or empty for its own name, which the pages translate")]
     string? Label = null
 );

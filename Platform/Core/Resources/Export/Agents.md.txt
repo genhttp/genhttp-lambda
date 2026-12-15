@@ -31,7 +31,10 @@ the lambda. Leave `class Project` as it is and work in the body of
 
     dotnet run            # then open http://localhost:8080/
 
-`Platform/` stands in for what the platform provides:
+`Platform/` stands in for what the platform provides, typed by the same
+contracts as there (`ILambdaWorkspace`, `ILambdaResources`, `ILambdaSecrets`,
+`ILambdaDatabase<SqliteConnection>` of `GenHTTP.Lambda.Capabilities`), so the
+code is the same in both places:
 
 - `Workspace` is the folder `workspace/`
 - `Resources` is `resources/`, copied beside the program when it is built
@@ -179,22 +182,24 @@ when a push is refused, the line says why.
   file system outside `Workspace`, and anything else that reaches the host.
   All lambdas share one process. Code that compiles here can still be refused
   there - the push says so.
-- Connecting to other servers - `HttpClient`, sockets, a WebSocket or mail
-  client, DNS - compiles here, but on the platform only where the lambda may:
-  where its tier connects by default (production, usually) and the operator
-  did not decline it, or once the operator allowed what its owner asked for
-  (`request_connectivity`, `PUT /api/v1/lambdas/{privateKey}/connectivity`, or Connectivity
-  in the editor) - `platform_guide`, connectivity. Until then a push of such code to `main` is refused, and a
-  branch's preview does not compile. Fetch a public API from the page where
-  browsers may, and the server never connects.
+- What the lambda uses beyond its code - its database, workspace and
+  secrets, connecting to other servers (`HttpClient`, sockets, a WebSocket or
+  mail client, DNS), and what the installation adds - compiles here, but on
+  the platform only where the lambda may: where its tier allows it, or once
+  the operator allowed what its owner asked for. `GET
+  {home}/api/v1/lambdas/<key>/capabilities` (or `read_lambda`) says where each
+  stands, `platform_guide` under capabilities what there is. Until then a push
+  of code that uses one to `main` is refused (`LAMBDA0004`; connecting,
+  `LAMBDA0003`), and a branch's preview does not compile. Fetch a public API
+  from the page where browsers may, and the server never connects.
 - Never poll: a page does not fetch on a timer to see whether something
   changed. Push the change from the server - server-sent events
   (`EventSource.Create()`, `new EventSource("events")` in the browser) when
   the page only listens, a websocket when it talks back.
 - Say what the platform cannot do, or does only with somebody - the
   operator's permission to connect, a key of the user's own, a tier with a
-  domain - rather than build something that pretends: `platform_guide`,
-  possible. A lambda here has no AI of its own; one that needs a model calls
+  domain - rather than build something that pretends, and offer to ask for
+  what the operator may permit: `platform_guide`, possible. A lambda here has no AI of its own; one that needs a model calls
   a service with a key its owner enters.
 
 ## Data
@@ -278,8 +283,10 @@ address you cloned from (`git remote get-url origin`).
 
 - `GET {home}/api/v1/lambdas/<key>/logs` - what it has been doing, its
   errors included; `.../features/<feature>/logs` for a preview
-- `PUT {home}/api/v1/lambdas/<key>/data/database` - switches the database on;
-  `.../data/secrets` the secrets
+- `PUT {home}/api/v1/lambdas/<key>/capabilities/database` - switches the
+  database on; `.../capabilities/secrets` the secrets
+- `PUT {home}/api/v1/lambdas/<key>/capabilities/<id>/request` - asks the
+  operator for a capability, with what it is for (`{"purpose": "..."}`)
 - `GET {home}/api/v1/lambdas/<key>/secrets` - which secrets the code reads and
   which have no value yet
 - `POST {home}/api/v1/lambdas/<key>/deployment/start` - puts a version online

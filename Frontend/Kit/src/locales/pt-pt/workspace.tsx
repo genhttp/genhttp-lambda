@@ -135,6 +135,12 @@ export const workspace: KitMessages['workspace'] = {
     answerBelow: 'Responde abaixo e o agente continua a partir daí.',
     waitsFor: {
       connectivity: 'À espera de que o operador do site permita o acesso a outros serviços.',
+      capability: (name) => `À espera de que o operador do site permita o acesso a ${name}.`,
+      names: {
+        database: 'registos',
+        workspace: 'ficheiros guardados',
+        secrets: 'chaves e palavras-passe',
+      },
       keys: (names) => `À espera de que introduzas ${names.join(', ')}.`,
     },
     goOn: 'Continuar',
@@ -146,6 +152,7 @@ export const workspace: KitMessages['workspace'] = {
       workspace: 'Ficheiros guardados ativados',
       source: 'Código publicado',
       connectivity: 'Pedido acesso a outros serviços',
+      requested: (name) => `Pedido acesso a ${name}`,
       discarded: 'Rascunho descartado',
       showcase: 'Adicionada à montra',
       view: 'Vista do editor atualizada',

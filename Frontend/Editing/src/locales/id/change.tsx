@@ -75,6 +75,7 @@ export const change: EditorMessages['change'] = {
     records: 'Membaca database',
     secrets: 'Memeriksa kunci dan kata sandi',
     connectivity: 'Meminta izin menggunakan layanan lain',
+    capability: (capability) => <>Meminta kemampuan {capability}</>,
     analytics: 'Memeriksa analitik',
     source: 'Memublikasikan kode sumber',
     web: (site) => <>Membaca {site}</>,
@@ -131,6 +132,12 @@ export const change: EditorMessages['change'] = {
   },
   waitsFor: {
     connectivity: 'Menunggu operator situs meninjau permintaan penggunaan layanan lain.',
+    capability: (name) => `Menunggu operator situs meninjau permintaan untuk ${name}.`,
+    names: {
+      database: 'database',
+      workspace: 'workspace',
+      secrets: 'kunci dan kata sandi',
+    },
     keys: (names) => (names.length === 1 ? `Menunggu kunci ${names[0]} diisi.` : `Menunggu kunci ${names.join(', ')} diisi.`),
   },
   goOn: 'Lanjutkan',

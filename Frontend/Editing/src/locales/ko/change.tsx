@@ -73,6 +73,7 @@ export const change: EditorMessages['change'] = {
     records: '데이터베이스 읽기',
     secrets: '키와 비밀번호 확인',
     connectivity: '다른 서비스 사용 요청',
+    capability: (capability) => <>기능 {capability} 요청</>,
     analytics: '분석 확인',
     source: '코드 공개',
     web: (site) => <>{site} 읽기</>,
@@ -128,6 +129,12 @@ export const change: EditorMessages['change'] = {
   },
   waitsFor: {
     connectivity: '다른 서비스 사용 요청에 대한 사이트 운영자의 검토를 기다리고 있어요.',
+    capability: (name) => `${name} 요청에 대한 사이트 운영자의 검토를 기다리고 있어요.`,
+    names: {
+      database: '데이터베이스',
+      workspace: '워크스페이스',
+      secrets: '시크릿',
+    },
     keys: (names) => (names.length === 1 ? `${names[0]} 키와 비밀번호가 설정되기를 기다리고 있어요.` : `${names.join(', ')} 키와 비밀번호가 설정되기를 기다리고 있어요.`),
   },
   goOn: '계속하기',

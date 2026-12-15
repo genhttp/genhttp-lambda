@@ -133,13 +133,13 @@ public sealed class AdminTests
 
         using (await fixture.GetAsync("http://online.localhost/")) { }
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{keeping.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{keeping.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }
 
-        using (await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{keeping.PrivateKey}/data/secrets")) { }
-        using (await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{plain.PrivateKey}/data/workspace")) { }
+        using (await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{keeping.PrivateKey}/capabilities/secrets")) { }
+        using (await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{plain.PrivateKey}/capabilities/workspace")) { }
 
         // the overview counts them, the demos apart
         var overview = await OverviewAsync(fixture);

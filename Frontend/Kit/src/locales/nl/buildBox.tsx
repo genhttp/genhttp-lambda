@@ -38,6 +38,7 @@ export const buildBox: KitMessages['buildBox'] = {
     removeFile: 'Een bestand verwijderen',
     files: 'Opgeslagen bestanden controleren',
     services: 'Toegang tot andere diensten aanvragen',
+    permission: 'Toestemming van de sitebeheerder aanvragen',
     site: (site) => `${site} lezen`,
     search: 'Zoeken op het web',
     attachment: 'Je bijgevoegde bestand lezen',

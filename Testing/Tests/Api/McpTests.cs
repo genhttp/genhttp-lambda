@@ -3,8 +3,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Tests.Infrastructure;
 
@@ -38,6 +40,7 @@ public sealed class McpTests
         Assert.AreEqual("2025-06-18", result["protocolVersion"]!.GetValue<string>(), "a version it speaks is answered with the same version");
         Assert.IsNotNull(result["capabilities"]!["tools"], "it has tools, so it has to say so");
         Assert.IsNotNull(result["serverInfo"]!["name"]);
+        Assert.AreEqual(PlatformVersion.Current, result["serverInfo"]!["version"]!.GetValue<string>(), "the platform's own version, not one made up for the endpoint");
 
         // said on connecting, before anything is built or the guide is read
         var instructions = result["instructions"]!.GetValue<string>();
@@ -56,7 +59,9 @@ public sealed class McpTests
                      ("await Database.GetConnectionAsync()", "records go in the database"),
                      ("Evolve", "its schema by migrations"),
                      ("Entity Framework Core", "records are read and written through it"),
-                     ("ToListAsync, SaveChangesAsync", "and awaited")
+                     ("ToListAsync, SaveChangesAsync", "and awaited"),
+                     ("read_lambda says where each capability stands", "what a lambda may use is read, not guessed"),
+                     ("offer to ask for", "what the operator may permit is offered to the user, never pretended")
                  })
         {
             Assert.Contains(said, instructions, why);
@@ -71,7 +76,7 @@ public sealed class McpTests
 
         foreach (var wanted in (string[])["create_lambda", "update_lambda", "write_code", "change_code", "create_feature", "update_feature", "merge_feature",
                                           "delete_feature", "check_code", "deploy", "read_lambda", "read_logs", "upload_file", "list_files",
-                                          "delete_file", "platform_guide"])
+                                          "delete_file", "platform_guide", "read_capability", "enable_capability", "request_capability"])
         {
             Assert.Contains(wanted, named);
         }
@@ -89,7 +94,7 @@ public sealed class McpTests
                            .Order()
                            .ToList();
 
-        CollectionAssert.AreEqual(new[] { "check_code", "list_demos", "list_files", "list_secrets", "platform_guide", "read_attachment", "read_database", "read_lambda", "read_logs" },
+        CollectionAssert.AreEqual(new[] { "check_code", "list_demos", "list_files", "list_secrets", "platform_guide", "read_attachment", "read_capability", "read_database", "read_lambda", "read_logs" },
                                   reading, "these look and change nothing, so a client may call them without asking");
 
         JsonNode Tool(string name) => tools.Single(t => t!["name"]!.GetValue<string>() == name)!;
@@ -104,7 +109,7 @@ public sealed class McpTests
 
         // said again where an agent picks the tool
         Assert.Contains("database", Describe("write_code"));
-        Assert.Contains("'database'", Describe("enable_data"));
+        Assert.Contains("'database'", Describe("enable_capability"));
         Assert.Contains("Read only", Describe("read_database"), "and nothing but the lambda writes to it");
         Assert.Contains("upload_file", Describe("write_code"));
         Assert.Contains("model", Describe("upload_file"));
@@ -164,7 +169,7 @@ public sealed class McpTests
                      ("merge_feature", "and merged"), ("a copy of its files and of the lambda's data", "a feature"),
                      ("update_feature", "and how to get a feature that fell behind merged"), ("Nothing merges or rebases for you", "the agent does"),
                      ("shared by every version", "data"), ("untouched by saves, deploys, rollbacks and merges", "data"),
-                     ("enable_data switches on what you build needs", "an agent switches on what it builds needs"),
+                     ("enable_capability switches on what you build needs", "an agent switches on what it builds needs"),
                      ("only the owner does it", "and never switches anything off, which deletes it"),
                      ("the whole front end", "resources"), ("accounts", "records"), ("users upload", "the workspace"),
                      ("No feature needed", "the flow without features stays"), ("create_feature", "and with one"),
@@ -1121,7 +1126,7 @@ public sealed class McpTests
         }
 
         // an agent is told when the workspace is off, and asks the user rather than writes
-        using (await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{privateKey}/data/workspace")) { }
+        using (await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{privateKey}/capabilities/workspace")) { }
 
         var off = Structured(await CallToolAsync(fixture, "list_files", new JsonObject { ["privateKey"] = privateKey }));
 

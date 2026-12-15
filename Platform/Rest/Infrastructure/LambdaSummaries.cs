@@ -57,14 +57,15 @@ internal static class LambdaSummaries
             ),
             new SummaryLimits(
                 policy.MaxVersionBytes,
-                policy.MaxDataBytes,
+                // the room the operator gave the lambda, where they did
+                snapshot.Lambda.DataBytes ?? policy.MaxDataBytes,
                 product.Versions,
                 (int)product.OfflineAfter.TotalHours,
                 (int)product.RemovedAfter.TotalDays,
                 product.Features
             ),
             known.Documentation,
-            snapshot.Connects
+            [.. snapshot.Capabilities.Select(LambdaCapabilityResponse.Of)]
         );
     }
 

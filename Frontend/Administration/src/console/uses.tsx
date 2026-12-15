@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import type { AdminCensus, AdminLambdaUses, Connectivity } from '@genhttp-lambda/kit/api';
-import { IconCode, IconDatabase, IconDraft, IconFolder, IconGlobe, IconKey, IconStar, IconViewSimple } from '@genhttp-lambda/kit/components/Icons';
+import type { AdminCensus, AdminLambdaUses, LambdaOverview } from '@genhttp-lambda/kit/api';
+import { IconCode, IconDatabase, IconDraft, IconFolder, IconGlobe, IconKey, IconLayers, IconStar, IconViewSimple } from '@genhttp-lambda/kit/components/Icons';
 
 /** One of the platform's features a lambda may use, as the panel names it everywhere. */
 export interface Feature {
@@ -39,16 +39,19 @@ export const FEATURES: Feature[] = [
   { id: 'domain', label: 'Domain', hint: 'Custom domain configured', icon: IconLink },
   { id: 'drafts', label: 'Drafts', hint: 'Has one or more active drafts', icon: IconDraft },
   { id: 'connects', label: 'Outbound access', hint: 'Allowed to make outbound network calls', icon: IconGlobe },
-  { id: 'requested', label: 'Connectivity pending', hint: 'Waiting for outbound connectivity approval', icon: IconGlobe },
+  { id: 'requested', label: 'Requests pending', hint: 'Waiting for your decision on a capability', icon: IconLayers },
 ];
 
 export const feature = (id: string) => FEATURES.find((f) => f.id === id);
 
 /**
  * What a lambda uses, as small marks beside it in a list. Not the workspace,
- * which nearly every lambda has, nor the domain, which the list names.
+ * which nearly every lambda has, nor the domain, which the list names. Of
+ * the capabilities that keep no data, connecting has a mark of its own and
+ * the installation's own share one; what waits for a decision is marked
+ * apart, in the colour of what wants a look.
  */
-export function UseMarks({ uses, connectivity }: { uses?: AdminLambdaUses | null; connectivity?: Connectivity | null }) {
+export function UseMarks({ uses, capabilities }: { uses?: AdminLambdaUses | null; capabilities?: LambdaOverview['capabilities'] }) {
   if (!uses) {
     return null;
   }
@@ -63,8 +66,13 @@ export function UseMarks({ uses, connectivity }: { uses?: AdminLambdaUses | null
   add('showcase', uses.showcase, 'In the showcase', <IconStar className="h-3.5 w-3.5" />);
   add('source', uses.source, 'Code published', <IconCode className="h-3.5 w-3.5" />);
   add('drafts', uses.drafts > 0, uses.drafts === 1 ? '1 active draft' : `${uses.drafts} active drafts`, <IconDraft className="h-3.5 w-3.5" />);
-  add('requested', connectivity?.status === 'Requested', 'Pending outbound connectivity approval', <IconGlobe className="h-3.5 w-3.5" />, 'text-amber-600 dark:text-amber-400');
-  add('connects', connectivity?.status !== 'Requested' && connectivity?.allowed === true, 'Outbound connectivity allowed', <IconGlobe className="h-3.5 w-3.5" />);
+  const requested = capabilities?.requested ?? [];
+  const granted = capabilities?.granted ?? [];
+  const others = granted.filter((id) => id !== 'connectivity');
+
+  add('requested', requested.length > 0, `Requested: ${requested.join(', ')}`, <IconLayers className="h-3.5 w-3.5" />, 'text-amber-600 dark:text-amber-400');
+  add('connects', granted.includes('connectivity'), 'Outbound connectivity allowed', <IconGlobe className="h-3.5 w-3.5" />);
+  add('others', others.length > 0, `Allowed: ${others.join(', ')}`, <IconLayers className="h-3.5 w-3.5" />);
   add('simple', uses.view === 'Simple', 'Simple view (no-code default)', <IconViewSimple className="h-3.5 w-3.5" />);
 
   if (marks.length === 0) {
@@ -80,22 +88,4 @@ export function UseMarks({ uses, connectivity }: { uses?: AdminLambdaUses | null
       ))}
     </span>
   );
-}
-
-/** Where a lambda's connectivity stands, in a word. */
-export function connectivityWord(connectivity?: Connectivity | null): string {
-  if (!connectivity) {
-    return 'Not allowed';
-  }
-
-  switch (connectivity.status) {
-    case 'Requested':
-      return 'Pending approval';
-    case 'Allowed':
-      return 'Approved by operator';
-    case 'Declined':
-      return 'Declined';
-    default:
-      return connectivity.included ? 'Included in tier' : 'Not allowed';
-  }
 }

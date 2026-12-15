@@ -38,6 +38,7 @@ export const buildBox: KitMessages['buildBox'] = {
     removeFile: 'Menghapus file',
     files: 'Memeriksa file yang tersimpan',
     services: 'Meminta izin menggunakan layanan lain',
+    permission: 'Meminta izin dari operator situs',
     site: (site) => `Membaca ${site}`,
     search: 'Mencari di web',
     attachment: 'Membaca file lampiran Anda',

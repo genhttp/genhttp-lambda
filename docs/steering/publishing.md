@@ -23,6 +23,11 @@ repository on disk.
 - **A changed layout is a commit on top, never rewritten history**
   (`GitHistory.MoveAsync`); a push built on the old layout is refused, saying
   to rebase onto `origin/main`. Do the same for any later layout change.
+  **What the platform writes is part of the layout**: a change to the files
+  of `Platform/` a clone builds with bumps `GitLayouts.Current` (the
+  capabilities made it 3), keeping a named constant for the one before, and
+  the refusal says what moved. Its release notes say that every repository
+  gets a commit on top and an old clone pulls with `--rebase`.
 - **The platform's files are refused, not ignored**, with how to undo it.
 - **Each commit pushed to main is a version**: linear, forward only; the newest
   must compile. Pushes go through the same services as every door.
@@ -52,6 +57,16 @@ repository on disk.
   hosting snippet, the snippet in a static `Project` class, platform stand-ins
   in `Platform/`, a `Dockerfile`; SQLite, EF Core and Evolve only where used,
   the database in `database/`. A test builds the export of every demo.
+- **The code is the same on the platform and in a project (owner)**: what it
+  reaches - `Workspace`, `Resources`, `Secret`, `Database` - is typed by the
+  contracts of `GenHTTP.Lambda.Capabilities` in both, and only what
+  implements them differs. A project carries the local implementations as
+  source in `Platform/Capabilities/` (a folder, environment variables, a
+  SQLite file), never a package. The contracts come from their package where
+  the build is a release (`LambdaContractsPublished`, which only `release.yml`
+  sets); every other build writes their sources into `Platform/Contracts/`,
+  taken from the assembly, so a project never names a package that is not on
+  NuGet. Tests build both (`AReleaseTakesTheContractsFromTheirPackage`).
 
 ## Open source
 

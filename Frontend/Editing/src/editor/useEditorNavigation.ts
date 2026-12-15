@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { isDemo, type Feature, type Lambda, type LambdaSummary } from '@genhttp-lambda/kit/api';
+import { wanted } from '../control/capabilities/words';
 import { DATA_KINDS, type DataKind, type FeatureView } from '../control/context';
 import type { View } from '../control/view';
 import type { Area } from '../control/written';
@@ -16,6 +17,7 @@ import {
   dataAtKind,
   featurePathOf,
   holdsKind,
+  keepsKind,
   type SectionId,
 } from './sections';
 
@@ -122,13 +124,11 @@ export function useEditorNavigation({
   // so there is no agent to ask; the rest is there to be read
   const blocked = lambda?.blocked != null;
 
-  // the code connects to a database that is switched off - the agent's to
-  // switch on, so the simple view is not asked about it
-  const databaseWanted = !simple && holding != null && holding.usesDatabase && !holding.databaseEnabled;
-
-  // the code connects to other servers, which the lambda may not: it does
-  // not compile until the operator allows it
-  const connectivityWanted = summary?.connects === true && lambda != null && !lambda.connectivity.allowed;
+  // what the code uses that the lambda cannot use as things stand: what it
+  // may not have, which does not compile until the operator allows it, and
+  // what stores data and is off, whose calls fail - the agent's to switch on,
+  // so the simple view is not asked about that
+  const capabilitiesWanted = (summary?.capabilities ?? []).filter((c) => wanted(c) && !(simple && c.state === 'Available'));
 
   // sections that only change the lambda, which a demo does not have - and
   // the drafts, while there are none: they are met through a change the agent
@@ -140,12 +140,13 @@ export function useEditorNavigation({
       || (demo && (id === 'showcase' || id === 'source' || id === 'change' || id === 'features' || id === 'analytics'))
       // nor what only changes a blocked one, or puts it before the public again
       || (blocked && (id === 'change' || id === 'showcase' || id === 'source'))
-      // a demo connects to nothing, and of a blocked lambda nothing changes
-      || (id === 'connectivity' && (demo || blocked))
       || (id === 'features' && section !== 'features' && (features?.length ?? 0) === 0)
       // the simple view has a kind of data once the app keeps something in it,
       // or the keys and passwords while it waits for one
       || (simple && section !== id && DATA_KINDS.some((kind) => kind === id && !holdsKind(holding, kind)))
+      // the full view has a kind once it is on: off, it holds nothing to look
+      // at, and the capabilities are where it is switched on
+      || (!simple && section !== id && DATA_KINDS.some((kind) => kind === id && !keepsKind(holding, kind)))
       // the full view has the versions for it - known once the lambda is,
       // which says which view it opens in
       || (id === 'history' && lambda != null && !simple),
@@ -251,6 +252,10 @@ export function useEditorNavigation({
     [featureKey, openKey, featurePath, base, go],
   );
 
+  const openCapabilities = useCallback(() => {
+    go(`${base}/capabilities`);
+  }, [base, go]);
+
   const openFeature = useCallback(
     (key: string, view?: FeatureView) => {
       go(featurePath(key, view));
@@ -288,8 +293,7 @@ export function useEditorNavigation({
     hidden,
     demo,
     blocked,
-    databaseWanted,
-    connectivityWanted,
+    capabilitiesWanted,
     absent,
     outside,
     code: coding != null,
@@ -302,6 +306,7 @@ export function useEditorNavigation({
     edit,
     openContext,
     openData,
+    openCapabilities,
     openFeature,
     askAgent,
   };

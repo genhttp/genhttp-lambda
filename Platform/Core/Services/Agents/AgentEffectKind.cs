@@ -42,7 +42,7 @@ public enum AgentEffectKind
     [JsonStringEnumMemberName("Discarded")]
     Discarded = 6,
 
-    /// <summary>It switched a kind of data on.</summary>
+    /// <summary>It switched a capability keeping data on, named by its id.</summary>
     [JsonStringEnumMemberName("Enabled")]
     Enabled = 7,
 
@@ -54,7 +54,7 @@ public enum AgentEffectKind
     [JsonStringEnumMemberName("Published")]
     Published = 9,
 
-    /// <summary>It asked for the lambda to connect to other servers.</summary>
+    /// <summary>It asked the operator for a capability of the lambda, named by its id - one recorded before names were could only be for connecting.</summary>
     [JsonStringEnumMemberName("Requested")]
     Requested = 10,
 

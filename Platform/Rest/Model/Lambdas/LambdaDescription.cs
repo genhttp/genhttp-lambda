@@ -34,6 +34,6 @@ public static class LambdaDescription
         PlatformRoutes.RepositoryOf(lambda.PrivateKey, lambda.PublicKey),
         lambda.Blocked,
         lambda.BlockReason,
-        ConnectivityResponse.Of(lambda.Connectivity)
+        lambda.DataBytes
     );
 }

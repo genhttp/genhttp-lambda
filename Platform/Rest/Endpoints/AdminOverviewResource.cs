@@ -36,8 +36,8 @@ public sealed class AdminOverviewResource(IOperatorOverview overview, ICensusSer
         return new AdminOverviewResponse(
             AdminCensusResponse.Of(read.Census),
             new AdminAttentionResponse(
-                read.Attention.ConnectivityWaiting,
-                read.Attention.ConnectivityWaitingSince,
+                read.Attention.RequestsWaiting,
+                read.Attention.RequestsWaitingSince,
                 read.Attention.AddressBlocks,
                 read.Attention.CallerBlocked,
                 read.Attention.UsageReportEnabled,

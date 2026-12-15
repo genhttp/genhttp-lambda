@@ -343,14 +343,31 @@ export function FileList({ files, download, className = '', onRemove, remove }: 
 export interface BlockerWords {
   /** Waiting for the operator to decide on connecting to other services. */
   connectivity: string;
+  /** Waiting for the operator to decide on another capability, by what the page calls it. */
+  capability: (name: string) => string;
+  /** What the page calls the capabilities of its own that keep data, by id, as said in `capability`. */
+  names: Record<string, string>;
   /** Waiting for keys and passwords to be entered, by name. */
   keys: (names: string[]) => string;
 }
+
+/** How a capability waited for is drawn: as the editor draws it, and anything else alike. */
+const WAITED: Record<string, (props: { className?: string }) => ReactNode> = {
+  connectivity: IconGlobe,
+  database: IconDatabase,
+  workspace: IconFolder,
+  secrets: IconKey,
+};
 
 /**
  * What the app waits for after a run, and whom - read off the platform's
  * records rather than off what the agent said - with what the page offers to
  * go on once it has happened.
+ *
+ * A capability is said in the page's words where it is one of the
+ * platform's, and by the name the platform gives it otherwise - an
+ * installation's own, which no page has words for. A run kept from before
+ * there were capabilities waits for `connectivity`, said as connecting.
  */
 export function RunBlockers({ blockers, words, children }: { blockers: RunBlocker[]; words: BlockerWords; children?: ReactNode }) {
   if (blockers.length === 0) {
@@ -360,16 +377,23 @@ export function RunBlockers({ blockers, words, children }: { blockers: RunBlocke
   return (
     <div className="border-t border-amber-500/30 bg-amber-500/5 px-4 py-3">
       <ul className="space-y-1.5">
-        {blockers.map((blocker) => (
-          <li key={`${blocker.who}-${blocker.what}`} className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
-            {blocker.what === 'keys' ? (
-              <IconKey className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            ) : (
-              <IconGlobe className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            )}
-            <span>{blocker.what === 'keys' ? words.keys(blocker.names ?? []) : words.connectivity}</span>
-          </li>
-        ))}
+        {blockers.map((blocker) => {
+          const capability = blocker.what === 'connectivity' ? 'connectivity' : blocker.capability ?? '';
+          const Icon = blocker.what === 'keys' ? IconKey : (WAITED[capability] ?? IconLayers);
+
+          return (
+            <li key={`${blocker.who}-${blocker.what}-${capability}`} className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                {blocker.what === 'keys'
+                  ? words.keys(blocker.names ?? [])
+                  : capability === 'connectivity'
+                    ? words.connectivity
+                    : words.capability(words.names[capability] ?? blocker.name ?? capability)}
+              </span>
+            </li>
+          );
+        })}
       </ul>
 
       {children && <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>}
@@ -486,6 +510,7 @@ const ICONS: Record<AgentStep['kind'], (props: { className?: string }) => ReactN
   records: IconTable,
   secrets: IconKey,
   connectivity: IconGlobe,
+  capability: IconLayers,
   analytics: IconEye,
   source: IconStar,
   web: IconExternal,

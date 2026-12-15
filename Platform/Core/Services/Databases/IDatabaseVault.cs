@@ -1,5 +1,6 @@
 using System.Data.Common;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data.Entities;
 
 namespace GenHTTP.Lambda.Services.Databases;
@@ -19,9 +20,11 @@ public interface IDatabaseVault
 {
 
     /// <summary>
-    /// What a compiled lambda is handed to connect to its database with.
+    /// What a compiled lambda - or the preview of a feature - connects to its
+    /// database with: <c>Database</c> in its code, an <c>ILambdaDatabase</c>
+    /// of the connection the database integration hands out.
     /// </summary>
-    DatabaseConnector ConnectorFor(long lambdaId, long? featureId);
+    object Bind(long lambdaId, long? featureId);
 
     /// <summary>
     /// Makes the database of a lambda, empty, where there is none.
@@ -68,15 +71,10 @@ public interface IDatabaseVault
 
     /// <summary>
     /// How large the database of a lambda - or a feature's copy - may grow:
-    /// the room of its data in its tier, less what its workspace takes of it.
+    /// the room of its data, less what its workspace takes of it.
     /// </summary>
-    ValueTask<long> RoomOfAsync(long lambdaId, long? featureId, LambdaTier tier, CancellationToken cancellation = default);
+    ValueTask<long> RoomOfAsync(long lambdaId, long? featureId, CancellationToken cancellation = default);
 
-    /// <summary>
-    /// What a compiled lambda reads the room of its data with - its database
-    /// and its workspace together, as its tier allows it now.
-    /// </summary>
-    Func<CancellationToken, ValueTask<long>> DataRoomFor(long lambdaId, long? featureId);
 
     /// <summary>
     /// Writes the database of a lambda into a SQLite file of its own, whole,

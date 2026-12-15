@@ -150,6 +150,7 @@ export function Editor({ theme }: Props) {
       openContext: nav.openContext,
       agent,
       openData: nav.openData,
+      openCapabilities: nav.openCapabilities,
       startFeature: actions.startFeature,
       openFeature: nav.openFeature,
       putOnline: actions.putOnline,
@@ -172,6 +173,7 @@ export function Editor({ theme }: Props) {
     nav.openContext,
     agent,
     nav.openData,
+    nav.openCapabilities,
     actions.startFeature,
     nav.openFeature,
     actions.putOnline,
@@ -225,8 +227,7 @@ export function Editor({ theme }: Props) {
                 view={view}
                 demo={nav.demo}
                 blocked={nav.blocked}
-                databaseWanted={nav.databaseWanted}
-                connectivityWanted={nav.connectivityWanted}
+                capabilitiesWanted={nav.capabilitiesWanted}
                 missingSecrets={nav.missingSecrets}
                 absent={nav.absent}
                 unsaved={nav.unsaved}
@@ -280,9 +281,8 @@ export function Editor({ theme }: Props) {
               open={nav.open}
               rejection={actions.rejection}
               onCloseRejection={() => actions.setRejection(null)}
-              askingServices={actions.askingServices}
-              onOpenAskingServices={() => actions.setAskingServices(true)}
-              onCloseAskingServices={() => actions.setAskingServices(false)}
+              askingFor={actions.askingFor}
+              onAskFor={actions.setAskingFor}
               creating={actions.creating}
               onCloseCreating={() => actions.setCreating(null)}
               onFeatureCreated={actions.onFeatureCreated}

@@ -16,7 +16,7 @@ export const frame: EditorMessages['frame'] = {
     deployments: 'Yayın geçmişi',
     analytics: 'Analitik',
     logs: 'Loglar',
-    connectivity: 'Dış bağlantı',
+    capabilities: 'Yetenekler',
     code: 'Kod',
   },
   sectionsLabel: 'Bölümler',

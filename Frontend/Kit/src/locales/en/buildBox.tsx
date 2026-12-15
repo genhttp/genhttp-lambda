@@ -43,6 +43,8 @@ export const buildBox = {
     files: 'Checking saved files',
     /** The agent asked for the app to use other services on the internet, which the operator of the site allows. */
     services: 'Requesting access to external services',
+    /** The agent asked the operator of the site for something else the app needs, such as permission to keep records. */
+    permission: 'Requesting permission from the site operator',
     /** The agent is reading a page of a website - one the person named, such as their old homepage, or one it found; site is its address, like www.example.com. */
     site: (site: string) => `Reading ${site}`,
     /** The agent searches the web for something the app needs. */

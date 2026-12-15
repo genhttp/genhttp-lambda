@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Net;
 using System.Text.Json.Nodes;
 
@@ -7,8 +6,6 @@ using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Databases;
 using GenHTTP.Lambda.Tests.Infrastructure;
-
-using EvolveDb.Migration;
 
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -30,12 +27,12 @@ public sealed class NumberedValueTests
     [TestMethod]
     public async Task AnInstallationOnSqliteReadsWhatItSavedAsNamesAsBefore()
     {
-        var directory = NewDirectory();
+        var directory = EarlierRecords.NewDirectory();
 
         var options = new LambdaOptions { DataDirectory = directory };
 
-        await SeedAsync(Sqlite(PlatformFiles.Records(options.DataDirectory)), "GenHTTP.Lambda.Data.Migrations", "29", NamedPlatform);
-        await SeedAsync(Sqlite(PlatformFiles.Analytics(options.DataDirectory)), "GenHTTP.Lambda.Services.Analytics.Migrations", "2", NamedAnalytics);
+        await EarlierRecords.SeedAsync(EarlierRecords.Sqlite(PlatformFiles.Records(options.DataDirectory)), "GenHTTP.Lambda.Data.Migrations", "29", NamedPlatform);
+        await EarlierRecords.SeedAsync(EarlierRecords.Sqlite(PlatformFiles.Analytics(options.DataDirectory)), "GenHTTP.Lambda.Services.Analytics.Migrations", "2", NamedAnalytics);
 
         SqliteConnection.ClearAllPools();
 
@@ -49,7 +46,7 @@ public sealed class NumberedValueTests
     {
         await using var database = await TestDatabase.CreateAsync();
 
-        var directory = NewDirectory();
+        var directory = EarlierRecords.NewDirectory();
 
         // the schemas as the release before left them, through the
         // integration, which makes them and opens each where it belongs
@@ -57,8 +54,8 @@ public sealed class NumberedValueTests
         {
             await provider.PrepareAsync();
 
-            await SeedAsync(() => provider.OpenAsync(DatabaseStore.Platform), "GenHTTP.Lambda.Data.PostgreSql", "4", NamedPlatform);
-            await SeedAsync(() => provider.OpenAsync(DatabaseStore.Analytics), "GenHTTP.Lambda.Services.Analytics.PostgreSql", "1", NamedAnalytics);
+            await EarlierRecords.SeedAsync(() => provider.OpenAsync(DatabaseStore.Platform), "GenHTTP.Lambda.Data.PostgreSql", "4", NamedPlatform);
+            await EarlierRecords.SeedAsync(() => provider.OpenAsync(DatabaseStore.Analytics), "GenHTTP.Lambda.Services.Analytics.PostgreSql", "1", NamedAnalytics);
         }
 
         await using var fixture = await LambdaFixture.CreateCommunityAsync(o => LambdaFixture.WithPanel(o with { DataDirectory = directory }), database.Integration);
@@ -69,14 +66,16 @@ public sealed class NumberedValueTests
     [TestMethod]
     public async Task ANumberNoMemberHasIsReadAsTheLeastItCouldMean()
     {
-        var directory = NewDirectory();
+        var directory = EarlierRecords.NewDirectory();
 
         var options = new LambdaOptions { DataDirectory = directory };
 
         // rows written by hand, or by a later release, at the schema of this one
-        await SeedAsync(Sqlite(PlatformFiles.Records(options.DataDirectory)), "GenHTTP.Lambda.Data.Migrations", null, $"""
-            INSERT INTO lambdas (id, public_key, private_key, tier, created, modified, editor_view, connectivity, analytics_since) VALUES
-                (1001, 'later', 'key-later', 99, '{Day}', '{Day}', 99, 99, '{Day}');
+        await EarlierRecords.SeedAsync(EarlierRecords.Sqlite(PlatformFiles.Records(options.DataDirectory)), "GenHTTP.Lambda.Data.Migrations", null, $"""
+            INSERT INTO lambdas (id, public_key, private_key, tier, created, modified, editor_view, analytics_since) VALUES
+                (1001, 'later', 'key-later', 99, '{Day}', '{Day}', 99, '{Day}');
+
+            INSERT INTO capability_grants (lambda_id, capability, status, changed) VALUES (1001, 'connectivity', 99, '{Day}');
 
             INSERT INTO deployments (lambda_id, version, created, origin) VALUES (1001, 1, '{Day}', 99);
 
@@ -88,7 +87,7 @@ public sealed class NumberedValueTests
             INSERT INTO events (kind, lambda_id, public_key, occurred) VALUES (99, 1001, 'later', '{Day}'), (1, 1001, 'later', '{Day}');
             """);
 
-        await SeedAsync(Sqlite(PlatformFiles.Analytics(options.DataDirectory)), "GenHTTP.Lambda.Services.Analytics.Migrations", null, $"""
+        await EarlierRecords.SeedAsync(EarlierRecords.Sqlite(PlatformFiles.Analytics(options.DataDirectory)), "GenHTTP.Lambda.Services.Analytics.Migrations", null, $"""
             INSERT INTO lambdas (id, created) VALUES (1001, '{Day}');
 
             INSERT INTO days (lambda, year, month, day, hits, views) VALUES (1001, {Today.Year}, {Today.Month}, {Today.Day}, 4, 4);
@@ -106,8 +105,10 @@ public sealed class NumberedValueTests
 
         Assert.AreEqual("Sandbox", lambda["tier"]!.GetValue<string>(), "a tier no member has is the one that allows the least");
         Assert.AreEqual("Full", lambda["view"]!.GetValue<string>());
-        Assert.IsNull(lambda["connectivity"]!["status"], "a request nobody knows is nothing asked or decided");
-        Assert.IsFalse(lambda["connectivity"]!["allowed"]!.GetValue<bool>(), "so the sandbox's default holds");
+        var connecting = await ConnectivityOfAsync(fixture, "key-later");
+
+        Assert.IsNull(connecting["status"], "a decision nobody knows is nothing asked or decided");
+        Assert.AreEqual("Requestable", connecting["state"]!.GetValue<string>(), "so the sandbox's rule holds");
 
         var versions = (await JsonAsync(fixture, "/api/v1/lambdas/key-later/versions")).AsArray();
         Assert.IsNull(versions[0]!["origin"], "an origin nobody knows is not recorded");
@@ -142,6 +143,12 @@ public sealed class NumberedValueTests
     #region Expectations
 
     /// <summary>
+    /// Where connectivity stands for a lambda, as its owner reads it.
+    /// </summary>
+    private static async Task<JsonNode> ConnectivityOfAsync(LambdaFixture fixture, string privateKey)
+        => (await JsonAsync(fixture, $"/api/v1/lambdas/{privateKey}/capabilities")).AsArray().Single(c => c!["id"]!.GetValue<string>() == "connectivity")!;
+
+    /// <summary>
     /// What the rows of <see cref="NamedPlatform"/> and
     /// <see cref="NamedAnalytics"/> read as, on either database.
     /// </summary>
@@ -153,12 +160,12 @@ public sealed class NumberedValueTests
 
         Assert.AreEqual("Production", shop["tier"]!.GetValue<string>());
         Assert.AreEqual("Simple", shop["view"]!.GetValue<string>());
-        Assert.AreEqual("Allowed", shop["connectivity"]!["status"]!.GetValue<string>());
+        Assert.AreEqual("Allowed", (await ConnectivityOfAsync(fixture, "key-shop"))["status"]!.GetValue<string>());
 
         Assert.AreEqual("Sandbox", (await Lambda("key-trying"))["tier"]!.GetValue<string>());
-        Assert.AreEqual("Requested", (await Lambda("key-trying"))["connectivity"]!["status"]!.GetValue<string>());
+        Assert.AreEqual("Requested", (await ConnectivityOfAsync(fixture, "key-trying"))["status"]!.GetValue<string>());
         Assert.AreEqual("System", (await Lambda("key-core"))["tier"]!.GetValue<string>());
-        Assert.AreEqual("Declined", (await Lambda("key-core"))["connectivity"]!["status"]!.GetValue<string>());
+        Assert.AreEqual("Declined", (await ConnectivityOfAsync(fixture, "key-core"))["status"]!.GetValue<string>());
         Assert.AreEqual("Demo", (await Lambda("key-demo"))["tier"]!.GetValue<string>());
         Assert.AreEqual("Production", (await Lambda("key-old"))["tier"]!.GetValue<string>(), "what production was called before V25");
 
@@ -166,7 +173,7 @@ public sealed class NumberedValueTests
 
         Assert.AreEqual("Sandbox", odd["tier"]!.GetValue<string>(), "a tier nobody knows is the one that allows the least");
         Assert.AreEqual("Full", odd["view"]!.GetValue<string>());
-        Assert.IsNull(odd["connectivity"]!["status"]);
+        Assert.IsNull((await ConnectivityOfAsync(fixture, "key-odd"))["status"]);
 
         var origins = (await JsonAsync(fixture, "/api/v1/lambdas/key-shop/versions")).AsArray()
                                                                                   .OrderBy(v => v!["version"]!.GetValue<int>())
@@ -272,55 +279,6 @@ public sealed class NumberedValueTests
     #endregion
 
     #region Helpers
-
-    private static string NewDirectory()
-    {
-        var directory = Path.Combine(Path.GetTempPath(), "genhttp-lambda-tests", Guid.NewGuid().ToString("n"));
-
-        Directory.CreateDirectory(directory);
-
-        return directory;
-    }
-
-    private static Func<ValueTask<DbConnection>> Sqlite(string file) => async () =>
-    {
-        var connection = new SqliteConnection($"Data Source={file};Pooling=false");
-
-        await connection.OpenAsync();
-
-        return connection;
-    };
-
-    /// <summary>
-    /// Migrates a store as far as the given version - all the way without
-    /// one - and writes the rows given into it.
-    /// </summary>
-    private static async Task SeedAsync(Func<ValueTask<DbConnection>> open, string location, string? version, string rows)
-    {
-        await using var connection = await open();
-
-        var evolve = new EvolveDb.Evolve(connection, _ => { })
-        {
-            Locations = [],
-            EmbeddedResourceAssemblies = [typeof(LambdaDbContext).Assembly],
-            EmbeddedResourceFilters = [location],
-            IsEraseDisabled = true,
-            MetadataTableName = "schema_versions"
-        };
-
-        if (version != null)
-        {
-            evolve.TargetVersion = new MigrationVersion(version);
-        }
-
-        evolve.Migrate();
-
-        await using var command = connection.CreateCommand();
-
-        command.CommandText = rows;
-
-        await command.ExecuteNonQueryAsync();
-    }
 
     private static async Task<JsonNode> JsonAsync(LambdaFixture fixture, string path, bool asOperator = false)
     {

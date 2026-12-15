@@ -49,7 +49,8 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY Resources/ Resources/
 # the repository's own rules, which every project is compiled with
 COPY Testing/Analyzers/GenHTTP.Lambda.Analyzers.csproj Testing/Analyzers/
-COPY API/GenHTTP.Lambda.Api.csproj API/
+COPY API/Capabilities/GenHTTP.Lambda.Capabilities.csproj API/Capabilities/
+COPY API/Integrations/GenHTTP.Lambda.Api.csproj API/Integrations/
 COPY Integrations/Sqlite/GenHTTP.Lambda.Integrations.Sqlite.csproj Integrations/Sqlite/
 COPY Integrations/Local/GenHTTP.Lambda.Integrations.Local.csproj Integrations/Local/
 COPY Integrations/ClaudeCode/GenHTTP.Lambda.Integrations.ClaudeCode.csproj Integrations/ClaudeCode/
@@ -87,11 +88,17 @@ ARG RUNTIME_ASYNC=true
 # as its own; without, it is the one in Directory.Build.props.
 ARG VERSION=
 
+# Whether the contracts lambdas compile against (GenHTTP.Lambda.Capabilities)
+# are on NuGet at that version, which the release alone says: a project
+# exported from a lambda then references their package rather than carrying
+# their sources (see ProjectContracts).
+ARG CONTRACTS_PUBLISHED=
+
 # Roslyn's messages in English only: its translations (13 languages, 6 MB)
 # are read only where the UI culture is set to one of them, which neither the
 # server nor the image does - and the errors it reports are read by agents.
 RUN dotnet publish Hosts/Community/GenHTTP.Lambda.Community.csproj --no-restore -c Release -a $TARGETARCH --no-self-contained -o /app \
-    -p:RuntimeAsync=$RUNTIME_ASYNC -p:SatelliteResourceLanguages=en ${VERSION:+-p:Version=$VERSION}
+    -p:RuntimeAsync=$RUNTIME_ASYNC -p:SatelliteResourceLanguages=en ${VERSION:+-p:Version=$VERSION} ${CONTRACTS_PUBLISHED:+-p:LambdaContractsPublished=true}
 
 # The runtime the server ships on, chiseled: no shell, no package manager,
 # nothing but what .NET needs to run - with ICU and the time zones (-extra),

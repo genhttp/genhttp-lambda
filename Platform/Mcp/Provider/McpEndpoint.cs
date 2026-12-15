@@ -1,6 +1,7 @@
 using GenHTTP.Api.Content;
 
 using GenHTTP.Lambda.Configuration;
+using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Hosting;
 
 using GenHTTP.Modules.Mcp;
@@ -33,15 +34,17 @@ public static class McpEndpoint
     /// </summary>
     /// <param name="reads">Whether the installation's log can be read back here</param>
     internal static IHandlerBuilder Create(LambdaOptions options, bool reads, LambdaMcpTools lambdas, FeatureMcpTools features,
-                                           InspectionMcpTools inspection, DataMcpTools data, PublishingMcpTools publishing, DiscoveryMcpTools discovery)
+                                           InspectionMcpTools inspection, DataMcpTools data, CapabilityMcpTools capabilities, PublishingMcpTools publishing,
+                                           DiscoveryMcpTools discovery)
     {
         var tools = Tools.Create()
-                         .Server("genhttp-lambda", "1.0.0", "GenHTTP Lambda")
+                         .Server("genhttp-lambda", PlatformVersion.Current, "GenHTTP Lambda")
                          .Instructions(InstructionsFor(options, reads))
                          .Add(lambdas)
                          .Add(features)
                          .Add(inspection)
                          .Add(data)
+                         .Add(capabilities)
                          .Add(publishing)
                          .Add(discovery);
 
@@ -105,7 +108,7 @@ public static class McpEndpoint
         "and merges; a feature works on a copy. Records go in the database and uploads in the workspace,",
         "never in resources.",
         "",
-        "Database: enable_data 'database'; the schema as Evolve migrations in resources/migrations/",
+        "Database: enable_capability 'database'; the schema as Evolve migrations in resources/migrations/",
         "(V1__Create_items.sql, never editing one that was applied, never EF's migrations or EnsureCreated);",
         "records through Entity Framework Core on await Database.GetConnectionAsync(), awaited -",
         "ToListAsync, SaveChangesAsync. demo-crud shows it.",
@@ -127,12 +130,12 @@ public static class McpEndpoint
         "nofollow link, plain text on a domain of its own - unless the user does not want it or the installation",
         "asks for none: platform_guide, backlink, says which and has its words.",
         "",
-        "API keys and passwords: await Secret.ReadAsync(\"NAME\") and enable_data 'secrets'; the user enters the value",
+        "API keys and passwords: await Secret.ReadAsync(\"NAME\") and enable_capability 'secrets'; the user enters the value",
         "in the editor.",
         "",
-        "Connecting to other servers (HttpClient, sockets) does not compile unless the lambda may: production",
-        "ones may, any other asks the operator with request_connectivity. Fetch public APIs from the page where",
-        "browsers may - platform_guide, connectivity.",
+        "Connecting to other servers (HttpClient, sockets) - like whatever else a lambda uses beyond its code -",
+        "compiles only where the lambda may: read_lambda says where each capability stands (platform_guide,",
+        "capabilities). Fetch public APIs from the page where browsers may - platform_guide, connectivity.",
         "",
         "Pass specification (what the user asked for and why, in their words) and change (one line for the",
         "owner) with every write.",
@@ -150,7 +153,8 @@ public static class McpEndpoint
         "with fewer tokens: download a feature as a zip, edit locally, put it back.",
         "",
         "Say what an app here cannot do, or needs somebody for - the operator's permission, a key of the",
-        "user's own - rather than build something that pretends: platform_guide, possible.",
+        "user's own - rather than build something that pretends or call it impossible, and offer to ask for",
+        "what the operator may permit (request_capability): platform_guide, possible.",
         "",
         "If you can run git, clone the lambda instead (read_lambda's gitUrl) - AGENTS.md in it says how: a",
         "commit pushed to main is a version, a branch pushed is a feature - platform_guide, git."

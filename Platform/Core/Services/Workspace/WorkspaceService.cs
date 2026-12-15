@@ -3,6 +3,7 @@ using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Files;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Meta;
@@ -24,7 +25,7 @@ namespace GenHTTP.Lambda.Services.Workspace;
 /// integration's.
 /// </remarks>
 public sealed class WorkspaceService(IFileProvider files, ILambdaLookup meta, ILimitsService tiers, IWorkspaceVault vault, IDatabaseVault databases,
-                                    IAgentJournal journal, ILogger<WorkspaceService> logger) : IWorkspaceService
+                                    ICapabilityRules capabilities, IAgentJournal journal, ILogger<WorkspaceService> logger) : IWorkspaceService
 {
 
     /// <summary>
@@ -310,15 +311,19 @@ public sealed class WorkspaceService(IFileProvider files, ILambdaLookup meta, IL
         => await meta.GetWorkspaceLimitsAsync(lambdaId, cancellation) ?? tiers.WorkspaceOf(LambdaTier.Sandbox);
 
     /// <summary>
-    /// The limits of a workspace that is switched on, or a refusal saying how
-    /// to switch it on.
+    /// The limits of a workspace that is switched on and may be written to,
+    /// or a refusal saying why not.
     /// </summary>
     /// <remarks>
     /// Refused here as the lambda itself refuses it, so a file uploaded by
-    /// hand cannot land where the lambda has been told there is nothing.
+    /// hand cannot land where the lambda has been told there is nothing - or
+    /// where it may no longer write, keeping what it wrote before for its
+    /// owner to read and delete.
     /// </remarks>
     private async ValueTask<WorkspaceLimits> RequireEnabledAsync(long lambdaId, CancellationToken cancellation)
     {
+        await capabilities.RequireGrantedAsync(lambdaId, DataKinds.WorkspaceId, cancellation);
+
         var limits = await LimitsAsync(lambdaId, cancellation);
 
         return limits.Enabled ? limits : throw LambdaException.Conflict(DataKinds.WorkspaceOff);

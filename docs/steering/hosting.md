@@ -1,6 +1,6 @@
 # Addresses, tiers and connectivity
 
-Read whole before changing where or how a lambda answers (addressing, domains, `www.`, unknown hosts, certificates, `ILambdaAddresses`), its tier and limits (`LambdaTier`, `TierPolicies`, `ILimitsService`, the panel's Limits), or whether it may connect (`ConnectivityRule`, `ConnectivityGuard`, `request_connectivity`). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+Read whole before changing where or how a lambda answers (addressing, domains, `www.`, unknown hosts, certificates, `ILambdaAddresses`), its tier and limits (`LambdaTier`, `TierPolicies`, `ILimitsService`, the panel's Limits), or whether it may connect (the capability `connectivity`, `ConnectivityGuard`, `request_capability`). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
 
 ## Where the lambdas answer
 
@@ -102,15 +102,16 @@ Whether a lambda's code may connect to other servers (`HttpClient`, sockets,
 WebSockets, mail, DNS). **Called connectivity everywhere (owner)**, not egress.
 Lambdas were used as proxies, so **it is a grant per lambda, not a property of
 its tier (owner)**: the operator allows or declines it; the tier only says what
-holds while nothing was decided (`ConnectivityRule`,
-`TierPolicy.Connectivity`).
+holds while nothing was decided. It is the built-in capability `connectivity`,
+decided as every capability is - see [capabilities.md](capabilities.md).
 
 - **Production connects by default (owner)**; the sandbox asks. A decision
   about the lambda comes first either way. Demos never connect; a blocked
   lambda cannot ask or be decided about.
-- **The agent asks, the operator decides**: `request_connectivity` with a
-  required purpose (servers and why); the owner can read, change or withdraw
-  it in the editor; the operator allows or declines in the panel with a note.
+- **The agent asks, the operator decides**: `request_capability
+  'connectivity'` with a required purpose (servers and why); the owner can
+  read, change or withdraw it in the editor - withdrawing is theirs alone; the
+  operator allows or declines in the panel with a note.
 - **Refused as it compiles, not filtered as it runs.** Without it, the
   connecting assemblies are not handed to the compiler (`ReferenceProvider`,
   `Network`); the code guard refuses their names with `LAMBDA0003` and binds
@@ -125,6 +126,7 @@ holds while nothing was decided (`ConnectivityRule`,
   from the page where the API allows it, and ask only where the server must
   make the call.
 - **The words**: the API, MCP, the full view and the panel say connectivity;
-  the simple view says the app wants to **use other services** and the owner
-  asks for **permission**, in a tile shown only while there is something to
-  ask, wait for or read.
+  the simple view says the app wants to **use other services** (*Other
+  services*) and the owner asks for **permission** - as for every capability
+  the operator decides about: in the overview's tile, shown only while there
+  is something to ask, wait for or read, and in *What your app can do*.

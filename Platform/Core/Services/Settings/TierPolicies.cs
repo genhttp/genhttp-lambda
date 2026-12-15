@@ -1,3 +1,4 @@
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
 
@@ -11,8 +12,9 @@ namespace GenHTTP.Lambda.Services.Settings;
 /// production is for an app people use and is kept, with a domain of its own;
 /// a system lambda is something the platform depends on, kept and never
 /// blocked; a demo is the installation's own and read only. How much each may
-/// have and whether it connects by default is the installation's to set
-/// (<see cref="TierSettings"/>); what is fixed here is the purpose, which a
+/// have is the installation's to set (<see cref="TierSettings"/>), and so is
+/// what each allows of the capabilities (<c>CapabilityRules</c>); what is
+/// fixed here is the purpose, which a
 /// setting would contradict - a sandbox that is kept for ever is a lambda in
 /// production.
 ///
@@ -50,9 +52,9 @@ public static class TierPolicies
 
             LambdaTier.System => Make(tier, limits.System, ownDomain: true, expires: false, installation: true, warm: true),
 
-            // held to what a sandbox may have, and never connecting: a demo
-            // teaches what anybody's lambda can do
-            LambdaTier.Demo => Make(tier, sandbox with { Connectivity = false, Label = null }, ownDomain: false, expires: false, installation: true, warm: false,
+            // held to what a sandbox may have: a demo teaches what anybody's
+            // lambda can do
+            LambdaTier.Demo => Make(tier, sandbox with { Label = null }, ownDomain: false, expires: false, installation: true, warm: false,
                                     readOnly: true),
 
             _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "This tier has no policy.")
@@ -61,7 +63,6 @@ public static class TierPolicies
 
     private static TierPolicy Make(LambdaTier tier, TierSettings settings, bool ownDomain, bool expires, bool installation, bool warm,
                                    bool readOnly = false)
-        => new(tier, settings.Label, settings.BuildBytes, settings.DataBytes, settings.AnalyticsDays, settings.Connectivity,
-               ownDomain, expires, installation, readOnly, warm);
+        => new(tier, settings.Label, settings.BuildBytes, settings.DataBytes, settings.AnalyticsDays, ownDomain, expires, installation, readOnly, warm);
 
 }

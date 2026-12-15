@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
@@ -31,8 +32,7 @@ namespace GenHTTP.Lambda.Services.Settings;
 /// A change applies to what is checked next: a save, an upload, a write to the
 /// workspace, a connection to a database, the next sweep. Nothing a lambda
 /// already has is removed for being over a lowered limit, and nothing is
-/// compiled again for a changed one - but for whether a tier connects by
-/// default, which is part of what a lambda is compiled with.
+/// compiled again for a changed one.
 /// </remarks>
 public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, LambdaOptions options) : ILimitsService
 {
@@ -143,8 +143,7 @@ public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, 
 
             // in memory before it is written: the write makes what serving
             // holds about each lambda stale (DatabaseChanges), and what it
-            // reads again then - whether a tier connects by default - has to
-            // be what was saved, not what it replaces
+            // reads again then has to be what was saved, not what it replaces
             _current = Resolve(limits);
 
             try
@@ -220,7 +219,6 @@ public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, 
             yield return ($"{Prefix}{tier}.build-bytes", Text(values.BuildBytes));
             yield return ($"{Prefix}{tier}.data-bytes", Text(values.DataBytes));
             yield return ($"{Prefix}{tier}.analytics-days", Text(values.AnalyticsDays));
-            yield return ($"{Prefix}{tier}.connectivity", values.Connectivity ? "true" : "false");
 
             // written empty rather than left out, so a label the operator
             // cleared stays cleared instead of falling back to the host's
@@ -264,7 +262,7 @@ public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, 
     /// </summary>
     private static void Validate(ProductLimits limits)
     {
-        foreach (var (key, value) in Flatten(limits).Where(f => !f.Key.EndsWith(".label") && !f.Key.EndsWith(".connectivity") && f.Key != $"{Prefix}default-tier"))
+        foreach (var (key, value) in Flatten(limits).Where(f => !f.Key.EndsWith(".label") && f.Key != $"{Prefix}default-tier"))
         {
             if (!double.TryParse(value, CultureInfo.InvariantCulture, out var number) || number <= 0)
             {
@@ -343,7 +341,6 @@ public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, 
         (long)Number(stored, $"{tier}.build-bytes", Before(stored, tier, "code-characters", "asset-bytes", defaults.BuildBytes)),
         (long)Number(stored, $"{tier}.data-bytes", Before(stored, tier, "workspace-bytes", "database-bytes", defaults.DataBytes)),
         (int)Number(stored, $"{tier}.analytics-days", defaults.AnalyticsDays),
-        stored.TryGetValue(Prefix + $"{tier}.connectivity", out var connectivity) && bool.TryParse(connectivity, out var connects) ? connects : defaults.Connectivity,
         stored.TryGetValue(Prefix + $"{tier}.label", out var label) ? (label.Length > 0 ? label : null) : defaults.Label
     );
 

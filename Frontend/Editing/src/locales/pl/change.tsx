@@ -76,6 +76,7 @@ export const change: EditorMessages['change'] = {
     records: 'Czytanie bazy danych',
     secrets: 'Sprawdzanie kluczy i haseł',
     connectivity: 'Prośba o korzystanie z innych usług',
+    capability: (capability) => <>Prośba o możliwość {capability}</>,
     analytics: 'Sprawdzanie analityki',
     source: 'Publikowanie kodu źródłowego',
     web: (site) => <>Czytanie strony {site}</>,
@@ -132,6 +133,12 @@ export const change: EditorMessages['change'] = {
   },
   waitsFor: {
     connectivity: 'Oczekiwanie na decyzję operatora strony w sprawie korzystania z innych usług.',
+    capability: (name) => `Oczekiwanie na decyzję operatora strony w sprawie dostępu do: ${name}.`,
+    names: {
+      database: 'bazy danych',
+      workspace: 'przestrzeni roboczej',
+      secrets: 'sekretów',
+    },
     keys: (names) => (names.length === 1 ? `Oczekiwanie na ustawienie klucza lub hasła ${names[0]}.` : `Oczekiwanie na ustawienie kluczy lub haseł: ${names.join(', ')}.`),
   },
   goOn: 'Kontynuuj',

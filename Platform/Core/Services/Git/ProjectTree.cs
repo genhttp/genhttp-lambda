@@ -43,7 +43,8 @@ public static class ProjectTree
     /// in a way of its own, and putting the snippet back into the class again would change that for nothing
     /// </param>
     /// <param name="gitIds">The git blob id of each file, by the SHA-256 of what it holds</param>
-    public static LaidTree Lay(IReadOnlyList<VersionFile> files, RepositoryProject project, StoredCommit? previous, IReadOnlyDictionary<string, string> gitIds)
+    public static LaidTree Lay(IReadOnlyList<VersionFile> files, RepositoryProject project, StoredCommit? previous, IReadOnlyDictionary<string, string> gitIds,
+                               IReadOnlyList<ExportedCapability>? capabilities = null)
     {
         var entries = new List<StoredEntry>();
 
@@ -76,7 +77,7 @@ public static class ProjectTree
 
         var binary = files.Where(f => f.Binary).Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
 
-        foreach (var file in ProjectPacker.Repository(project, files))
+        foreach (var file in ProjectPacker.Repository(project, files, capabilities: capabilities))
         {
             string blob;
 
@@ -136,10 +137,15 @@ public static class ProjectTree
                                                       IReadOnlyDictionary<string, VersionFile> kept)
     {
         // laid out as the platform did once: what was in assets/ then would
-        // be read as code, and the lambda would serve nothing
+        // be read as code, and the lambda would serve nothing - and what was
+        // the platform's in Platform/ then is not what lambdas compile with
         if (parents.Any(p => !p.IsCurrent))
         {
-            return ReadTree.Refused("This builds on a commit made before the platform laid the lambda's files out anew: what it reads and serves is in resources/, not assets/. "
+            var moved = parents.Any(p => (p.Layout ?? GitLayouts.Assets) == GitLayouts.Assets)
+                ? "what it reads and serves is in resources/, not assets/"
+                : "what stands in for the platform in Platform/ is what lambdas compile with now";
+
+            return ReadTree.Refused($"This builds on a commit made before the platform laid the lambda's files out anew: {moved}. "
                                   + "Rebase onto origin/main (git pull --rebase, or git rebase origin/main) - git moves your changes along - and push again.");
         }
 

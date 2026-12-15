@@ -38,7 +38,7 @@ internal static class OperatorFormat
             keptUntil = l.KeptUntil,
             domain = l.Domain,
             blocked = l.Blocked,
-            connectivity = l.Connectivity?.Status is { } status ? ConnectivityStatusNames.Name(status) : null,
+            capabilities = l.Capabilities is { } marks ? new { granted = marks.Granted, requested = marks.Requested } : null,
             uses = l.Uses == null ? null : Uses(l.Uses),
             visited = l.Visited,
             requests = item.Requests,

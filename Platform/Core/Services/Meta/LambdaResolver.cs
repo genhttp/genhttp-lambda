@@ -1,6 +1,6 @@
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
-using GenHTTP.Lambda.Services.Connectivity;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Settings;
@@ -18,7 +18,7 @@ public sealed class LambdaResolver : ILambdaResolution
 {
     private readonly IDbContextFactory<LambdaDbContext> _databases;
 
-    private readonly ILimitsService _limits;
+    private readonly ICapabilityRules _capabilities;
 
     /// <summary>
     /// The lambdas being served, by the key in their path.
@@ -38,10 +38,10 @@ public sealed class LambdaResolver : ILambdaResolution
 
     private readonly Func<long, ValueTask<ResolvedLambda?>> _loadById;
 
-    public LambdaResolver(IDbContextFactory<LambdaDbContext> databases, ILimitsService limits, DatabaseChanges changes)
+    public LambdaResolver(IDbContextFactory<LambdaDbContext> databases, ICapabilityRules capabilities, DatabaseChanges changes)
     {
         _databases = databases;
-        _limits = limits;
+        _capabilities = capabilities;
 
         _byKey = new ResolutionCache<string>(changes);
         _byId = new ResolutionCache<long>(changes);
@@ -84,10 +84,10 @@ public sealed class LambdaResolver : ILambdaResolution
             return null;
         }
 
-        var workspace = await DataSwitches.IsEnabledAsync(database, lambda.Id, DataKinds.Workspace);
+        var settings = await _capabilities.SettingsOfAsync(database, lambda.Id, lambda.Tier);
 
-        return new ResolvedLambda(lambda.Id, lambda.PublicKey, lambda.Tier, deployment.Version, deployment.Created, workspace,
-                                  AnalyticsSince: lambda.AnalyticsSince, Connectivity: ConnectivityRule.Allows(_limits.PolicyOf(lambda.Tier), lambda.Connectivity));
+        return new ResolvedLambda(lambda.Id, lambda.PublicKey, lambda.Tier, deployment.Version, deployment.Created, settings,
+                                  AnalyticsSince: lambda.AnalyticsSince);
     }
 
     #endregion

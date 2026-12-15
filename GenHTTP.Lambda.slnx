@@ -1,6 +1,7 @@
 <Solution>
     <Folder Name="/API/">
-        <Project Path="API/GenHTTP.Lambda.Api.csproj" />
+        <Project Path="API/Capabilities/GenHTTP.Lambda.Capabilities.csproj" />
+        <Project Path="API/Integrations/GenHTTP.Lambda.Api.csproj" />
     </Folder>
     <Folder Name="/Platform/">
         <Project Path="Platform/Core/GenHTTP.Lambda.Core.csproj" />
@@ -25,6 +26,7 @@
         <Project Path="Hosts/Community/GenHTTP.Lambda.Community.csproj" />
     </Folder>
     <Folder Name="/Samples/">
+        <Project Path="docs/samples/enterprise/Colleagues/Acme.Colleagues.csproj" />
         <Project Path="docs/samples/enterprise/GenHTTP.Lambda.Enterprise.csproj" />
     </Folder>
     <Folder Name="/Resources/">
@@ -42,6 +44,7 @@
     </Folder>
     <Folder Name="/Testing/">
         <Project Path="Testing/Analyzers/GenHTTP.Lambda.Analyzers.csproj" />
+        <Project Path="Testing/Orders/Acme.Orders.Contracts.csproj" />
         <Project Path="Testing/Tests/GenHTTP.Lambda.Tests.csproj" />
     </Folder>
 </Solution>

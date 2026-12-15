@@ -197,7 +197,10 @@ with a status and `{ status, error, message }`, where `error` is `Invalid`
 | `GET /lambdas/:privateKey/agent`                      | the agent's change of it - under way, or the last one - and how many are left today |
 | `POST /lambdas/:privateKey/agent/start` / `stop`      | asks the agent for a change, stops it     |
 | `GET /lambdas/:privateKey/data`                       | the kinds of data it keeps, and how full each is |
-| `GET / PUT / DELETE /lambdas/:privateKey/data/:kind`  | one kind (`database`, `workspace`, `secrets`); switches it on; switches it off and deletes what it held |
+| `GET /lambdas/:privateKey/data/:kind`                 | one kind (`database`, `workspace`, `secrets`, or one the installation adds), and how full it is |
+| `GET /lambdas/:privateKey/capabilities`               | where each capability stands for it, see [Capabilities](#capabilities); `…/features/:feature/capabilities` for a draft |
+| `PUT / DELETE /lambdas/:privateKey/capabilities/:id`  | switches one that keeps data on, where it is granted; switches it off and deletes what it held - the owner's, never a run's |
+| `PUT / DELETE /lambdas/:privateKey/capabilities/:id/request` | asks the operator for it (`purpose`); takes the request back or gives it up - the owner's, never a run's |
 | `GET /lambdas/:privateKey/database`                   | its database: tables and views, their columns and rows, how full it is, whether the code connects |
 | `GET /lambdas/:privateKey/database/tables/:table`     | a page of one table's rows, newest first (`offset`, `limit`, `order`, `descending`) |
 | `PATCH / DELETE /lambdas/:privateKey/database/tables/:table/rows` | changes the columns sent of one row (`{ "key": {…}, "values": {…} }`), deletes one (`{ "key": {…} }`) - the owner's, never a run's |
@@ -223,9 +226,9 @@ with a status and `{ status, error, message }`, where `error` is `Invalid`
 | `POST /lambdas/:privateKey/code/semantics`, `completions`, `definition` | what the editor asks the compiler |
 | `GET /keys/:publicKey`                                | whether a key is free, and if not, online |
 | `GET /demos`                                          | the demos, and the keys to read them with |
+| `GET /capabilities`, `GET /capabilities/:id`          | the capabilities some tier offers, with what each tier allows; one, with what it offers and how a lambda uses it (`guide`) |
 | `GET / PUT / DELETE /lambdas/:privateKey/showcase`    | its entry on the showcase: read, list it (title, description, picture as base64), take it off - agents too, since no tool does it |
 | `GET /lambdas/:privateKey/domain`, `PUT / DELETE`     | the domain of a lambda in production or the system tier, whether it is served, and what it resolves to |
-| `GET / PUT / DELETE /lambdas/:privateKey/connectivity`      | whether its code may connect to other servers; asks the operator for it (`purpose`); takes the request back or gives it up, see [Connectivity](#connectivity) |
 | `GET /showcases`, `GET /showcases/:publicKey/image`   | what `/showcase` lists, and a picture |
 | `GET / PUT / DELETE /lambdas/:privateKey/analytics`   | who visits it, by day, over the last `days` (at most what its tier shows); switches counting on; switches it off and deletes what was counted, see [Analytics](#analytics) |
 | `GET / PUT / DELETE /lambdas/:privateKey/source`      | whether its code is published and under which license, the licenses on offer; publishes it or changes the license (`license`, `author`); takes it down |
@@ -454,7 +457,7 @@ belongs to the lambda rather than to a version - every version reads and
 writes the same data, and deploying, rolling back or merging never touches it.
 It goes with the lambda, or when that kind of data is switched off, which
 deletes what it held - the copies features work on included. Each kind is
-switched on before the lambda can use it (`PUT …/data/:kind`, `enable_data`):
+switched on before the lambda can use it (`PUT …/capabilities/:id`, `enable_capability`):
 the workspace is on unless it was switched off, and a lambda whose workspace
 is off is compiled with one that refuses every call and says why; the database
 and the secrets are off until somebody switches them on. An agent may switch a kind on when what it builds
@@ -734,8 +737,8 @@ overview and the documentation on their own, then how people find it and what
 they get to see of it (showcase, open source, domain) - what the lambda is to
 everybody else, right under what it is - then where a change is made, under
 Develop (Change, the drafts, the code, the tests), the program and what it
-keeps (versions, database, workspace, secrets), and how it runs (deployments,
-connectivity, analytics, logs). Where the window is too short for all
+keeps (versions, capabilities, and the database, workspace and secrets while
+they are on), and how it runs (deployments, analytics, logs). Where the window is too short for all
 of them, the sections scroll under the lambda's name. On a phone there is no
 room for a column beside the page, so a bar at its top names the section open
 and stays there as the page moves; it opens every section at once, in the
@@ -845,8 +848,8 @@ referenced, so `UseSqlite(connection, contextOwnsConnection: true)` and
 `SqliteException` compile as they did. Where PostgreSQL keeps it, no client
 library is handed to a lambda at all.
 
-- **Off until switched on.** Switching it on (the editor, `PUT …/data/database`,
-  `enable_data`) makes it, empty. Switching it off deletes it, the copies of
+- **Off until switched on.** Switching it on (the editor, `PUT …/capabilities/database`,
+  `enable_capability`) makes it, empty. Switching it off deletes it, the copies of
   the features included. Either way the lambda and its previews are started
   again on their next request, so what they do as they start - migrating - is
   done against what is there now. A lambda created as a copy of a demo that
@@ -1033,18 +1036,193 @@ The demo `demo-registration` peppers its password hashes with a
 and a copy of it works without one (`Secret.ExistsAsync`). Its accounts remember
 whether they were peppered, so accounts made before still sign in.
 
+### Capabilities
+
+What a lambda may use beyond its own code and resources is a capability: its
+database, its workspace, its secrets, connecting to other servers - the four
+the platform brings - or a system of the organization that runs the
+installation, which its host adds (`.Capability(X.Create(...))` on
+`LambdaPlatform.Create()`, see [Adding a capability](#adding-a-capability)). A
+capability describes itself (`ICapability` in `GenHTTP.Lambda.Api`): what it is
+called and what it allows in each tier by default (`Info`), what a lambda is
+compiled with to use it (`Compilation`: assemblies, namespaces, and the member
+it is reached by with its contract, such as `Database`), what an exported
+project carries for it (`Export`), what agents are told (`Guide`), and what a
+lambda is handed (`Bind`). One that keeps data for each lambda
+(`IStatefulCapability`) is switched on before it is used, copied into a
+feature and deleted when it is switched off.
+
+- **Granted by the operator or the tier.** Each tier has a rule per
+  capability - `Allow`, `Ask` (its owner may ask the operator) or `Deny` - kept
+  in `settings` as `capabilities.{id}.{tier}` (`sandbox`, `production`,
+  `system`, `demo`) and held in memory (`CapabilityRules`). A missing row is the
+  capability's default, and without one `Deny`. Demos and system lambdas have
+  no owner to ask, so `Ask` reads as `Deny` there and cannot be saved. A
+  decision about a lambda comes first (`capability_grants`: `Requested`,
+  `Allowed`, `Declined`, since when, the purpose and the operator's note):
+  allowed is allowed in any tier, declined is declined even where the tier
+  allows it, and what waits is granted nothing. A rule that comes to `Allow`
+  answers the requests of the lambdas in its tier, as moving a lambda to a
+  tier that allows it does; a decline stands. Taking a grant away deletes
+  nothing.
+- **Switched on by the owner or an agent.** Whether a capability that keeps
+  data is on is the lambda's (`capability_activations`). One that starts on
+  (`EnabledByDefault`) is on where nobody switched it only while it is
+  granted; before a grant is lost - a rule that leaves `Allow`, a tier, a
+  decline, what was allowed given up - what came on is kept on, an activation
+  without a time, so nothing it kept seems gone. Switching one off deletes what
+  it kept, the copies of the features included, and only the owner does it.
+- **Kept, not added to, without the grant.** What a lambda keeps of a
+  capability it may no longer use is its owner's to read, download and delete,
+  and to switch off - not to add to: an upload, a new folder, a secret set or a
+  row written answers `403`, saying so. The lambda's code is not compiled with
+  it.
+- **Read, asked for and switched at doors of their own.** `GET /capabilities`
+  lists those some tier offers, with what each tier allows, and `GET
+  /capabilities/{id}` - `read_capability` - one with what it offers and how a
+  lambda uses it, without a key: read before asking. `GET
+  /lambdas/{privateKey}/capabilities` (`…/features/{feature}/capabilities` for
+  a draft) says where each stands: `Active`; `Available`, granted and switched
+  off; `Requestable`; `Pending`; `Denied`; or `Unavailable`, with the tiers
+  that have it (`offeredIn`) - beside the rule, the decision, the purpose and note, what it
+  holds, and whether the code uses it. One no tier offers is listed only where
+  the lambda has it from before. `read_lambda` and `create_lambda` answer with
+  the same, keyed by id, and say what to do where the code and the standing
+  do not fit. `PUT …/capabilities/{id}` (`enable_capability`) switches one that
+  keeps data on, only where it is granted; `DELETE` switches it off, granted
+  or not. `PUT …/capabilities/{id}/request` with a `purpose`
+  (`request_capability`) asks the operator, as its `requestHint` says; `DELETE`
+  takes the request back, or gives up what was allowed. A run of the
+  installation's agent switches on and asks, never switches off or takes back.
+- **Announced to agents.** `platform_guide` has a table of them - the id, what
+  it is, and for each tier with owners yes, ask or no - which leaves out one
+  that no tier offers; the platform's own have a section each, which is their
+  `Guide`. Agents are told to say what needs the operator's permission and to
+  offer to ask, never to build something that pretends.
+- **Compiled with what it may use, and nothing else.** A lambda is compiled
+  with the members, namespaces and assemblies of the capabilities granted to
+  it; the rest cannot be named. Code that names one withheld - its member, a
+  namespace or a type of its assemblies - is refused with `LAMBDA0004`, which
+  names the capability, says what it is and what to say asking for it. What a
+  lambda may use is part of its build (`BuildSettings`): granting more does not
+  build what is online again; taking one away, or switching one on or off,
+  builds the lambda and the previews of its features again on their next
+  request. A capability switched off is still there to be named and refuses
+  every call saying how to switch it on - the secrets answer that a secret does
+  not exist instead. What every lambda compiles against is a list, not
+  whatever the process has (`ReferenceProvider`): .NET, and what GenHTTP's API
+  and its modules, the contracts, Entity Framework Core, Evolve and the
+  client of the database need in turn. The host's own assemblies, ASP.NET
+  Core where it serves on Kestrel, and a capability not granted - or
+  installed by another platform of the process - cannot be named. The editor's
+  completions, definitions and colors compile the same way, for the lambda
+  they are asked for (`POST /lambdas/{privateKey}/code/…`).
+- **Exported as the platform compiled it.** The download of a lambda and its
+  published source carry the capabilities its code uses - its member, a type
+  of its own or a namespace, read as the compiler reads names, so a comment or
+  a string names nothing and an interpolation does, as `uses` says; a clone of its
+  repository carries every capability installed, since the push is what checks
+  what the lambda may use. A capability is carried as the packages it names, or
+  as source files below `Platform/Capabilities/`, and its member is set in
+  `Platform/LambdaEnvironment.cs` to what implements it there (`LocalSetup`).
+- **Data follows the lambda through the capabilities.** A new feature gets a
+  copy from every capability switched on (a copy that fails refuses the
+  feature), and a feature that ends has its copy deleted by every capability; a
+  deleted lambda's data is deleted by each once its record is gone, and one that
+  fails is logged and keeps no other from deleting its own.
+- **The room of a lambda's data** - its database and its workspace together -
+  is its tier's allowance (see [Limits](#limits)), or what the operator set for
+  the lambda (`lambdas.data_bytes`): `PUT /admin/lambdas/{publicKey}/data-limit`
+  with `bytes`, at least 4096, or none for the tier's again
+  (`change_data_limit`), or `dataBytes` allowing one that keeps data. The
+  lambda's answer in the panel says it (`dataBytes`, beside `allowedBytes`).
+- **Seen in the editor.** The full view's **Capabilities** section lists every
+  capability installed: where it stands, whether the code uses it, why
+  (the tier, a request, the operator's decision), what it holds against its
+  room, the purpose and the operator's note - and its one action: the switch of
+  one that keeps data, which confirms and deletes switching off, or asking,
+  changing or taking back a request, and giving up what was allowed. Database,
+  Workspace and Secrets show what they hold and are in the sidebar only while
+  on. The simple view's *What your app can do* says the same in plain words,
+  without switches; what the code uses and may not is a tile on its overview
+  that asks. What a lambda keeps of one it may no longer use is shown with a
+  note saying so, without the means to add to it. A deployment refused for a capability (`LAMBDA0003`,
+  `LAMBDA0004`) opens the section, or in the simple view the question to the
+  operator.
+- **Decided in the panel.** **Platform → Capabilities** sets the rules: a row
+  of `Allow`, `Ask` and `Deny` per tier for each capability (`GET
+  /admin/capabilities`, `PUT /admin/capabilities/{id}` with the `rules` that
+  change, by tier; `list_capabilities`, `change_capability_rules`), with how
+  many lambdas may use it, have it on, wait or were declined. **Lambdas →
+  Requests** lists what waits, the longest waiting first, with the purpose and
+  whether the code uses it, then what was decided (`GET
+  /admin/capabilities/requests`, `?capability=` for one;
+  `list_capability_requests`); the count of what waits is beside the section,
+  and the dashboard says it. `PUT /admin/lambdas/{publicKey}/capabilities/{id}`
+  with `allow`, an optional `note` and, allowing, `dataBytes`
+  (`decide_capability`) allows - asked for or not - or declines, which takes
+  back what was allowed and what the tier allows as well. A lambda's page lists
+  every capability with the same and its actions; a demo or a blocked lambda is
+  not decided about. The census counts the lambdas that have each and that wait
+  (`requested`), and `?uses=` filters by them.
+
+Stored since V36 (V11 in PostgreSQL), which moved what was decided about
+connectivity from the lambdas into `capability_grants`, renamed `data_stores`
+to `capability_activations` (`kind` to `capability`, `enabled` to `active`;
+`changed` is empty for an activation kept as it came), and turned the tiers'
+connectivity into the rules of the capability `connectivity`.
+
+#### Adding a capability
+
+A host adds a capability with a builder (`ICapabilityBuilder`), which the
+platform builds once as it starts with what a capability may need
+(`CapabilityContext`: the data directory, logging, the host's services and the
+integrations). The platform refuses to start where a capability would break the
+lambdas that use it: an id that is not lower case letters, digits and dashes;
+a member that is not a capitalized identifier, is one of the platform's own
+names or is also a namespace a lambda imports; a contract that is not an
+interface, or lives in an assembly of GenHTTP's, of the host's or of the
+framework - a contract lives in an assembly of its own; a member without what
+sets it in an exported project; and anything another capability claimed.
+
+What a capability must say of itself, since nothing else is assumed:
+
+- **Every assembly a lambda sees** (`Compilation.Assemblies`, beside the
+  contract's): a lambda is handed those where it is granted, and nothing they
+  need in turn - a client of the system behind the capability is no lambda's
+  to name.
+- **What it keeps** (`UsageAsync`, a `CapabilityUsage`): the bytes used, the
+  items, the room left and at most how many, where it limits them. It is asked
+  while the capability is on, and while off where the lambda may switch it on,
+  for the room; never for a lambda that may not use it and keeps nothing of
+  it. What it keeps counts only while on.
+- **What lets go** (`ISeverable`): a binding that holds the host's services
+  or a client is severed as its platform is disposed - a lambda that kept it
+  in a field of its own would keep them alive - and refuses from then on.
+  While switched off, a lambda is handed a stand-in that refuses every call.
+
+The enterprise sample (`docs/samples/enterprise`) adds one: the organization's
+staff directory, which a lambda reaches as `Colleagues`. Its contract is a
+project of its own (`Acme.Colleagues`), the directory is registered in the
+host's services and taken from them as the capability is built, every tier
+with owners asks the operator for it, and an exported project carries the
+contract and a stand-in as source, since the sample has no package feed. A
+capability shown to people as the host wrote it: its name and summary are not
+translated, as the options of the build agent are not.
+
 ### Connectivity
 
 Whether a lambda's code may connect to other servers - call an API with
 `HttpClient`, open a socket, a WebSocket or mail client, look up a name. Every
 lambda shares the server, and lambdas were used as proxies - an API of their
 own that fetched whatever address it was handed - so it is a grant of the
-lambda's, **decided by the operator**. The tier only says what holds while
-nothing was decided about the lambda (`TierPolicy.Connectivity`, as each
-installation sets it): production connects by default, the sandbox does not.
-A decision about the lambda comes first either way - allowed is allowed in any
-tier, declined is declined even in production - and a request that waits
-connects nothing until it is allowed (`ConnectivityRule`).
+lambda's, **decided by the operator**. It is the capability `connectivity` (see
+[Capabilities](#capabilities)): the tier only says what holds while nothing was
+decided about the lambda (its rule, as each installation sets it): production
+connects by default, the sandbox asks, demos never connect. A decision about
+the lambda comes first either way - allowed is allowed in any tier, declined is
+declined even in production - and a request that waits connects nothing until
+it is allowed.
 
 - **Refused as it compiles.** Without connectivity a lambda is compiled without the
   assemblies that connect - HTTP, sockets, WebSocket and QUIC clients, the
@@ -1068,29 +1246,26 @@ connects nothing until it is allowed (`ConnectivityRule`).
   lambda to a tier that connects by default does not start it again. Taken
   back, code that connects stops compiling and its requests are answered with
   an error until it changes.
-- **Asked by the owner, decided by the operator.** `PUT /lambdas/{privateKey}/connectivity`
-  with a `purpose` - what it connects to and why - or the `request_connectivity`
-  tool, or the editor's **Connectivity** section (the full view) and a tile on the
-  simple overview, which appears once the code connects, or a request waits
-  or was declined. A purpose is required. Asked again while it waits, the
+- **Asked by the owner, decided by the operator.** `PUT /lambdas/{privateKey}/capabilities/connectivity/request`
+  with a `purpose` - what it connects to and why - or `request_capability`
+  with `connectivity`, or the editor's **Capabilities** section and, in the
+  simple view, the tile on the overview that appears once the code connects,
+  or a request waits or was declined. A purpose is required. Asked again while it waits, the
   purpose is replaced; after a decline, it waits anew. `DELETE` takes the
   request back, or gives up what was allowed. Moving a lambda to a tier that
   connects by default forgets a request that waits. Demos and blocked lambdas cannot
-  ask. The answer, and `connectivity` of every lambda, say `allowed`, `included` (what
-  its tier allows while nothing was decided), `status` (`Requested`, `Allowed`, `Declined`), since when, the
-  purpose and the operator's `note`, which the owner reads in their editor.
-- **The panel** lists what waits in its **Connectivity** section, the longest
-  waiting first, with the purpose and whether the code connects at all, and
-  what was allowed below it (`GET /admin/connectivity`); the count of what waits is
-  beside the section's name. A lambda's page has the same card. Allowing or
-  declining - which takes back what was allowed, and what the tier allows by
-  default as well - is `PUT /admin/lambdas/{publicKey}/connectivity` with `allow`
-  and an optional `note`. A lambda whose tier connects by default is not listed
-  unless something was asked or decided about it.
-- **What the code does is said.** The summary's `connects` says whether the
-  version online or the newest connects, read as the guard reads it; the
-  editor marks the section, and the refusal of a deployment for it says so in
-  either view with the way to ask.
+  ask, and a run of the installation's agent never takes a request back. The
+  answer says where it stands, as every capability does (`state`, `status`,
+  since when, the purpose and the operator's `note`, which the owner reads in
+  their editor).
+- **The panel** decides it as every capability: its **Requests**, the rule of
+  each tier under **Capabilities**, a lambda's page, and `PUT
+  /admin/lambdas/{publicKey}/capabilities/connectivity` with `allow` and an
+  optional `note` - see [Capabilities](#capabilities).
+- **What the code does is said.** The entry's `uses` says whether the version
+  online or the newest connects, read as the guard reads it; the editor marks
+  the section, and the refusal of a deployment for it (`LAMBDA0003`) says so
+  in either view with the way to ask.
 - **The browser needs none of it.** What a lambda's pages fetch is fetched by
   the visitor's browser, and agents - the build agent included - are steered
   to call a public API from the page wherever it allows that, and to ask only
@@ -1199,10 +1374,14 @@ without something only the owner knows ends with a question (`result.asked`,
 and the agent is told the question and the answer.
 
 **What it waits for, and going on.** How a run ended says what the app waits
-for and whom (`result.waitsFor`): the operator's decision on connecting to
-other servers, keys and passwords to enter - read from the lambda, not from
-what the agent said, and only for a run that wrote code or asked to connect. Once that is there, the run goes on with nothing typed
-(`continues`, no `prompt`), as does one that ran out of time or steps.
+for and whom (`result.waitsFor`): the operator's decision on a capability the
+app asked for (`what: capability`, its id in `capability` and in `name` what
+the owner reads - the pages say a built-in in their own words), keys and
+passwords to enter - read from the lambda, not from what the agent said, and
+only for a run that wrote code or asked for one. Runs kept from before name
+`what: connectivity`, which the pages still read. Once that is there, the run
+goes on with nothing typed (`continues`, no `prompt`), as does one that ran out
+of time or steps.
 
 **The version before.** `result.before` names the version that was online
 before the message. While what the message put online still is, the pages
@@ -1228,7 +1407,10 @@ a kind of data switched on, an earlier version put back online, a feature merged
 or one the owner names deleted, the source published (`open_source`); and only
 a **change** of the application goes into a feature. The result says which:
 `answered` for a question, `settings` for what was switched, published or
-discarded. What no tool does - a domain, switching anything off, the value of
+discarded - a capability by its id where it was switched on, and as
+`requested:` and its id (`requested:connectivity`) where the operator was
+asked for it, which the step that asked says too (kind `capability`, the id in
+`data`). What no tool does - a domain, switching anything off, the value of
 a secret - the agent tells the owner to do in the editor; listing the app in
 the showcase, publishing its source or how the editor opens it, it does when
 asked.
@@ -1443,7 +1625,7 @@ without this platform (`Services/Deployment/ProjectPacker.cs`):
 | `Program.cs` | the default GenHTTP host, `Host.Create().Handler(Project.Create()).Defaults().RunAsync()`, under a header naming the lambda, its version and change, the export date, where to read about GenHTTP, and the environment variables its secrets become (as `-e` flags in the `docker run` line too) |
 | `Project.cs` | `lambda.cs`: its statements are the body of `Project.Create()` (`CreateAsync()` when they `await`), its types sit beside the class, made public as on the platform |
 | `*.cs` | the other C#, in its folders, its code unchanged, the first letter of the name capitalized |
-| `Platform/` | what the platform provided: `Workspace` and `Resources` as folders (with `Assets` beside it where the code still says that), `Secret` reading environment variables of the same name (the values are never exported), `Database` opening `database/database.db` where the code uses one and `UseDatabase` configuring a context on it with SQLite, the switch that turns what `Project` returns into a handler, and the imports every lambda gets as global usings |
+| `Platform/` | what the platform provided, typed by the same contracts as on the platform (`ILambdaWorkspace`, `ILambdaResources`, `ILambdaSecrets`, `ILambdaDatabase<SqliteConnection>` of `GenHTTP.Lambda.Capabilities`) in `LambdaEnvironment.cs`, and implemented by plain source in `Platform/Capabilities/`: `Workspace` and `Resources` as folders (with `Assets` beside it where the code still says that), `Secret` reading environment variables of the same name (the values are never exported), `Database` opening `database/database.db` where the code uses one and `UseDatabase` configuring a context on it with SQLite; the contracts themselves in `Platform/Contracts/`, unless the server is a release, whose projects reference the package `GenHTTP.Lambda.Capabilities` at its version instead; the switch that turns what `Project` returns into a handler, and the imports every lambda gets as global usings |
 | `resources/` | its resources, copied beside the program on build |
 | `docs/`, `tests/`, … | the rest of its code where it was - its documentation, its tests, what it is built from; the project compiles every `.cs` file but the resources and what dotnet and the app write (`EnableDefaultItems` is off), and the image takes only what it compiles and copies |
 | `database/database.db` | the lambda's database, an ordinary SQLite file - its records go with it |
@@ -1683,16 +1865,20 @@ not. Options travel only with a push that changes something, so a version
 already pushed is deployed in the editor or with
 `POST /api/v1/lambdas/:privateKey/deployment/start`, which the answer names.
 
-**Lambdas from before.** A lambda's history was laid out as the project was
-exported then - what it served in `assets/`, and the platform's files around
-it saying so. Commits are never made again, so none of those changed; instead
-the newest version gets a commit of its own on top, which moves `assets/` to
-`resources/` and brings the platform's files up to date, and `main` is that
-commit (`GitHistory.MoveAsync`, recorded as `moved` in the index). A version
-saved afterwards is a commit on top of it, and a feature's branch gets the
-same commit on top of its tip. A clone made before pulls it like any other
-commit; a push built on a commit laid out the old way is refused, saying to
-pull first.
+**Lambdas from before.** A lambda's history is laid out as the project was
+exported then: what it served in `assets/` before the resources (layout 1),
+and the platform's files in `Platform/` as they were before the capabilities
+(layout 2) - a commit keeps the layout it was made in (`GitLayouts`). Commits
+are never made again, so none of those changed; instead the newest version
+gets a commit of its own on top, which moves `assets/` to `resources/` where
+it has to and brings the platform's files up to date - `Platform/Capabilities/`
+in place of the stand-ins of before - and `main` is that commit
+(`GitHistory.MoveAsync`, recorded as `moved` in the index). A version saved
+afterwards is a commit on top of it, and a feature's branch gets the same
+commit on top of its tip. A clone made before pulls it like any other commit;
+a push built on a commit laid out the old way is refused, saying what moved
+and to rebase onto `origin/main` (`git pull --rebase`). What the platform
+writes into `Platform/` is part of the layout: a change to it is a new one.
 
 **Threads and limits.** Reading a lambda for the first time reads every
 version, so the commits are made on the pool, in the lambda's turn - a
@@ -1712,7 +1898,8 @@ A set of .NET 11 projects at the repository root, hosted by
 components - each with a builder in front, the way GenHTTP's modules are made
 (`X.Create(...)`) - the integrations, and two hosts that put them together.
 Top-level folders are grouped by role and match the solution folders: `API/`
-(programmatic extension contracts), `Platform/` (every composable platform
+(the contracts: `Integrations/` what hosts and integrations implement,
+`Capabilities/` what lambdas compile against), `Platform/` (every composable platform
 module), `Integrations/` (one project/package per integration), `Hosts/` (the
 two editions), `Frontend/` (the npm workspace, `Kit/`, and each UI component's
 sources), `Testing/` (tests and internal analyzers), `Resources/` (NuGet icon
@@ -1730,7 +1917,8 @@ project, the tests included, fails a build that breaks this (`GL0001`,
 
 | Project | Folder | NuGet | What it is |
 |---|---|---|---|
-| `GenHTTP.Lambda.Api` | `API/` | yes | the programmatic extension API: the contracts of the integrations - database, files, secrets, log and agent (`IDatabaseProvider`, `IFileProvider`, `ISecretProvider`, `ILogProvider`, `IAgentProvider`) - with no dependency on the platform (see [Integrations](#integrations)) |
+| `GenHTTP.Lambda.Capabilities` | `API/Capabilities/` | yes | what the code of a lambda compiles against, for .NET 10: `ILambdaWorkspace`, `ILambdaResources`, `ILambdaSecrets` and `ILambdaDatabase<TConnection>` - what `Workspace`, `Resources`, `Secret` and `Database` are on the platform and in a project exported from a lambda alike; the only assembly of GenHTTP Lambda a lambda is compiled against |
+| `GenHTTP.Lambda.Api` | `API/Integrations/` | yes | the programmatic extension API: the contracts of the integrations - database, files, secrets, log and agent (`IDatabaseProvider`, `IFileProvider`, `ISecretProvider`, `ILogProvider`, `IAgentProvider`) - with no dependency on the platform (see [Integrations](#integrations)) |
 | `GenHTTP.Lambda.Core` | `Platform/Core/` | yes | the platform: `LambdaPlatform`, what several of one process share (`LambdaRuntime`), its services (`Services/`), its database and migrations (`Data/`), the demos, the licenses, the files of an export (`Resources/`), its options (`Configuration/LambdaOptions.cs`) and its loggers (`PlatformLogging`) |
 | `GenHTTP.Lambda.Web` | `Platform/Web/` | yes | what serving pages takes, for every component that has some: `Bundle`, a built frontend on disk, found below `bundles/<name>/` beside the host; `ClientApplication`, a bundle drawn in the browser; `SitePages`, a site's public pages named and prerendered per language; `SitePagesTable`, `PageHeadRenderer`, `SiteDiscovery`, `SitePrerender`, `SiteLanguages` and `PageBranding` |
 | `GenHTTP.Lambda.Execution` | `Platform/Execution/` | yes | `Runner.Create(platform).Site(site)`: serves the lambdas - at their own domains, at subdomains, below `/lambda/` where they answer by path, and the previews below `/features/` - and hands every other request to the site; `PlatformHandler.Create(platform).Handler(runner)`: the platform as a handler; `HostingPages` |
@@ -2207,10 +2395,16 @@ already imported, so no `using` directives are needed. A guard
 that reaches for the file system, processes, reflection, sockets or the
 internals of this application before it is ever compiled, and a lambda that
 does need files gets a workspace of its own, which it reaches through the
-platform. What is generated around the code - `LambdaEnvironment` and the
-classes behind `Workspace`, `Resources`, `Secret` and `Database` - is written
-by `SourceBuilder`, each of those classes from a scaffold of its own in
-`Compilation/Scaffolding/`.
+platform. What is generated around the code - `LambdaEnvironment`, with
+`Workspace`, `Resources`, `Secret` and `Database` typed by the contracts of
+`GenHTTP.Lambda.Capabilities` (`Compilation/LambdaSurface.cs`) - is written by
+`SourceBuilder`; once the lambda is loaded the platform puts what implements
+each into a private field of it (`LambdaWorkspace`, `LambdaResources`,
+`LambdaSecrets`, `LambdaDatabase<T>`), and takes them back when the platform
+is gone (`LambdaConnections`, `ISeverable`). Only `UseDatabase` is generated as
+code (`Compilation/Scaffolding/ContextScaffold.cs`), since the contracts know
+nothing of Entity Framework. The editor reads the contracts' documentation
+for its completions and hovers.
 
 It also refuses code that waits for a task: `.Result`, `.Wait()`,
 `.GetAwaiter().GetResult()`, `Task.WaitAll`, `Task.WaitAny` and
@@ -2379,7 +2573,7 @@ integration may speak (`IDatabaseProvider.Dialect`): `Data/Migrations` and
 change to the schema is a migration in every set. The analytics' commands are
 written once, in SQL both accept. A column of one of a few known values holds
 a small number (`INTEGER` in SQLite, `smallint` in PostgreSQL): the tier,
-editor view and connectivity of a lambda, the origin of a version, a
+editor view of a lambda, what was decided about a capability, the origin of a version, a
 deployment and a feature, why an activation ended, an event's kind - the
 members of the enums in `Data/Entities`, which keep their numbers for good.
 What the API and MCP call them is spelled out beside each (`LambdaTierNames`,
@@ -3237,8 +3431,10 @@ https://genhttp.dev/mcp
 The tools are the shape of the job: `create_lambda`, `update_lambda`, `write_code`, `change_code`,
 `check_code`, `deploy`, `read_lambda`, `read_logs`, the feature tools
 `create_feature`, `update_feature`, `merge_feature` and `delete_feature`, the
-data tools `upload_file`, `list_files`, `delete_file`, `enable_data`,
-`read_database`, `set_secret`, `list_secrets` and `delete_secret`, `open_source`
+data tools `upload_file`, `list_files`, `delete_file`, `read_database`,
+`set_secret`, `list_secrets` and `delete_secret`, the capability tools
+`read_capability`, `enable_capability` and `request_capability` for what a
+lambda uses beyond its code (see [Capabilities](#capabilities)), `open_source`
 for publishing its code - only when its owner asks for it - `analytics` for
 reading who visits a lambda, and switching that on when the user asks, and
 `list_demos` for reading something that already works, `showcase` for
@@ -3249,7 +3445,9 @@ was too large for the agents that tried a tool call (`PUT
 - and `read_attachment` for a file the user sent with a message to the
 installation's agent. The instructions point to `platform_guide` (`possible`)
 for what an app here cannot do, or does only with somebody: an agent says so
-rather than build something that pretends. What
+rather than build something that pretends, and offers to ask for what the
+operator may permit. The server names itself `genhttp-lambda`, with the
+platform's version. What
 only the operator does is not here, so no agent is shown a tool it could not
 use: it is on [the operator's MCP endpoint](#the-operators-mcp-endpoint).
 `platform_guide` is the one to call first. It answers
@@ -3287,11 +3485,11 @@ in a feature, and the front end goes in the version, records in the database
 and uploaded files in the workspace, never the other way round - and an API key
 in the secrets, never in the code. Agents are steered to the database for
 anything they would otherwise keep in a JSON file: switched on with
-`enable_data`, its schema as Evolve migrations in `resources/migrations/`, a `DbContext`
+`enable_capability`, its schema as Evolve migrations in `resources/migrations/`, a `DbContext`
 of Entity Framework Core on a connection per request, awaited - and `read_database`
-to see that it worked. `read_lambda` also lists the open features, says which
-data the lambda has switched on, and names the secrets it keeps and the ones
-its code reads that are missing. An agent is steered to leave the value to the owner,
+to see that it worked. `read_lambda` also lists the open features, says where
+each capability stands - what is switched on and what it holds among it - and
+names the secrets it keeps and the ones its code reads that are missing. An agent is steered to leave the value to the owner,
 who enters it in the editor where the value never passes through the agent;
 `set_secret` is for a value the user handed it, and its answer never repeats
 it. The build agent may switch secrets on and list them, and has no tool to
@@ -3455,27 +3653,28 @@ the token. Its sections are in groups down a sidebar, the editor's navigation
 
 | Group         | Section               | What it is                                                                 |
 |---------------|-----------------------|----------------------------------------------------------------------------|
-|               | **Dashboard**         | what waits for the operator - a request to connect, lambdas that failed in the last hour, the volume running out of room, their own address blocked, a usage report that did not arrive, data beyond its allowance; then, for information, the lambdas created today, named, before those about to expire - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
+|               | **Dashboard**         | what waits for the operator - a request for a capability, lambdas that failed in the last hour, the volume running out of room, their own address blocked, a usage report that did not arrive, data beyond its allowance; then, for information, the lambdas created today, named, before those about to expire - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
 | Lambdas       | **Statistics**        | the lambdas counted and drawn: by state, tier and view, which of the platform's features they use, where their versions came from, what people did per day, the busiest, the most failing, the largest and what expires this week - each leading to the lambdas it counts |
 |               | **All lambdas**       | every lambda, narrowed by a search and by tier, state (online, offline, blocked, expiring this week), the features it uses, its view and its age, in an order chosen from a list or by pressing a heading - its key, its requests or errors since the server came up, when it was visited or created; the filters and the order are in the address, so the dashboards link into it |
-| Security      | **Connectivity**      | the lambdas that ask to connect to other servers, and those allowed to (see [Connectivity](#connectivity)) |
-|               | **Blocked addresses** | the addresses refused, and lifting them (see [Blocking](#blocking))        |
+|               | **Requests**          | the lambdas that ask for a capability, the longest waiting first, and what was decided - allowed, declined, revoked with a note (see [Capabilities](#capabilities)) |
+| Security      | **Blocked addresses** | the addresses refused, and lifting them (see [Blocking](#blocking))        |
 | Performance   | **Server**            | what the process is holding and what the engine is carrying (see [Telemetry](#telemetry)) |
 |               | **Storage**           | the free space on the volume of the data directory, read as it is asked for, and what takes the room - by part and by lambda, measured hourly by a walk over every file (`StorageCensusJob`), or at once with **Measure again** - with the lambdas whose data is beyond their tier's allowance |
 |               | **Log**               | what the server and the lambdas print, live, from `/api/v1/logs` - or, where the installation sends its log elsewhere, where it goes |
-| Platform      | **Branding**, **Shared files**, **Guide**, **Build agent**, **Settings**, **Limits**, **Integrations**, **Quiet hours**, **Usage report** | the name, the logo, the colours and the fonts of its pages - where its host lets the operator brand it (see [Branding](#branding)); the files shared across it (see [Shared files](#shared-files)); the guide agents read first over MCP, rendered, with a section of the operator's own in it for the rules of this installation (see [Rules for agents](#rules-for-agents)); whether the build agent builds and changes apps, on which models and efforts, which need the password, and what its runner says of itself (see [The build agent](#the-build-agent)); whom the installation is for, where its host lets the operator choose (see [Who it is for](#who-it-is-for)), and what the platform does by itself - optimizing the databases (see [Optimizing the databases](#optimizing-the-databases)), with how its last runs went; what a lambda may have in its tier and for every lambda; what keeps the databases, the files and the secrets, where the log goes and which agent builds apps, with where - read only, chosen by the host as it starts (see [Integrations](#integrations)); when the installation is usually quiet, by the hour of a typical day (see [Quiet hours](#quiet-hours)); and, last, what it reports about itself once a day (see [Usage reports](#usage-reports)) |
+| Platform      | **Capabilities**, **Branding**, **Shared files**, **Guide**, **Build agent**, **Settings**, **Limits**, **Integrations**, **Quiet hours**, **Usage report** | what each tier allows of every capability - `Allow`, `Ask` or `Deny` - with how many lambdas have each (see [Capabilities](#capabilities)); the name, the logo, the colours and the fonts of its pages - where its host lets the operator brand it (see [Branding](#branding)); the files shared across it (see [Shared files](#shared-files)); the guide agents read first over MCP, rendered, with a section of the operator's own in it for the rules of this installation (see [Rules for agents](#rules-for-agents)); whether the build agent builds and changes apps, on which models and efforts, which need the password, and what its runner says of itself (see [The build agent](#the-build-agent)); whom the installation is for, where its host lets the operator choose (see [Who it is for](#who-it-is-for)), and what the platform does by itself - optimizing the databases (see [Optimizing the databases](#optimizing-the-databases)), with how its last runs went; what a lambda may have in its tier and for every lambda; what keeps the databases, the files and the secrets, where the log goes and which agent builds apps, with where - read only, chosen by the host as it starts (see [Integrations](#integrations)); when the installation is usually quiet, by the hour of a typical day (see [Quiet hours](#quiet-hours)); and, last, what it reports about itself once a day (see [Usage reports](#usage-reports)) |
 
 A lambda's page sums up everything its editor would show - what its
 documentation says it is and what was asked for, its traffic and problems,
-which features it uses (its database, workspace and secrets with what they
-hold, analytics, showcase entry, published source, domain, connectivity,
-drafts and view), what it keeps against its allowances, when it is used on
+which features it uses (every capability with where it stands, whether the
+code uses it, why and what it holds; analytics, showcase entry, published
+source, domain, drafts and view), what it keeps against its allowances, when it is used on
 a typical day, its versions, deployments, lifetime and the addresses it was
 changed from - so the editor
 is opened to read or change the code, not to find out how a lambda is set
 up. What the operator decides about it is in a **Manage** card beside that:
-whether it is online, its tier, its domain, its connectivity, a block, and
-removing it.
+whether it is online, its tier, its domain, the room of its data, a block,
+and removing it - and, on each capability's row, allowing, declining or
+revoking it.
 
 **What is shown and what is done are kept apart, in every section.**
 Information is in cards and may link on; actions are buttons only in a
@@ -3491,7 +3690,8 @@ The routes the panel draws its dashboards from:
 | `GET /admin/overview`                    | the lambdas counted (the demos apart and in nothing else), what waits for a decision, the volume's size and free space, the newest lambdas and those that failed in the last hour |
 | `GET /admin/storage`, `POST /admin/storage/measure` | the volume, and what the data directory holds by part and by lambda as last measured; measures again at once |
 | `GET /admin/lambdas`                     | a page of lambdas (`search`, `tier`, `state`, `uses`, `view`, `created`, `sort`, `page`), each with which features it uses; the demos are left out unless `tier=Demo` or `demos=true` asks for them, so every count of the overview leads to a list of as many. `sort` is `newest` (the default), `oldest`, `changed`, `visited`, `key`, `requests` or `errors`: the last two are counted in memory, so every lambda the filters left is ranked by its counter before the page is cut, the newest first among equals |
-| `GET /admin/lambdas/{publicKey}`         | one lambda in full: the owner's summary, what it uses, its showcase entry, published source and drafts beside its versions and deployments |
+| `GET /admin/lambdas/{publicKey}`         | one lambda in full: the owner's summary, what it uses, its capabilities, its showcase entry, published source and drafts beside its versions and deployments |
+| `GET /admin/capabilities`, `GET /admin/capabilities/requests` | every capability with each tier's rule and its counts; what waits and what was decided (see [Capabilities](#capabilities)) |
 | `GET /admin/integrations`                | what keeps the database, the files and the secrets, where the log goes, and the agent: each one's name, the assembly it is in, and where it keeps what it keeps - never a password, a key or a connection string |
 | `GET /admin/quiet-hours`                 | the installation's typical day: the requests of each hour in UTC, the quietest three, and whether enough was counted to know them |
 | `GET /admin/optimization`                | whether the platform optimizes the databases, what the last optimization of its own records did, and the lambdas' databases optimized in the last day |
@@ -3504,7 +3704,7 @@ own page - no other page links there - and kept in the browser until **Lock
 again** is used or the server turns it away (for the tab only where the
 lambdas answer on the panel's own address, see above). The panel no longer
 appears inside the editor: what only the operator decides about one lambda -
-its block, its tier, its connectivity - is on its page in the panel.
+its block, its tier, its capabilities - is on its page in the panel.
 
 This is the one part that authenticates. Everywhere else the editor link is
 the credential and it only ever reaches one lambda; this reads code that belongs
@@ -3553,9 +3753,10 @@ other's content, and a host that leaves it out has no endpoint.
 | Tools | What the panel does with them |
 |---|---|
 | `list_lambdas`, `read_lambda`, `read_version` | **All lambdas** and a lambda's page: a page of twenty with the panel's filters; one lambda summed up as its page sums it up; a version's files, one file's text at a time |
-| `deploy_lambda`, `undeploy_lambda`, `change_tier`, `change_domain`, `decide_connectivity`, `block_lambda`, `unblock_lambda`, `delete_lambda` | a lambda's **Manage** card |
+| `deploy_lambda`, `undeploy_lambda`, `change_tier`, `change_domain`, `change_data_limit`, `block_lambda`, `unblock_lambda`, `delete_lambda` | a lambda's **Manage** card |
+| `list_capabilities`, `change_capability_rules`, `list_capability_requests`, `decide_capability` | **Capabilities**, **Requests** and a lambda's capabilities |
 | `read_overview`, `read_storage` (`measure`) | **Dashboard**, **Statistics**, **Storage** |
-| `list_address_blocks`, `remove_address_block`, `list_connectivity` | **Blocked addresses**, **Connectivity** |
+| `list_address_blocks`, `remove_address_block` | **Blocked addresses** |
 | `read_settings`, `change_settings`, `read_limits`, `change_limits` | **Settings**, **Limits** - a change takes what it names and leaves the rest, the limits too |
 | `read_guide`, `change_guide_section`, `remove_guide_section` | **Guide** |
 | `list_shared_files`, `read_shared_file`, `write_shared_file`, `delete_shared_file` | **Shared files** - a text or an SVG as it is, anything else base64 encoded, which only suits what is small: whoever can make requests sends a font to the API |
@@ -3716,10 +3917,12 @@ malware, attacks on others. **Block** is on its page in the panel
   network therefore cannot block addresses - the connection is the proxy's,
   and a forwarded header is written by whoever sends it.
 
-### Connectivity requests
+### Capability requests
 
-Whether a lambda may connect to other servers is the operator's to decide, in
-the panel's **Connectivity** section or on the lambda's page - see [Connectivity](#connectivity).
+Whether a lambda may use a capability its tier does not allow - connecting to
+other servers among them - is the operator's to decide, in the panel's
+**Requests** section or on the lambda's page; what each tier allows is set
+under **Capabilities** - see [Capabilities](#capabilities).
 
 ### Limits
 
@@ -3736,11 +3939,14 @@ in another.
 | Build               | 32 MB    | 128 MB     | 128 MB   | a version: its code - the C#, and everything kept with it - and its resources, together |
 | Data                | 512 MB   | 4 GB       | 4 GB     | what a lambda keeps: its database and its workspace, together |
 | Analytics shown     | 7 days   | 365 days   | 365 days | how far back the owner sees what was counted of their visitors; a year is kept of every lambda, so at most 365 |
-| Connects by default | no       | yes        | yes      | whether its code may connect to other servers while nothing was decided about the lambda, see [Connectivity](#connectivity) |
 | Offline after       | 720 h    | never      | never    | without visits or edits; the sandbox only |
 | Removed after       | 2160 h   | never      | never    | without visits or edits; the sandbox only |
 
-A demo is held to the sandbox's sizes, and never connects. For every lambda
+What a tier allows of each capability - connecting to other servers among them,
+which production allows and the sandbox asks for by default - is not a limit but
+the capability's rule, set under **Capabilities** (see
+[Capabilities](#capabilities)). A demo is held to the sandbox's sizes, and never
+connects. For every lambda
 alike: new lambdas start in the sandbox (or in production, for an
 installation run for a team rather than for strangers; never in a tier of the
 installation's own), the newest 50 versions are kept and 10 features may be
@@ -3763,9 +3969,9 @@ workspace, a new feature, a connection to a database, the next sweep - and
 takes nothing away: a lambda already over a lowered limit keeps what it has
 and cannot save a version until it fits; a database over its new size keeps
 its records and grows no further. Nothing is compiled again for a changed
-size, since the workspace reads its room as it writes; a tier whose
-connectivity default is taken away builds its lambdas that relied on it again
-on their next request.
+size, since the workspace reads its room as it writes. A lambda given room of
+its own (`PUT /admin/lambdas/{publicKey}/data-limit`) keeps it whatever its
+tier's becomes.
 
 There were four of the two once: the characters of C# apart from the bytes of
 assets, and the room of the workspace apart from the database's. A value an

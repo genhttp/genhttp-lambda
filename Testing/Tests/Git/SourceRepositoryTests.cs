@@ -106,7 +106,7 @@ public sealed class SourceRepositoryTests
 
         Assert.IsTrue(added.IsSuccessStatusCode, await added.Content.ReadAsStringAsync());
 
-        using var secrets = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/secrets");
+        using var secrets = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/secrets");
         using var secret = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/secrets/API_KEY", new { value = "a-value-nobody-else-sees" });
 
         Assert.AreEqual(HttpStatusCode.OK, secret.StatusCode, await secret.Content.ReadAsStringAsync());

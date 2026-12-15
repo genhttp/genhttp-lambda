@@ -76,8 +76,8 @@ its own.
   **workspace** (files it reads and writes) and its **secrets** (API keys,
   passwords). Data belongs to the lambda and is shared by every version.
   Deploying, rolling back and merging never touch it. Each kind of data is
-  switched on before the lambda can use it (`PUT …/data/{kind}`). Switching a
-  kind off deletes everything it held.
+  switched on before the lambda can use it (`PUT …/capabilities/{id}`).
+  Switching a kind off deletes everything it held.
 - A **feature** is a change worked on beside the lambda. It starts as a copy of
   a version and of the data, is saved in place as often as needed, has a preview
   at its own address, and becomes the next version when it is merged. Only a
@@ -131,16 +131,19 @@ tiers by these identifiers only. A sandbox lambda that nobody visits or edits
 for a while is taken offline, and later removed. `deployedUntil` and
 `keptUntil` say when; both move forward with every visit and every edit.
 
-## Connecting to other servers
+## Capabilities
 
-A lambda's code may only connect to other servers - call an API with
-`HttpClient`, open a socket, a WebSocket or mail client - where `connectivity.allowed`
-says it may: where its tier connects by default (`tierPolicy.connectivity` -
-production, usually) and the operator did not decline it, or once its owner
-asked (`PUT /lambdas/{privateKey}/connectivity`, saying what it connects to and
-why) and the operator allowed it. Until then, code that connects is refused as it
-compiles, with `LAMBDA0003`. What the lambda's pages fetch in the visitor's
-browser needs none of this.
+What a lambda uses beyond its code is a capability: its database, workspace
+and secrets, connecting to other servers - calling an API with `HttpClient`,
+opening a socket, a WebSocket or mail client - and whatever the installation
+adds (`GET /capabilities`). Each tier allows each one, lets its owner ask the
+operator, or does not offer it, and the operator may decide otherwise for a
+single lambda. `GET /lambdas/{privateKey}/capabilities` says where each stands
+for a lambda; `PUT /lambdas/{privateKey}/capabilities/{id}/request` asks the
+operator, saying what it is for. Code that uses a capability the lambda may
+not use is refused as it compiles, with `LAMBDA0004` - `LAMBDA0003` for
+connecting. What the lambda's pages fetch in the visitor's browser needs none
+of this.
 
 ## Answers and errors
 

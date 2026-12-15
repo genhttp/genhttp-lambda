@@ -41,9 +41,20 @@
 
     </ItemGroup>
 
+    <!--
+        Whether the contracts lambdas compile against are on NuGet at the
+        version of this build, which a release alone sets: an exported project
+        then references their package rather than carrying their sources.
+    -->
+    <ItemGroup Condition="'$(LambdaContractsPublished)' == 'true'">
+        <AssemblyMetadata Include="LambdaContractsPublished" Value="true" />
+    </ItemGroup>
+
     <ItemGroup>
         <!-- what the platform keeps its data in, and the database, files, log and agent it uses unless its host chooses others -->
-        <ProjectReference Include="../../API/GenHTTP.Lambda.Api.csproj" />
+        <ProjectReference Include="../../API/Integrations/GenHTTP.Lambda.Api.csproj" />
+        <!-- what the code of a lambda compiles against, handed to the compiler beside the framework -->
+        <ProjectReference Include="../../API/Capabilities/GenHTTP.Lambda.Capabilities.csproj" />
         <ProjectReference Include="../../Integrations/Sqlite/GenHTTP.Lambda.Integrations.Sqlite.csproj" />
         <ProjectReference Include="../../Integrations/Local/GenHTTP.Lambda.Integrations.Local.csproj" />
         <ProjectReference Include="../../Integrations/ClaudeCode/GenHTTP.Lambda.Integrations.ClaudeCode.csproj" />
@@ -71,6 +82,8 @@
         <EmbeddedResource Include="Resources/Templates/*.sql.txt" WithCulture="false" />
         <!-- the files every exported project gets, see ProjectPacker -->
         <EmbeddedResource Include="Resources/Export/*.txt" WithCulture="false" />
+        <!-- and the contracts its code compiles against, where they are not taken from NuGet (see ProjectContracts) -->
+        <EmbeddedResource Include="../../API/Capabilities/*.cs" LogicalName="GenHTTP.Lambda.Resources.Contracts.%(Filename)%(Extension)" WithCulture="false" />
         <!-- the texts of the licenses a lambda's source can be published under, see SourceLicenses -->
         <EmbeddedResource Include="Resources/Licenses/*.txt" WithCulture="false" />
     </ItemGroup>

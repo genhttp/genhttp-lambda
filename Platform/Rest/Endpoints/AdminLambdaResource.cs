@@ -67,7 +67,7 @@ public sealed class AdminLambdaResource(IOperatorOverview overview, IOperatorLam
     public async ValueTask<AdminListingResponse> GetLambdas([Summary("Only lambdas whose public key or domain contains this")] string? search,
                                            [Summary("Only lambdas of this tier: `Sandbox`, `Production`, `System` or `Demo`")] string? tier,
                                            [Summary("Only lambdas in this state: `online`, `offline` (and not blocked), `blocked`, or `expiring` - going offline or removed within seven days unless they are used")] string? state,
-                                           [Summary("Only lambdas that use every one of these, separated by commas: `database`, `workspace`, `secrets`, `analytics`, `showcase`, `source` (published), `domain`, `drafts` (a feature open), `connects` (may connect to other servers) and `requested` (asks to, and waits)")] string? uses,
+                                           [Summary("Only lambdas that use every one of these, separated by commas: `database`, `workspace`, `secrets`, `analytics`, `showcase`, `source` (published), `domain`, `drafts` (a feature open), `connects` (may connect to other servers) and `requested` (asked for a capability, and waits)")] string? uses,
                                            [Summary("Only lambdas whose editor opens in this view: `simple` or `full`")] string? view,
                                            [Summary("Only lambdas created in the last this many days")] int? created,
                                            [Summary("The order: `newest` (the default), `oldest`, `changed`, `visited`, `key`, or `requests` or `errors` - the most since the server came up first")] string? sort,
@@ -116,10 +116,11 @@ public sealed class AdminLambdaResource(IOperatorOverview overview, IOperatorLam
     [Summary("Moves a lambda to another tier")]
     [Remarks("""
              The tier is what the lambda is for, and decides its limits, whether it may answer at a domain of its own, whether it
-             is taken offline and deleted when nobody uses it, whether it connects to other servers while nothing was decided
-             about it - as `GET /admin/limits` sets each - and whether what it has online is compiled as the server starts
-             (production and system) rather than on its first request. Only the policy changes: the lambda keeps running, nothing of its data
-             is moved, and it is built again only where the move changes whether it may connect. A tier without domains keeps
+             is taken offline and deleted when nobody uses it - as `GET /admin/limits` sets each - what it may use beyond its code
+             while nothing was decided about it, as `GET /admin/capabilities` sets each capability, and whether what it has online
+             is compiled as the server starts (production and system) rather than on its first request. Only the policy changes:
+             the lambda keeps running, nothing of its data is moved or deleted, and it is built again only where the move changes
+             what it may use. A request waiting for what the new tier allows anyway is forgotten. A tier without domains keeps
              the domain configured but stops serving it; what the lambda has beyond the new tier's limits is kept and can still
              be read and put online, and only what it saves or writes next is held to them. Moved to a tier that takes unused
              lambdas offline, it is given the whole time from the move. A `System` lambda is the installation's own: it cannot be
@@ -156,6 +157,29 @@ public sealed class AdminLambdaResource(IOperatorOverview overview, IOperatorLam
         var changed = await hosting.ChangeDomainAsync(privateKey, body.Domain);
 
         logger.DomainChanged(changed.PublicKey, changed.Domain);
+
+        return AdminLambdaDetail.Of(await details.ReadAsync(privateKey, request.Client.Address), addresses);
+    }
+
+    [ResourceMethod(Method.Put, "lambdas/:publicKey/data-limit")]
+    [Summary("Gives a lambda's data other room than its tier does")]
+    [Remarks("""
+             The room its database and its workspace may take together, for this lambda alone - more, or less, than its tier gives
+             its lambdas (`GET /admin/limits`). Nothing gives it its tier's again. It holds from the next connection and the next
+             write on; less room than the data takes deletes nothing, and only what is written next is held to it. The owner sees
+             it as `dataBytes` of the lambda and in its summary's limits.
+             """)]
+    [Response(ResponseStatus.BadRequest, "Less than one block of 4096 bytes.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Forbidden, "The lambda is a demo, which has the room its tier gives it.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.NotFound, "No lambda has this public key.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [return: Summary("The lambda afterwards")]
+    public async ValueTask<AdminLambdaDetail> ChangeDataLimit([Summary("The public key of the lambda")] string publicKey, DataLimitRequest body, IRequest request)
+    {
+        var privateKey = await lambdas.RequirePrivateKeyAsync(publicKey);
+
+        var changed = await hosting.ChangeDataLimitAsync(privateKey, body.Bytes);
+
+        logger.DataLimitChanged(changed.PublicKey, changed.DataBytes);
 
         return AdminLambdaDetail.Of(await details.ReadAsync(privateKey, request.Client.Address), addresses);
     }

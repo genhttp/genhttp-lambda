@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Diagnostics;

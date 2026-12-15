@@ -50,9 +50,17 @@ export interface RunWait {
 /** Something the app waits for after a run, and whom. */
 export interface RunBlocker {
   who: 'operator' | 'owner';
-  /** connectivity: a decision on connecting to other services; keys: keys and passwords to enter. */
-  what: 'connectivity' | 'keys';
+  /**
+   * capability: the operator's decision on one the run asked for; keys: keys
+   * and passwords to enter. A run this browser kept from before the
+   * capabilities says connectivity, which is the capability `connectivity`.
+   */
+  what: 'capability' | 'keys' | 'connectivity';
   names?: string[] | null;
+  /** The id of the capability, for `capability`. */
+  capability?: string | null;
+  /** What the capability is called, for a page with no words of its own for it - one the installation adds. */
+  name?: string | null;
 }
 
 /** How a build is getting on. */
@@ -82,7 +90,8 @@ export interface AgentStep {
    * What it did. feature is starting one, update changing its notes or its
    * base, merge making it a version, discard deleting it; data is switching a
    * kind of data on, records reading the database, secrets listing them;
-   * connectivity asking for the lambda to connect to other servers;
+   * capability asking the operator for one, connectivity the same for
+   * connecting in a run before there were capabilities;
    * analytics reading who visits, or switching that on; source publishing the
    * code; web reading a page; search searching the web; attachment looking at
    * a file the person attached; showcase listing the app there; file handing a
@@ -90,9 +99,9 @@ export interface AgentStep {
    */
   kind:
     | 'say' | 'guide' | 'demos' | 'read' | 'logs' | 'create' | 'write' | 'check' | 'deploy' | 'upload' | 'delete' | 'list'
-    | 'feature' | 'update' | 'merge' | 'discard' | 'data' | 'records' | 'secrets' | 'connectivity' | 'analytics' | 'source'
+    | 'feature' | 'update' | 'merge' | 'discard' | 'data' | 'records' | 'secrets' | 'connectivity' | 'capability' | 'analytics' | 'source'
     | 'web' | 'search' | 'attachment' | 'showcase' | 'file' | 'other';
-  /** The kind of data switched on, for "data": database, secrets or workspace. */
+  /** The capability switched on, for "data" - database, secrets, workspace or the installation's own - or asked for, for "capability", by its id. */
   data?: string | null;
   /** The site a page was read of, for "web": its host name only. */
   site?: string | null;
@@ -147,7 +156,7 @@ export interface ChangeResult {
   declined?: boolean | null;
   /** It answered a question rather than change anything; summary is the answer. */
   answered?: boolean | null;
-  /** The settings it changed: database, secrets or workspace switched on, analytics, source, connectivity, discarded. */
+  /** The settings it changed: database, secrets or workspace switched on, analytics, source, connectivity, discarded - or a capability the installation adds, by its id, which the pages leave unsaid. */
   settings?: string[] | null;
   /** What the agent said at the end, for the owner. */
   summary?: string | null;

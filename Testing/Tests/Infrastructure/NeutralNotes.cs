@@ -133,7 +133,7 @@ internal static class NeutralNotes
     /// <param name="code">The notes as they are written: as agents are taught, or as code written before</param>
     public static async Task SaveAsync(LambdaFixture fixture, string privateKey, string code = Code)
     {
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{privateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{privateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode, await on.Content.ReadAsStringAsync());
         }

@@ -5,6 +5,7 @@
  */
 
 import { base, logQuery, request, send, type LogQuery } from './client';
+import type { LambdaCapability } from './capabilities';
 import type { CompilationResult } from './code';
 
 export interface Lambda {
@@ -48,8 +49,12 @@ export interface Lambda {
   blocked?: string;
   /** Why the operator blocked it, in their words; absent while it is not, and when they gave no reason. */
   blockReason?: string;
-  /** Whether its code may connect to other servers, and where the request for that stands. */
-  connectivity: Connectivity;
+  /**
+   * The room its data may take - its database and its workspace together -
+   * where the operator gave it other than its tier does; absent where the
+   * tier's holds. What it may use beyond its code is its capabilities'.
+   */
+  dataBytes?: number | null;
 }
 
 /**
@@ -64,8 +69,6 @@ export interface TierPolicy {
   versionBytes: number;
   dataBytes: number;
   analyticsDays: number;
-  /** Whether it connects to other servers while the operator decided nothing about the lambda. */
-  connectivity: boolean;
   ownDomain: boolean;
   /** Whether it is taken offline once unused, and removed later; otherwise it is kept. */
   expiresWhenUnused: boolean;
@@ -77,28 +80,11 @@ export interface TierPolicy {
 }
 
 /**
- * Whether a lambda's code may connect to other servers - its connectivity: the
- * operator allowed it, or its tier does by default and the operator did not
- * decline it. Without it, code that connects does not compile.
+ * The ids of a refusal for want of a capability, among what the compiler
+ * said: code that connects to other servers where the lambda may not, and
+ * code that uses any other capability it may not use.
  */
-export interface Connectivity {
-  allowed: boolean;
-  /** Whether its tier allows it while nothing was decided about the lambda - production, usually. */
-  included: boolean;
-  /** Where the request stands; absent while nobody asked. */
-  status?: ConnectivityStatus | null;
-  /** Since when it stands so. */
-  changed?: string | null;
-  /** What the owner said it connects to, and why. */
-  purpose?: string | null;
-  /** What the operator said deciding it, which the owner reads. */
-  note?: string | null;
-}
-
-export type ConnectivityStatus = 'Requested' | 'Allowed' | 'Declined';
-
-/** The id of a refusal for want of connectivity, among what the compiler said. */
-export const CONNECTIVITY_REFUSED = 'LAMBDA0003';
+export const CAPABILITY_REFUSED: readonly string[] = ['LAMBDA0003', 'LAMBDA0004'];
 
 /**
  * The tiers there are, by purpose. Only an administrator moves a lambda
@@ -246,8 +232,13 @@ export interface LambdaSummary {
   };
   /** What the documentation of the version the storage is about says, and which of its pages it has. */
   documentation: DocumentationSummary;
-  /** Whether the code of the version online, or of the newest, connects to other servers - which compiles only where connectivity is allowed. */
-  connects: boolean;
+  /**
+   * Where each capability stands for the lambda, and whether the code of the
+   * version online, or of the newest, uses it - code that uses one the lambda
+   * may not use does not compile. Without what each holds, which only the
+   * lambda's capabilities measure.
+   */
+  capabilities?: LambdaCapability[] | null;
   /** What this lambda may use in its tier. Nothing counts files, only what they come to. */
   limits: {
     /** How large a version may be: its code and its resources together. */
@@ -371,11 +362,4 @@ export const lambdaCalls = {
     request<DomainState>(`/lambdas/${privateKey}/domain`, { method: 'PUT', body: JSON.stringify({ domain }) }),
 
   removeDomain: (privateKey: string) => request<DomainState>(`/lambdas/${privateKey}/domain`, { method: 'DELETE' }),
-
-  /** Asks the operator to let the lambda connect to other servers, saying what for. */
-  requestConnectivity: (privateKey: string, purpose: string) =>
-    request<Connectivity>(`/lambdas/${privateKey}/connectivity`, { method: 'PUT', body: JSON.stringify({ purpose }) }),
-
-  /** Takes a request back, or gives up what was allowed. */
-  withdrawConnectivity: (privateKey: string) => request<Connectivity>(`/lambdas/${privateKey}/connectivity`, { method: 'DELETE' }),
 };

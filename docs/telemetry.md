@@ -44,6 +44,12 @@ on next.
 - the number of apps that use each feature: database, workspace, secrets,
   analytics, showcase, published source, custom domain, connectivity (allowed
   and requested) and git;
+- the number of apps holding each of the platform's own capabilities -
+  database, workspace, secrets, connectivity - by whether they may use it,
+  have it, asked for it or were declined it (`capabilities`, since 0.17); and
+  of the capabilities an installation adds of its own only how many there
+  are and how many apps hold one of them (`custom`) - never their names,
+  which would say what the installation runs;
 - the number of versions saved in the last 30 days, by origin: an agent over
   MCP, the REST API or the editor, a git push, or a new app;
 - of those, how many the installation's own build agent wrote - through MCP,

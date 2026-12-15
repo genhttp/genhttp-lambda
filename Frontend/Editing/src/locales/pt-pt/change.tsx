@@ -73,6 +73,7 @@ export const change: EditorMessages['change'] = {
     records: 'A ler a base de dados',
     secrets: 'A verificar as chaves e palavras-passe',
     connectivity: 'A pedir permissão para usar outros serviços',
+    capability: (capability) => <>A pedir a capacidade {capability}</>,
     analytics: 'A consultar a análise de visitas',
     source: 'A publicar o código-fonte',
     web: (site) => <>A ler {site}</>,
@@ -129,6 +130,12 @@ export const change: EditorMessages['change'] = {
   },
   waitsFor: {
     connectivity: 'A aguardar que o operador do site analise o pedido para usar outros serviços.',
+    capability: (name) => `A aguardar que o operador do site analise o pedido para ${name}.`,
+    names: {
+      database: 'a base de dados',
+      workspace: 'o espaço de trabalho',
+      secrets: 'os segredos',
+    },
     keys: (names) => (names.length === 1 ? `A aguardar que a chave ${names[0]} seja definida.` : `A aguardar que as chaves ${names.join(', ')} sejam definidas.`),
   },
   goOn: 'Continuar',

@@ -73,6 +73,7 @@ export const change: EditorMessages['change'] = {
     records: 'Veritabanı okunuyor',
     secrets: 'Anahtarlar ve parolalar kontrol ediliyor',
     connectivity: 'Dış bağlantı izni isteniyor',
+    capability: (capability) => <>{capability} yeteneği isteniyor</>,
     analytics: 'Analitik kontrol ediliyor',
     source: 'Kaynak kod yayınlanıyor',
     web: (site) => <>{site} okunuyor</>,
@@ -129,6 +130,12 @@ export const change: EditorMessages['change'] = {
   },
   waitsFor: {
     connectivity: 'Site operatörünün dış bağlantı isteğini incelemesi bekleniyor.',
+    capability: (name) => `Site operatörünün ${name} isteğini incelemesi bekleniyor.`,
+    names: {
+      database: 'veritabanı',
+      workspace: 'çalışma alanı',
+      secrets: 'gizli değerler',
+    },
     keys: (names) => (names.length === 1 ? `${names[0]} anahtarının veya parolasının ayarlanması bekleniyor.` : `${names.join(', ')} anahtarlarının veya parolalarının ayarlanması bekleniyor.`),
   },
   goOn: 'Devam et',

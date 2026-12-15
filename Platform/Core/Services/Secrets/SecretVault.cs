@@ -5,6 +5,7 @@ using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Secrets;
+using GenHTTP.Lambda.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Meta;
 
@@ -25,8 +26,8 @@ namespace GenHTTP.Lambda.Services.Secrets;
 /// A lambda reads its secrets while it serves requests, so what it reads is
 /// held in memory per lambda and feature, as the secrets integration hands it
 /// over; every change goes through here and makes the next read load them
-/// again. The code of the lambda is handed a function to read with rather than
-/// the values, so a secret changed in the editor is what the next request
+/// again. The code of the lambda is handed what reads them (<see cref="LambdaSecrets"/>)
+/// rather than the values, so a secret changed in the editor is what the next request
 /// reads, without the lambda being built again.
 ///
 /// What is decided here is the platform's: whether the lambda has secrets
@@ -73,15 +74,13 @@ public sealed partial class SecretVault(IDbContextFactory<LambdaDbContext> datab
     /// through <see cref="Synchronous"/>, which waits for nothing where the
     /// integration answers at once.
     /// </remarks>
-    public SecretReader ReaderFor(long lambdaId, long? featureId)
-    {
-        var scope = new DataScope(lambdaId, featureId);
+    public ILambdaSecrets Bind(long lambdaId, long? featureId) => new LambdaSecrets(this, new DataScope(lambdaId, featureId));
 
-        return new SecretReader((name, required) => Synchronous.Run(() => ReadAsync(scope, name, required, CancellationToken.None)),
-                                (name, required, cancellation) => ReadAsync(scope, name, required, cancellation));
-    }
-
-    private async ValueTask<string?> ReadAsync(DataScope scope, string name, bool required, CancellationToken cancellation)
+    /// <summary>
+    /// The value of a secret, as a running lambda reads it.
+    /// </summary>
+    /// <param name="required">Whether the caller insists on it: a value that is not there throws, saying how to set it</param>
+    internal async ValueTask<string?> ReadAsync(DataScope scope, string name, bool required, CancellationToken cancellation)
     {
         var snapshot = await CurrentAsync(scope, cancellation);
 
@@ -143,9 +142,9 @@ public sealed partial class SecretVault(IDbContextFactory<LambdaDbContext> datab
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
-        return await database.DataStores.AsNoTracking()
-                             .Where(s => s.LambdaId == lambdaId && s.Kind == DataKinds.SecretsId)
-                             .Select(s => (bool?)s.Enabled)
+        return await database.CapabilityActivations.AsNoTracking()
+                             .Where(s => s.LambdaId == lambdaId && s.Capability == DataKinds.SecretsId)
+                             .Select(s => (bool?)s.Active)
                              .FirstOrDefaultAsync(cancellation) ?? DataKinds.Secrets.Default;
     }
 

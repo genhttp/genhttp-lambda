@@ -107,7 +107,7 @@ public sealed class LayoutMigrationTests
 
         Assert.IsTrue(File.Exists(await ManifestFileAsync(fixture, lambda, 2)), "moved into the store as the platform started");
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }
@@ -174,7 +174,7 @@ public sealed class LayoutMigrationTests
         Assert.AreEqual("<h1>read as it was</h1>", files.Single(f => f.Name == "resources/web/index.html").Code);
         Assert.AreEqual(Product, files.Single(f => f.Name == "docs/product.md").Code);
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }
@@ -241,6 +241,10 @@ public sealed class LayoutMigrationTests
         }
     }
 
+    /// <summary>
+    /// Every layout of before, each laid out anew on top of the tips a clone
+    /// builds on - and a push built on a tip of before told to rebase.
+    /// </summary>
     [TestMethod]
     public async Task AHistoryReadBeforeIsLaidOutAnewOnTopOfIt()
     {
@@ -248,6 +252,19 @@ public sealed class LayoutMigrationTests
 
         using var git = new GitClient();
 
+        await AnAssetsFolderOfBeforeIsLaidOutAnewAsync(fixture, git);
+
+        await APlatformFolderOfBeforeIsLaidOutAnewAsync(fixture, git);
+    }
+
+    #region Scenarios
+
+    /// <summary>
+    /// A history from before the files a lambda serves were its resources:
+    /// what it served was in assets/.
+    /// </summary>
+    private static async Task AnAssetsFolderOfBeforeIsLaidOutAnewAsync(LambdaFixture fixture, GitClient git)
+    {
         var lambda = await fixture.CreateLambdaAsync("historic");
 
         await StoreAsync(fixture, lambda, FirstLayout("<h1>two</h1>"));
@@ -331,6 +348,95 @@ public sealed class LayoutMigrationTests
         Assert.AreEqual(Product, files.Single(f => f.Name == "docs/product.md").Code);
     }
 
+    /// <summary>
+    /// A history laid out in resources/ already, with what stood in for the
+    /// platform in Platform/ before there were capabilities: a clone builds
+    /// on a commit on top of it holding what stands in for them now, a push
+    /// built on the tip of before is told to rebase, and rebased, it is saved.
+    /// </summary>
+    private static async Task APlatformFolderOfBeforeIsLaidOutAnewAsync(LambdaFixture fixture, GitClient git)
+    {
+        var lambda = await fixture.CreateLambdaAsync("scaffolded");
+
+        await fixture.SaveAsync(lambda, "Adds a page", new LambdaFile("lambda.cs", "return Resources.App(\"web\");"), new LambdaFile("resources/web/index.html", "<h1>two</h1>"));
+
+        var started = await fixture.CreateFeatureAsync(lambda, "Draft");
+
+        await fixture.PutFeatureAsync(lambda, started.Key, "Drafts a page",
+                                      [new LambdaFile("lambda.cs", "return Resources.App(\"web\");"), new LambdaFile("resources/web/index.html", "<h1>drafted</h1>")]);
+
+        var feature = (await fixture.FeatureAsync(lambda, started.Key)).Feature;
+
+        var store = new GitStore(fixture.Options);
+
+        var id = (await fixture.Lambdas.GetIdAsync(lambda.PrivateKey))!.Value;
+
+        // what the platform wrote into Platform/ before there were capabilities
+        (string, string, string)[] Scaffolded(string page) =>
+        [
+            ("Project.cs", "public static class Project { }\n", "lambda.cs"),
+            ("resources/web/index.html", page, "resources/web/index.html"),
+            ("Platform/Folder.cs", "// as it was\n", null!),
+            ("Platform/Secrets.cs", "// as it was\n", null!),
+            ("Platform/Database.cs", "// as it was\n", null!)
+        ];
+
+        var first = await OldCommitAsync(store, id, [], 1, "Version 1", GitLayouts.Resources, ("Project.cs", "public static class Project { }\n", "lambda.cs"));
+
+        var second = await OldCommitAsync(store, id, [first], 2, "Adds a page", GitLayouts.Resources, Scaffolded("<h1>two</h1>"));
+
+        var drafted = await OldCommitAsync(store, id, [second], null, "Draft", GitLayouts.Resources, Scaffolded("<h1>drafted</h1>"));
+
+        store.WriteIndex(id, new GitIndex(new Dictionary<int, string> { [1] = first.ToString(), [2] = second.ToString() },
+                                          new Dictionary<string, FeatureTip> { [feature.Key] = new(drafted.ToString(), feature.Revision, 2) }, []));
+
+        var clone = await git.CloneAsync(fixture.EditorUrl(lambda), "scaffolded");
+
+        Assert.IsFalse(File.Exists(Path.Combine(clone, "Platform", "Folder.cs")), "what stood in for the platform before is gone from main");
+        Assert.IsTrue(File.Exists(Path.Combine(clone, "Platform", "Capabilities", "LocalFolder.cs")), "and what stands in for it now is there");
+        Assert.AreEqual("<h1>two</h1>", git.Read("scaffolded", "resources/web/index.html"), "the lambda's own files as they were");
+
+        Assert.Contains("Brings the platform's files up to date", await git.ReadAsync("scaffolded", "log", "-1", "--format=%s"), "by a commit on top of the version");
+        Assert.AreEqual(second.ToString(), await git.ReadAsync("scaffolded", "rev-parse", "HEAD~1"), "which follows the history as it was");
+
+        Assert.AreEqual("<h1>drafted</h1>", await git.ReadAsync("scaffolded", "show", $"origin/{feature.Branch}:resources/web/index.html"),
+                        "a feature's branch is laid out anew on top of its tip as well");
+
+        // a branch built on the feature as a clone of before had it
+        await git.RunAsync("scaffolded", "switch", "-c", "older", drafted.ToString());
+
+        git.Write("scaffolded", "resources/web/index.html", "<h1>drafted, and mine</h1>");
+
+        await git.CommitAsync("scaffolded", "Changes the draft");
+
+        var built = await git.TryAsync("scaffolded", "push", "--force", "origin", $"older:{feature.Branch}");
+
+        Assert.AreNotEqual(0, built.ExitCode);
+        Assert.Contains("what stands in for the platform in Platform/", built.Said, "a push of before is told what happened");
+        Assert.Contains("git pull --rebase", built.Said, "and what to do");
+
+        // a clone of before: main at the old tip, with a change of its own
+        await git.RunAsync("scaffolded", "switch", "main");
+        await git.RunAsync("scaffolded", "update-ref", "refs/remotes/origin/main", second.ToString());
+        await git.RunAsync("scaffolded", "reset", "--hard", second.ToString());
+
+        git.Write("scaffolded", "resources/web/index.html", "<h1>two, and mine</h1>");
+
+        await git.CommitAsync("scaffolded", "Changes the page");
+
+        await git.RunAsync("scaffolded", "pull", "--rebase");
+
+        Assert.IsFalse(File.Exists(Path.Combine(clone, "Platform", "Folder.cs")), "rebased, it has what stands in for the platform now");
+
+        var pushed = await git.RunAsync("scaffolded", "push");
+
+        Assert.Contains("Saved version 3", pushed.Said);
+
+        Assert.AreEqual("<h1>two, and mine</h1>", (await fixture.VersionAsync(lambda, 3)).Files.Single(f => f.Name == "resources/web/index.html").Code);
+    }
+
+    #endregion
+
     #region Helpers
 
     /// <summary>
@@ -363,7 +469,16 @@ public sealed class LayoutMigrationTests
     /// A commit kept as it was made before there was more than one layout:
     /// without one, its files named as the lambda named them then.
     /// </summary>
-    private static async Task<GitObjectId> OldCommitAsync(GitStore store, long lambda, GitObjectId[] parents, int? version, string message,
+    private static Task<GitObjectId> OldCommitAsync(GitStore store, long lambda, GitObjectId[] parents, int? version, string message,
+                                                    params (string Path, string Content, string Name)[] files)
+        => OldCommitAsync(store, lambda, parents, version, message, null, files);
+
+    /// <summary>
+    /// A commit kept as it was made in a layout of before - without one, its
+    /// files named as the lambda named them then. A file the platform wrote
+    /// has no name of the lambda's.
+    /// </summary>
+    private static async Task<GitObjectId> OldCommitAsync(GitStore store, long lambda, GitObjectId[] parents, int? version, string message, int? layout,
                                                           params (string Path, string Content, string Name)[] files)
     {
         // what the platform put around a lambda then
@@ -413,7 +528,7 @@ public sealed class LayoutMigrationTests
 
         entries.Sort((x, y) => string.CompareOrdinal(x.Path, y.Path));
 
-        store.WriteCommit(lambda, commit.Id, new StoredCommit(Convert.ToBase64String(commit.Data.Span), entries, stored, version));
+        store.WriteCommit(lambda, commit.Id, new StoredCommit(Convert.ToBase64String(commit.Data.Span), entries, stored, version, layout));
 
         return commit.Id;
     }

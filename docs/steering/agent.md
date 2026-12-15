@@ -112,6 +112,9 @@ agent builds and changes apps at all.
 Fable behind the password. It speaks two protocols - the runner of this
 release streams events and takes files, questions and limits; one from before
 is polled - so an installation and its runner are upgraded one after the other.
+The tools a runner names are those of its own release: since the capabilities
+(0.17) a runner and every installation it serves are upgraded together, which
+the release notes say.
 
 - **Token or API key (owner)**: `CLAUDE_CODE_OAUTH_TOKEN` or
   `ANTHROPIC_API_KEY` on the runner; exactly one goes into a build, the others

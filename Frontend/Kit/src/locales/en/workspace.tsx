@@ -183,6 +183,17 @@ export const workspace = {
     waitsFor: {
       /** The agent asked for the app to use other services on the internet; whoever runs this site decides. */
       connectivity: 'Waiting for the site operator to allow access to external services.',
+      /**
+       * The agent asked for the app to use something else that whoever runs this site allows: name is one of
+       * `names` - records, saved files - or what the site calls something of its own, such as Orders.
+       */
+      capability: (name: string) => `Waiting for the site operator to allow access to ${name}.`,
+      /** What else the app may be waiting for, as said in `capability` and in `settings.requested`. */
+      names: {
+        database: 'records',
+        workspace: 'saved files',
+        secrets: 'keys and passwords',
+      },
       /** The names are those of the keys and passwords the app's code reads, such as WEATHER_API_KEY. */
       keys: (names: string[]) => `Waiting for you to enter ${names.join(', ')}.`,
     },
@@ -200,6 +211,8 @@ export const workspace = {
       workspace: 'Saved files enabled',
       source: 'Code published',
       connectivity: 'Requested access to external services',
+      /** It asked whoever runs this site for something else the app needs: name is one of `waitsFor.names` or what the site calls something of its own. */
+      requested: (name: string) => `Requested access to ${name}`,
       discarded: 'Draft discarded',
       showcase: 'Added to the showcase',
       /** It changed whether the editor opens simple or with everything. */

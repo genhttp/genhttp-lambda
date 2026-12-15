@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;
@@ -20,8 +21,11 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// once saved, so what is read off it once holds for good: kept by the
 /// lambda's id, which is never handed out again, and the number of the
 /// version. Bounded by starting over, like the other caches of requests.
+/// Which capabilities the code uses is read here too, where it is read once:
+/// it takes parsing the code, and the capabilities installed do not change
+/// while the platform runs.
 /// </remarks>
-public sealed partial class VersionFactsCache(IStorageService storage)
+public sealed partial class VersionFactsCache(IStorageService storage, ICapabilityCatalog capabilities)
 {
     private const int MostEntries = 1024;
 
@@ -72,13 +76,14 @@ public sealed partial class VersionFactsCache(IStorageService storage)
         return _facts[(lambdaId, wanted)] = facts;
     }
 
-    public static VersionFacts Empty { get; } = new(0, 0, 0, 0, false, false, false, false, false, new DocumentationSummary(null, false, false, false, 0, 0));
+    public static VersionFacts Empty { get; } = new(0, 0, 0, 0, false, false, false, false, false, new DocumentationSummary(null, false, false, false, 0, 0),
+                                                    new HashSet<string>());
 
     #endregion
 
     #region Helpers
 
-    private static VersionFacts Read(IReadOnlyList<VersionFile> files)
+    private VersionFacts Read(IReadOnlyList<VersionFile> files)
     {
         var code = files.Where(f => f.IsCode).ToList();
 
@@ -86,6 +91,9 @@ public sealed partial class VersionFactsCache(IStorageService storage)
         var compiled = LambdaSource.Compiled(files);
 
         var resources = files.Where(f => f.IsResource).ToList();
+
+        // read as the code guard reads it where a lambda may not connect
+        var connects = CodeGuard.Connects(compiled);
 
         return new VersionFacts(
             code.Count,
@@ -96,9 +104,9 @@ public sealed partial class VersionFactsCache(IStorageService storage)
             compiled.Any(f => ServingWorkspace().IsMatch(f.Code)),
             compiled.Any(f => UsingWorkspace().IsMatch(f.Code)),
             compiled.Any(f => DatabaseService.Uses(f.Code)),
-            // read as the code guard reads it where a lambda may not connect
-            CodeGuard.Connects(compiled),
-            Document(files)
+            connects,
+            Document(files),
+            CapabilityUse.UsedBy(capabilities.Installed, compiled, connects)
         );
     }
 

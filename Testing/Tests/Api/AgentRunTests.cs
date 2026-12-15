@@ -241,7 +241,7 @@ public sealed class AgentRunTests
 
         await StartAsync(fixture, records.PrivateKey, new ChangeRequest("Can it keep records? Switch that on if it needs to."));
 
-        await AgentCalls.ToolAsync(fixture, "enable_data", new JsonObject { ["privateKey"] = records.PrivateKey, ["kind"] = "database" }, agent.Last.Credential);
+        await AgentCalls.ToolAsync(fixture, "enable_capability", new JsonObject { ["privateKey"] = records.PrivateKey, ["capability"] = "database" }, agent.Last.Credential);
 
         agent.Last.End(AgentEnding.Completed, "It can: I switched its database on.");
 
@@ -321,10 +321,28 @@ public sealed class AgentRunTests
         }
 
         // a call through the REST API is a step of the run as one through MCP is
-        using (var enabled = await AsRunAsync(fixture, HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database", run.Credential))
+        using (var enabled = await AsRunAsync(fixture, HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database", run.Credential))
         {
             Assert.AreEqual(HttpStatusCode.OK, enabled.StatusCode);
         }
+
+        // switching off deletes, and taking a request back undoes the owner's word - both theirs, at either door
+        using (var off = await AsRunAsync(fixture, HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database", run.Credential))
+        {
+            Assert.AreEqual(HttpStatusCode.Forbidden, off.StatusCode, "the owner switches off what deletes");
+        }
+
+        using (var withdrawn = await AsRunAsync(fixture, HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/connectivity/request", run.Credential))
+        {
+            Assert.AreEqual(HttpStatusCode.Forbidden, withdrawn.StatusCode, "and takes a request back");
+        }
+
+        var taken = await AgentCalls.ToolAsync(fixture, "request_capability", new JsonObject
+        {
+            ["privateKey"] = lambda.PrivateKey, ["capability"] = "connectivity", ["withdraw"] = true
+        }, run.Credential, allowError: true);
+
+        Assert.IsTrue(taken["isError"]?.GetValue<bool>() ?? false, "through MCP as well: " + taken.ToJsonString());
 
         using (var uploaded = await AsRunAsync(fixture, HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/files/note.txt", run.Credential,
                                                new StringContent(JsonSerializer.Serialize(new FileRequest(Convert.ToBase64String("hello"u8.ToArray()))), Encoding.UTF8, "application/json")))
@@ -555,9 +573,9 @@ public sealed class AgentRunTests
 
         await StartAsync(fixture, waiting.PrivateKey, new ChangeRequest("Show the weather of Vienna"));
 
-        await AgentCalls.ToolAsync(fixture, "request_connectivity", new JsonObject
+        await AgentCalls.ToolAsync(fixture, "request_capability", new JsonObject
         {
-            ["privateKey"] = waiting.PrivateKey, ["purpose"] = "api.weather.example, for the forecast"
+            ["privateKey"] = waiting.PrivateKey, ["capability"] = "connectivity", ["purpose"] = "api.weather.example, for the forecast"
         }, agent.Last.Credential);
 
         agent.Last.End(AgentEnding.Completed, "It waits for permission to use the weather service.");
@@ -567,8 +585,10 @@ public sealed class AgentRunTests
         var waits = ended.Result!.WaitsFor!.Single();
 
         Assert.AreEqual("operator", waits.Who, "read from the lambda, not from what the agent said");
-        Assert.AreEqual("connectivity", waits.What);
-        Assert.Contains("connectivity", ended.Result.Settings!);
+        Assert.AreEqual("capability", waits.What, "a decision on a capability");
+        Assert.AreEqual("connectivity", waits.Capability, "named by its id, for a page to say in its words");
+        Assert.IsFalse(string.IsNullOrEmpty(waits.Name), "and by its name, for a page with no words of its own for it");
+        Assert.Contains("requested:connectivity", ended.Result.Settings!, "asked for, which is not switched on");
 
         await StartAsync(fixture, waiting.PrivateKey, new ChangeRequest(null, Continues: ended.Id));
 

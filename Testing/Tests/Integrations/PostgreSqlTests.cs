@@ -321,7 +321,7 @@ public sealed class PostgreSqlTests
 
         var prying = await fixture.CreateLambdaAsync("prying");
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{prying.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{prying.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }
@@ -507,7 +507,7 @@ public sealed class PostgreSqlTests
 
         var lambda = await fixture.CreateLambdaAsync("shapes");
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }
@@ -589,7 +589,7 @@ public sealed class PostgreSqlTests
 
         Assert.AreEqual(1L, await database.QueryAsync($"SELECT COUNT(*) FROM pg_namespace WHERE nspname = 'lambda_{id}'"));
 
-        using (var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, off.StatusCode, await off.Content.ReadAsStringAsync());
         }

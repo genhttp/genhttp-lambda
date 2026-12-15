@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Workspace;
@@ -48,7 +49,7 @@ public sealed class WorkspaceTests
 
         Assert.IsEmpty(listing.Files);
         Assert.AreEqual(0, listing.UsedBytes);
-        Assert.AreEqual(fixture.Limits.WorkspaceOf(Data.Entities.LambdaTier.Sandbox).Quota, listing.QuotaBytes);
+        Assert.AreEqual(fixture.Limits.WorkspaceOf(GenHTTP.Lambda.Api.LambdaTier.Sandbox).Quota, listing.QuotaBytes);
     }
 
     private static async Task AFileSurvivesTheRoundTripAsync(LambdaFixture fixture)

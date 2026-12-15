@@ -14,6 +14,10 @@ namespace GenHTTP.Lambda.Services.Git;
 /// fetches like any other and rebases onto - git follows the files it moves.
 /// A push is read in today's layout, so one that builds on a commit of
 /// before is refused, saying so.
+///
+/// What the platform writes into <c>Platform/</c> is part of the layout: a
+/// clone builds with it, so files of the platform's that no longer match
+/// what it compiles lambdas with are laid out anew like a folder that moved.
 /// </remarks>
 public static class GitLayouts
 {
@@ -21,7 +25,10 @@ public static class GitLayouts
     /// <summary>The files to serve in <c>assets/</c>: what a commit kept without a layout of its own was laid out in.</summary>
     public const int Assets = 1;
 
-    /// <summary>The files to serve in <c>resources/</c>, and the rest of the code where the lambda has it.</summary>
-    public const int Current = 2;
+    /// <summary>The files to serve in <c>resources/</c>, and the rest of the code where the lambda has it - with the platform's files of before the capabilities.</summary>
+    public const int Resources = 2;
+
+    /// <summary>As <see cref="Resources"/>, with what stands in for the capabilities the code uses in <c>Platform/Capabilities/</c>.</summary>
+    public const int Current = 3;
 
 }

@@ -21,12 +21,14 @@ namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 /// code that refers to the types of a handler by their full name, and two
 /// lambdas both declaring a <c>Book</c> must not collide there.
 ///
-/// What is generated beside the code - the classes a lambda reaches its
-/// workspace, resources, secrets and database through - is a scaffold each
-/// (<see cref="WorkspaceScaffold"/>, <see cref="ResourceScaffold"/>,
-/// <see cref="SecretScaffold"/>, <see cref="DatabaseScaffold"/>,
-/// <see cref="ContextScaffold"/>). The names they are generated with, which
-/// the platform fills their fields by once the lambda is loaded, are here.
+/// What the code reaches of the platform's - its workspace, resources,
+/// secrets and database (<see cref="LambdaSurface"/>) - is generated beside
+/// it as members of <c>LambdaEnvironment</c>, typed by the contracts of
+/// <c>GenHTTP.Lambda.Capabilities</c>, which the lambda is compiled against;
+/// the platform puts what implements them into their fields once the lambda
+/// is loaded (<see cref="FieldOf"/>). Only what configures a context of Entity
+/// Framework on its connection is generated as code (<see cref="ContextScaffold"/>),
+/// since the contracts know nothing of Entity Framework.
 /// </remarks>
 internal static class SourceBuilder
 {
@@ -39,26 +41,12 @@ internal static class SourceBuilder
 
     internal const string EntryMethod = "BuildAsync";
 
-    internal const string WorkspaceType = "__LambdaWorkspace";
-
-    internal const string ResourceType = "__LambdaResources";
-
-    internal const string SecretType = "__LambdaSecrets";
-
-    internal const string DatabaseType = "__LambdaDatabase";
-
     /// <summary>
-    /// The field of the generated secrets and database classes the platform
-    /// puts the function they read with into, once the lambda is loaded: the
-    /// plain call, which code written before the awaited one makes.
+    /// The class every member of <see cref="LambdaSurface"/> is generated
+    /// into, which code of the author's own reaches them through where a type
+    /// of theirs has the same name.
     /// </summary>
-    internal const string SecretSource = "_source";
-
-    /// <summary>
-    /// The field of the generated secrets and database classes the platform
-    /// puts the awaited function they read with into.
-    /// </summary>
-    internal const string AsyncSource = "_sourceAsync";
+    internal const string EnvironmentType = "LambdaEnvironment";
 
     /// <summary>
     /// The field of the generated scope the platform puts what configures a
@@ -66,31 +54,6 @@ internal static class SourceBuilder
     /// lambda is loaded - what <c>UseDatabase</c> calls.
     /// </summary>
     internal const string ContextSource = "_context";
-
-    /// <summary>
-    /// The fields of the generated workspace class the platform puts the
-    /// functions it works through into, once the lambda is loaded - one per
-    /// thing its code can do with its files, awaited and plain, as
-    /// <see cref="Services.Workspace.WorkspaceBinding"/> has them.
-    /// </summary>
-    internal static class WorkspaceFields
-    {
-        internal const string Exists = "_exists";
-        internal const string Read = "_read";
-        internal const string Write = "_write";
-        internal const string Delete = "_delete";
-        internal const string List = "_list";
-        internal const string Folders = "_folders";
-        internal const string CreateFolder = "_createFolder";
-        internal const string Tree = "_tree";
-        internal const string ExistsAsync = "_existsAsync";
-        internal const string ReadAsync = "_readAsync";
-        internal const string WriteAsync = "_writeAsync";
-        internal const string DeleteAsync = "_deleteAsync";
-        internal const string ListAsync = "_listAsync";
-        internal const string FoldersAsync = "_foldersAsync";
-        internal const string CreateFolderAsync = "_createFolderAsync";
-    }
 
     /// <summary>
     /// Holds what every file of a lambda may name without qualifying it.
@@ -140,7 +103,8 @@ internal static class SourceBuilder
     /// compilation unit so there is no single place that is. Line directives
     /// carry the file's own name, which is what a diagnostic then reports.
     /// </remarks>
-    internal static SyntaxTree WrapFile(SyntaxTree file, string scope, string name, DatabaseBinding binding)
+    /// <param name="imports">What every file of the lambda imports, see <see cref="ModuleCatalog.Imports"/></param>
+    internal static SyntaxTree WrapFile(SyntaxTree file, string scope, string name, IReadOnlyList<string> imports)
     {
         var root = (CompilationUnitSyntax)file.GetRoot();
 
@@ -148,7 +112,7 @@ internal static class SourceBuilder
 
         var builder = new StringBuilder();
 
-        foreach (var import in ModuleCatalog.ImportsFor(binding))
+        foreach (var import in imports)
         {
             builder.AppendLine($"using {import};");
         }
@@ -178,14 +142,10 @@ internal static class SourceBuilder
     /// Wraps the parsed snippet into the file that is handed to the compiler.
     /// </summary>
     /// <param name="snippet">The parsed snippet of the user</param>
-    /// <param name="resources">The directory this lambda's resources were written to</param>
     /// <param name="scope">The namespace everything generated for this lambda lives in</param>
-    /// <param name="binding">How the lambda is bound to its database, which its database integration decides</param>
-    /// <param name="enabled">
-    /// Whether the lambda has a workspace, which its owner decides. Left out
-    /// where nothing is going to run, such as for the editor's questions.
-    /// </param>
-    internal static SyntaxTree Wrap(SyntaxTree snippet, string resources, string scope, DatabaseBinding binding, bool enabled = true)
+    /// <param name="members">What the code reaches of the platform's by name, see <see cref="LambdaSurface"/></param>
+    /// <param name="imports">What every file of the lambda imports, see <see cref="ModuleCatalog.Imports"/></param>
+    internal static SyntaxTree Wrap(SyntaxTree snippet, string scope, IReadOnlyList<LambdaMember> members, IReadOnlyList<string> imports)
     {
         var root = (CompilationUnitSyntax)snippet.GetRoot();
 
@@ -203,7 +163,7 @@ internal static class SourceBuilder
 
         var builder = new StringBuilder();
 
-        foreach (var import in ModuleCatalog.ImportsFor(binding))
+        foreach (var import in imports)
         {
             builder.AppendLine($"using {import};");
         }
@@ -220,35 +180,45 @@ internal static class SourceBuilder
         builder.AppendLine();
         builder.AppendLine($"namespace {scope};");
         builder.AppendLine();
-        builder.AppendLine("internal static class LambdaEnvironment");
-        builder.AppendLine("{");
-        builder.AppendLine($"    internal static readonly {WorkspaceType} Workspace = new {WorkspaceType}();");
-        builder.AppendLine($"    internal static readonly {ResourceType} Resources = new {ResourceType}({Literal(resources)});");
-        // what they were called before, which code written then still says
-        builder.AppendLine($"    internal static {ResourceType} Assets => Resources;");
-        builder.AppendLine($"    internal static readonly {SecretType} Secret = new {SecretType}();");
-        builder.AppendLine($"    internal static readonly {DatabaseType} Database = new {DatabaseType}();");
-        builder.AppendLine("}");
+        AppendEnvironment(builder, members);
+
         builder.AppendLine();
         builder.AppendLine($"internal static class {ScopeType}");
         builder.AppendLine("{");
-        builder.AppendLine($"    internal static {WorkspaceType} Workspace => LambdaEnvironment.Workspace;");
-        builder.AppendLine($"    internal static {SecretType} Secret => LambdaEnvironment.Secret;");
-        // not members of the entry class like the two before them, only here:
-        // a class of the author's own called Database or Resources is common
-        // enough, and should mean the same thing in lambda.cs as in every
-        // other file - and the same as it did before the platform had either
-        builder.AppendLine($"    internal static {DatabaseType} Database => LambdaEnvironment.Database;");
-        builder.AppendLine($"    internal static {ResourceType} Resources => LambdaEnvironment.Resources;");
-        builder.AppendLine();
-        builder.AppendLine(ContextScaffold.Code);
+
+        // all of them, so they mean the same in every file - but not members
+        // of the entry class but for the two below: a class of the author's
+        // own called Database or Resources is common enough, and should mean
+        // the same in lambda.cs as in every other file, and the same as it
+        // did before the platform had either
+        foreach (var member in members)
+        {
+            builder.AppendLine($"    internal static {TypeName(member.Contract)} {member.Name} => {EnvironmentType}.{member.Name};");
+        }
+
+        // what configures a context of Entity Framework on the connection,
+        // where there is a database to connect to
+        if (members.Any(m => m.Name == LambdaSurface.Database))
+        {
+            builder.AppendLine();
+            builder.AppendLine(ContextScaffold.Code);
+        }
+
         builder.AppendLine("}");
         builder.AppendLine();
         builder.AppendLine($"internal static class {EntryType}");
         builder.AppendLine("{");
-        builder.AppendLine($"    private static {WorkspaceType} Workspace => LambdaEnvironment.Workspace;");
-        builder.AppendLine($"    private static {ResourceType} Assets => LambdaEnvironment.Resources;");
-        builder.AppendLine($"    private static {SecretType} Secret => LambdaEnvironment.Secret;");
+
+        foreach (var member in members.Where(m => m.Name is LambdaSurface.Workspace or LambdaSurface.Secret))
+        {
+            builder.AppendLine($"    private static {TypeName(member.Contract)} {member.Name} => {EnvironmentType}.{member.Name};");
+        }
+
+        if (members.FirstOrDefault(m => m.Name == LambdaSurface.Resources) is { } resources)
+        {
+            builder.AppendLine($"    private static {TypeName(resources.Contract)} {LambdaSurface.Assets} => {EnvironmentType}.{LambdaSurface.Resources};");
+        }
+
         builder.AppendLine();
         builder.AppendLine($"    internal static async global::System.Threading.Tasks.Task<object> {EntryMethod}()");
         builder.AppendLine("    {");
@@ -268,13 +238,70 @@ internal static class SourceBuilder
         }
 
         builder.AppendLine("#line default");
-        builder.AppendLine();
-        builder.AppendLine(WorkspaceScaffold.Code(enabled));
-        builder.AppendLine(ResourceScaffold.Code);
-        builder.AppendLine(SecretScaffold.Code);
-        builder.AppendLine(DatabaseScaffold.Code(binding));
 
         return CSharpSyntaxTree.ParseText(builder.ToString(), RegularOptions, GeneratedFile);
+    }
+
+    /// <summary>
+    /// The field of <c>LambdaEnvironment</c> the platform puts what implements
+    /// a member into, once the lambda is loaded.
+    /// </summary>
+    /// <remarks>
+    /// Private, so the code of the lambda cannot name it, and reaching it any
+    /// other way needs reflection, which the code guard refuses.
+    /// </remarks>
+    internal static string FieldOf(LambdaMember member) => $"_{char.ToLowerInvariant(member.Name[0])}{member.Name[1..]}";
+
+    /// <summary>
+    /// The class the members are generated into: a field each, which the
+    /// platform fills, and a property typed by its contract.
+    /// </summary>
+    /// <remarks>
+    /// A member is not available until the platform has filled its field -
+    /// it is not, where the code is only checked, and is again once the
+    /// platform it ran in is gone - and says so, rather than handing out
+    /// nothing to fail on further down.
+    /// </remarks>
+    private static void AppendEnvironment(StringBuilder builder, IReadOnlyList<LambdaMember> members)
+    {
+        builder.AppendLine($"internal static class {EnvironmentType}");
+        builder.AppendLine("{");
+
+        foreach (var member in members)
+        {
+            var type = TypeName(member.Contract);
+
+            builder.AppendLine($"    private static {type} {FieldOf(member)} = null;");
+            builder.AppendLine();
+            builder.AppendLine($"    internal static {type} {member.Name} => {FieldOf(member)} ?? throw new global::System.InvalidOperationException({Literal($"{member.Name} is not available here: this lambda is not running.")});");
+            builder.AppendLine();
+        }
+
+        // what they were called before, which code written then still says
+        if (members.FirstOrDefault(m => m.Name == LambdaSurface.Resources) is { } resources)
+        {
+            builder.AppendLine($"    internal static {TypeName(resources.Contract)} {LambdaSurface.Assets} => {LambdaSurface.Resources};");
+        }
+
+        builder.AppendLine("}");
+    }
+
+    /// <summary>
+    /// How generated code names a type, wherever it is used: in full, from
+    /// the global namespace, generic arguments included.
+    /// </summary>
+    internal static string TypeName(Type type)
+    {
+        if (!type.IsGenericType)
+        {
+            return $"global::{type.FullName!.Replace('+', '.')}";
+        }
+
+        var definition = type.GetGenericTypeDefinition().FullName!;
+
+        var name = definition[..definition.IndexOf('`')].Replace('+', '.');
+
+        return $"global::{name}<{string.Join(", ", type.GetGenericArguments().Select(TypeName))}>";
     }
 
     /// <summary>

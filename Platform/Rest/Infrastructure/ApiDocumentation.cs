@@ -44,7 +44,7 @@ public static class ApiDocumentation
 
     public const string Code = "Code analysis";
 
-    public const string Connectivity = "Connectivity";
+    public const string Capabilities = "Capabilities";
 
     public const string Data = "Data";
 
@@ -88,8 +88,8 @@ public static class ApiDocumentation
     internal static readonly IReadOnlyList<(string Group, string[] Tags)> Groups =
     [
         ("Getting started", [Platform, Keys, Demos, Lambdas]),
-        ("The program", [Versions, Deployment, Features, Code, Connectivity]),
-        ("What it keeps", [Data, Database, Workspace, Secrets]),
+        ("The program", [Versions, Deployment, Features, Code]),
+        ("What it uses and keeps", [Capabilities, Data, Database, Workspace, Secrets]),
         ("How it is doing", [Monitoring, Analytics]),
         ("Sharing it", [Domain, Showcase, OpenSource]),
         ("The build agent", [Builds, Changes]),
@@ -123,6 +123,8 @@ public static class ApiDocumentation
     public const string Specification = "What the user wants from this version and why, in their words where possible. Kept with the version, cut past 4000 characters.";
 
     public const string Change = "What this version changes, in one line for the owner. Kept with the version, cut past 500 characters.";
+
+    public const string Capability = "The id of the capability: `database`, `workspace`, `secrets`, `connectivity`, or one the installation adds (`GET /capabilities`)";
 
     public const string NoLambda = "No lambda has this editor key. A key that never existed and the key of a deleted lambda are answered alike.";
 

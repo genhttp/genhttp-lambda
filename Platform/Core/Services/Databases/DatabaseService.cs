@@ -3,10 +3,12 @@ using System.Data.Common;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api.Databases;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Features;
@@ -28,7 +30,8 @@ namespace GenHTTP.Lambda.Services.Databases;
 /// every database.
 /// </remarks>
 public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> databases, ILambdaLookup meta, IFeatureService features,
-                                            IStorageService storage, DatabaseVault vault, IDatabaseProvider provider) : IDatabaseService
+                                            IStorageService storage, DatabaseVault vault, IDatabaseProvider provider, ICapabilityRules capabilities)
+    : IDatabaseService
 {
 
     /// <summary>
@@ -60,11 +63,11 @@ public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> d
     {
         var (lambdaId, featureId) = await ResolveAsync(privateKey, feature, cancellation);
 
-        var (enabled, tier) = await StateAsync(lambdaId, cancellation);
+        var enabled = await EnabledAsync(lambdaId, cancellation);
 
         var used = await UsedAsync(lambdaId, featureId, cancellation);
 
-        var room = await vault.RoomOfAsync(lambdaId, featureId, tier, cancellation);
+        var room = await vault.RoomOfAsync(lambdaId, featureId, cancellation);
 
         if (!enabled)
         {
@@ -83,7 +86,7 @@ public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> d
     {
         var (lambdaId, featureId) = await ResolveAsync(privateKey, feature, cancellation);
 
-        var (enabled, _) = await StateAsync(lambdaId, cancellation);
+        var enabled = await EnabledAsync(lambdaId, cancellation);
 
         if (!enabled)
         {
@@ -329,7 +332,14 @@ public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> d
     {
         var (lambdaId, featureId) = await ResolveAsync(privateKey, feature, cancellation, editable: true);
 
-        var (enabled, _) = await StateAsync(lambdaId, cancellation);
+        if (values != null)
+        {
+            // nothing changed where the lambda may not use its database -
+            // what it kept is still read, exported, and deleted row by row
+            await capabilities.RequireGrantedAsync(lambdaId, DataKinds.DatabaseId, cancellation);
+        }
+
+        var enabled = await EnabledAsync(lambdaId, cancellation);
 
         if (!enabled)
         {
@@ -478,13 +488,11 @@ public sealed partial class DatabaseService(IDbContextFactory<LambdaDbContext> d
         return (await meta.GetIdAsync(privateKey, cancellation) ?? throw LambdaException.NotFound("This lambda does not exist (or has been deleted)."), null);
     }
 
-    private async ValueTask<(bool Enabled, LambdaTier Tier)> StateAsync(long lambdaId, CancellationToken cancellation)
+    private async ValueTask<bool> EnabledAsync(long lambdaId, CancellationToken cancellation)
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
-        var tier = await database.Lambdas.AsNoTracking().Where(l => l.Id == lambdaId).Select(l => l.Tier).FirstOrDefaultAsync(cancellation);
-
-        return (await DataSwitches.IsEnabledAsync(database, lambdaId, DataKinds.Database, cancellation), tier);
+        return await capabilities.IsOnAsync(database, lambdaId, DataKinds.DatabaseId, cancellation);
     }
 
     /// <summary>

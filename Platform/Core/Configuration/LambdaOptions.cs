@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Lambda.Data.Entities;
 
@@ -114,8 +115,7 @@ public sealed record LambdaOptions
     /// <summary>
     /// What a sandbox lambda may have: a version of 32 MB, its code and its
     /// resources together, and 512 MB of data, its database and its workspace
-    /// together; a week of its analytics; no connections unless the operator
-    /// allows them.
+    /// together; and a week of its analytics.
     /// </summary>
     /// <remarks>
     /// Mind what a version costs: every version keeps its own copy of all of
@@ -127,20 +127,17 @@ public sealed record LambdaOptions
     /// keeps files has all of it for them. Each feature's copy of the data is
     /// held to it on its own.
     /// </remarks>
-    public TierSettings Sandbox { get; init; } = new(32L * 1024 * 1024, 512L * 1024 * 1024, 7, Connectivity: false);
+    public TierSettings Sandbox { get; init; } = new(32L * 1024 * 1024, 512L * 1024 * 1024, 7);
 
     /// <summary>
     /// What a lambda in production may have: room for pictures, recordings
-    /// and data rather than a stylesheet and a logo, all of the analytics
-    /// that are kept, and connections to other servers.
+    /// and data rather than a stylesheet and a logo, and all of the analytics
+    /// that are kept.
     /// </summary>
     /// <remarks>
-    /// Connecting is on by default, as it was in the premium tier everywhere:
-    /// off, code that connects in a lambda that already does would stop
-    /// compiling with the next release. Never less than a sandbox lambda may
-    /// have, however the two are set.
+    /// Never less than a sandbox lambda may have, however the two are set.
     /// </remarks>
-    public TierSettings Production { get; init; } = new(128L * 1024 * 1024, 4096L * 1024 * 1024, 365, Connectivity: true);
+    public TierSettings Production { get; init; } = new(128L * 1024 * 1024, 4096L * 1024 * 1024, 365);
 
     /// <summary>
     /// What a system lambda may have: the same as one in production, since
@@ -151,7 +148,7 @@ public sealed record LambdaOptions
     /// Limits nonetheless: the installation's own lambdas run in the same
     /// process and on the same disk as everybody else's.
     /// </remarks>
-    public TierSettings System { get; init; } = new(128L * 1024 * 1024, 4096L * 1024 * 1024, 365, Connectivity: true);
+    public TierSettings System { get; init; } = new(128L * 1024 * 1024, 4096L * 1024 * 1024, 365);
 
     /// <summary>
     /// The tier a new lambda starts in.

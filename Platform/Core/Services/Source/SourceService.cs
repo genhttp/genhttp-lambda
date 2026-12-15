@@ -2,6 +2,8 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 
+using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Configuration;
@@ -24,7 +26,8 @@ namespace GenHTTP.Lambda.Services.Source;
 /// Keeps whether a lambda's source is published, and serves it packed.
 /// </summary>
 public sealed class SourceService(IDbContextFactory<LambdaDbContext> databases, IStorageService storage, SourceCache cache, ILambdaAddresses addresses,
-                                  StarGuard stars, ILimitsService limits, LambdaOptions options, IAgentJournal journal, ILogger<SourceService> logger) : ISourceService
+                                  StarGuard stars, ILimitsService limits, LambdaOptions options, IAgentJournal journal, ICapabilityCatalog capabilities,
+                                  ILogger<SourceService> logger) : ISourceService
 {
     private const string Missing = "This lambda does not exist (or has been deleted).";
 
@@ -268,7 +271,7 @@ public sealed class SourceService(IDbContextFactory<LambdaDbContext> databases, 
 
             // the program only: what the app keeps is data, and data is never
             // published - Publish takes no database to carry along
-            ProjectPacker.Publish(lambda, files, stream);
+            ProjectPacker.Publish(lambda, files, stream, capabilities.Exports);
         }, cancellation);
 
         return new SourceArchive(publicKey, version, file, ProjectPacker.Folder(publicKey));

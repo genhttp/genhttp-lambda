@@ -1,5 +1,7 @@
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Settings;
@@ -19,7 +21,8 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// the panel shows it on every row and would otherwise send the operator to
 /// the editor of each.
 /// </remarks>
-public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, LambdaDescriber describer, ILimitsService limits)
+public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, LambdaDescriber describer, ILimitsService limits, ICapabilityRules capabilities,
+                                  ICapabilityCatalog catalog)
 {
 
     #region Functionality
@@ -68,7 +71,13 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
 
         var uses = await UsesOfAsync(database, lambdas, cancellation);
 
-        return new LambdaPage([.. lambdas.Select(l => describer.Overview(l, versions.GetValueOrDefault(l.Id)?.Latest, versions.GetValueOrDefault(l.Id)?.Count ?? 0) with
+        var decided = (await database.CapabilityGrants.AsNoTracking()
+                                     .Where(g => ids.Contains(g.LambdaId))
+                                     .ToListAsync(cancellation))
+                      .ToLookup(g => g.LambdaId);
+
+        return new LambdaPage([.. lambdas.Select(l => describer.Overview(l, versions.GetValueOrDefault(l.Id)?.Latest, versions.GetValueOrDefault(l.Id)?.Count ?? 0,
+                                                                         [.. decided[l.Id]]) with
                               {
                                   Uses = uses[l.Id],
                                   Visited = l.LastSeen
@@ -84,9 +93,9 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
     {
         var ids = lambdas.Select(l => l.Id).ToList();
 
-        var switched = (await database.DataStores.AsNoTracking()
+        var switched = (await database.CapabilityActivations.AsNoTracking()
                                       .Where(s => ids.Contains(s.LambdaId))
-                                      .Select(s => new { s.LambdaId, s.Kind, s.Enabled })
+                                      .Select(s => new { s.LambdaId, Kind = s.Capability, Enabled = s.Active })
                                       .ToListAsync(cancellation))
                        .ToDictionary(s => (s.LambdaId, s.Kind), s => s.Enabled);
 
@@ -106,13 +115,20 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
                                    .Select(g => new { LambdaId = g.Key, Count = g.Count() })
                                    .ToDictionaryAsync(g => g.LambdaId, g => g.Count, cancellation);
 
+        var decided = await database.CapabilityGrants.AsNoTracking()
+                                    .Where(g => ids.Contains(g.LambdaId))
+                                    .ToDictionaryAsync(g => (g.LambdaId, g.Capability), g => g.Status, cancellation);
+
         // as its owner switched it, or as the kind comes where they never did
-        bool Keeps(long id, DataKind kind) => switched.TryGetValue((id, kind.Id), out var on) ? on : kind.Default;
+        // - and it may use it
+        bool Keeps(LambdaEntity lambda, DataKind kind)
+            => capabilities.IsOn(kind.Id, lambda.Tier, decided.TryGetValue((lambda.Id, kind.Id), out var status) ? status : null,
+                                 switched.TryGetValue((lambda.Id, kind.Id), out var on) ? on : null);
 
         return lambdas.ToDictionary(l => l.Id, l => new LambdaUses(
-            Keeps(l.Id, DataKinds.Database),
-            Keeps(l.Id, DataKinds.Workspace),
-            Keeps(l.Id, DataKinds.Secrets),
+            Keeps(l, DataKinds.Database),
+            Keeps(l, DataKinds.Workspace),
+            Keeps(l, DataKinds.Secrets),
             l.AnalyticsSince,
             showcased.Contains(l.Id),
             published.Contains(l.Id),
@@ -199,13 +215,23 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
     private IQueryable<LambdaEntity> Using(LambdaDbContext database, IQueryable<LambdaEntity> query, LambdaFeature feature)
     {
         // switched on, or never switched for a kind that comes switched on
+        // where the lambda may use it: the operator allowed it, or its tier
+        // does and nothing else was decided (see ICapabilityRules.IsOn)
         IQueryable<LambdaEntity> Keeping(DataKind kind)
         {
             var id = kind.Id;
 
-            return kind.Default
-                ? query.Where(l => !database.DataStores.Any(s => s.LambdaId == l.Id && s.Kind == id && !s.Enabled))
-                : query.Where(l => database.DataStores.Any(s => s.LambdaId == l.Id && s.Kind == id && s.Enabled));
+            if (!kind.Default)
+            {
+                return query.Where(l => database.CapabilityActivations.Any(s => s.LambdaId == l.Id && s.Capability == id && s.Active));
+            }
+
+            var allowing = TierPolicies.All.Where(t => capabilities.RuleOf(id, t) == CapabilityRule.Allow).ToList();
+
+            return query.Where(l => database.CapabilityActivations.Any(s => s.LambdaId == l.Id && s.Capability == id && s.Active)
+                                    || (!database.CapabilityActivations.Any(s => s.LambdaId == l.Id && s.Capability == id)
+                                        && (database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Capability == id && g.Status == CapabilityGrantStatus.Allowed)
+                                            || (allowing.Contains(l.Tier) && !database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Capability == id)))));
         }
 
         switch (feature)
@@ -227,14 +253,22 @@ public sealed class LambdaListing(IDbContextFactory<LambdaDbContext> databases, 
             case LambdaFeature.Drafts:
                 return query.Where(l => database.Features.Any(f => f.LambdaId == l.Id));
             case LambdaFeature.Requested:
-                return query.Where(l => l.Connectivity == ConnectivityStatus.Requested);
+            {
+                // a request for what the host no longer installs waits for nothing
+                var installed = catalog.Installed.Select(c => c.Id).ToList();
+
+                return query.Where(l => database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Status == CapabilityGrantStatus.Requested && installed.Contains(g.Capability)));
+            }
             case LambdaFeature.Connects:
             {
-                // the operator's decision first, the tier's default where there
-                // is none - as ConnectivityRule.Allows reads it
-                var included = limits.TiersWhere(p => p.Connectivity);
+                // the operator's decision first, the tier's rule where there
+                // is none - as ICapabilityRules.Grants reads it
+                const string connectivity = CapabilityIds.Connectivity;
 
-                return query.Where(l => l.Connectivity == ConnectivityStatus.Allowed || (l.Connectivity == null && included.Contains(l.Tier)));
+                var included = TierPolicies.All.Where(t => capabilities.RuleOf(connectivity, t) == CapabilityRule.Allow).ToList();
+
+                return query.Where(l => database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Capability == connectivity && g.Status == CapabilityGrantStatus.Allowed)
+                                     || (!database.CapabilityGrants.Any(g => g.LambdaId == l.Id && g.Capability == connectivity) && included.Contains(l.Tier)));
             }
             default:
                 return query;

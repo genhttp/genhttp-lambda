@@ -1,6 +1,9 @@
 using GenHTTP.Api.Content.Documentation;
 using GenHTTP.Api.Protocol;
 
+using GenHTTP.Lambda.Services.Capabilities;
+using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Rest.Infrastructure;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Configuration;
@@ -142,8 +145,8 @@ public sealed class AdminSettingsResource(ISettingsService settings, ILimitsServ
              Where the operator has not saved them yet, these are the defaults - the built in ones, or what the host of the
              installation sets. What a tier is for is fixed: the
              sandbox is taken offline once unused, production and system lambdas are kept and may answer at a domain of their
-             own, and system lambdas are the installation's own. What is set here is how much each may have, whether it
-             connects to other servers by default, and what it is called on the pages.
+             own, and system lambdas are the installation's own. What is set here is how much each may have and what it is
+             called on the pages; what each may use beyond its code is the capabilities' (`GET /admin/capabilities`).
              """)]
     [return: Summary("The limits of the installation")]
     public LimitsModel GetLimits() => Describe(limits.Get());
@@ -152,10 +155,11 @@ public sealed class AdminSettingsResource(ISettingsService settings, ILimitsServ
     [Summary("Replaces the limits, all of them")]
     [Remarks("""
              They apply to what is checked next - a save, an upload, a write to a workspace, a connection to a database, the next
-             sweep - and take nothing away that a lambda already has; nothing is built again, but where a tier's connectivity
-             default changes. Every number must be greater than zero, no tier may show more days of analytics than are kept (a
-             year), production must not allow less than the sandbox, a label is at most 24 characters, and a new lambda starts in
-             the sandbox or in production. An empty label is the tier's own name, which the pages translate.
+             sweep - and take nothing away that a lambda already has; nothing is built again. Every number must be greater than
+             zero, no tier may show more days of analytics than are kept (a year), production must not allow less than the
+             sandbox, a label is at most 24 characters, and a new lambda starts in the sandbox or in production. An empty label
+             is the tier's own name, which the pages translate. What a tier allows of each capability is set with the
+             capability (`PUT /admin/capabilities/{capability}`).
              """)]
     [Response(ResponseStatus.BadRequest, "A value is zero or less, more days of analytics than are kept, production would allow less than the sandbox, a label is too long, or new lambdas would start in a tier of the installation's own. Nothing was changed.",
               Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
@@ -182,14 +186,13 @@ public sealed class AdminSettingsResource(ISettingsService settings, ILimitsServ
     }
 
     private static TierSettings Tier(TierLimitsModel model)
-        => new(model.BuildBytes, model.DataBytes, model.AnalyticsDays, model.Connectivity, model.Label);
+        => new(model.BuildBytes, model.DataBytes, model.AnalyticsDays, model.Label);
 
-    private static TierLimitsModel Describe(TierSettings limits)
-        => new(limits.BuildBytes, limits.DataBytes, limits.AnalyticsDays, limits.Connectivity, limits.Label);
+    private static TierLimitsModel Describe(TierSettings limits) => new(limits.BuildBytes, limits.DataBytes, limits.AnalyticsDays, limits.Label);
 
     private static LimitsModel Describe(ProductLimits limits)
-        => new(LambdaTierNames.Name(limits.DefaultTier), Describe(limits.Sandbox), Describe(limits.Production), Describe(limits.System), limits.Versions, limits.Features,
-               (int)limits.OfflineAfter.TotalHours, (int)limits.RemovedAfter.TotalHours, limits.ShowcaseImageBytes, limits.RequestsPerSecond, limits.BuildsPerDay);
+        => new(LambdaTierNames.Name(limits.DefaultTier), Describe(limits.Sandbox), Describe(limits.Production), Describe(limits.System), limits.Versions, limits.Features, (int)limits.OfflineAfter.TotalHours, (int)limits.RemovedAfter.TotalHours,
+               limits.ShowcaseImageBytes, limits.RequestsPerSecond, limits.BuildsPerDay);
 
     #endregion
 

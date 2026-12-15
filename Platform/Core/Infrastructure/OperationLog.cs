@@ -1,4 +1,9 @@
+using System.Globalization;
+
+using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Configuration;
+using GenHTTP.Lambda.Services.Capabilities.Model;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Branding;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Features;
@@ -136,17 +141,20 @@ public static class OperationLog
     public static void Unblocked(this ILogger logger, string lambda)
         => logger.LogInformation("Unblocked lambda {Lambda} by operator", lambda);
 
-    public static void ConnectivityDecided(this ILogger logger, string lambda, bool allowed)
+    public static void CapabilityDecided(this ILogger logger, string lambda, string capability, bool allowed)
     {
         if (allowed)
         {
-            logger.LogInformation("Allowed connectivity for lambda {Lambda} by operator", lambda);
+            logger.LogInformation("Allowed capability {Capability} for lambda {Lambda} by operator", capability, lambda);
         }
         else
         {
-            logger.LogInformation("Declined connectivity for lambda {Lambda} by operator", lambda);
+            logger.LogInformation("Declined capability {Capability} for lambda {Lambda} by operator", capability, lambda);
         }
     }
+
+    public static void DataLimitChanged(this ILogger logger, string lambda, long? bytes)
+        => logger.LogInformation("Set data limit of lambda {Lambda} to {Bytes} by operator", lambda, bytes?.ToString(CultureInfo.InvariantCulture) ?? "(its tier's)");
 
     public static void AddressBlockRemoved(this ILogger logger, long block)
         => logger.LogInformation("Removed address block #{Block} by operator", block);
@@ -163,6 +171,16 @@ public static class OperationLog
         foreach (var (key, before, value) in LimitsService.Changes(previous, saved))
         {
             logger.LogInformation("Changed limit {Limit} from {Previous} to {Value} by operator", key, before ?? "(none)", value);
+        }
+    }
+
+    public static void CapabilityRulesChanged(this ILogger logger, TierRules previous, TierRules saved)
+    {
+        foreach (var (tier, rule) in saved.Rules.Where(r => !previous.Rules.TryGetValue(r.Key, out var before) || before != r.Value))
+        {
+            logger.LogInformation("Changed rule of capability {Capability} in tier {Tier} from {Previous} to {Value} by operator", saved.Capability,
+                                  LambdaTierNames.Name(tier), previous.Rules.TryGetValue(tier, out var before) ? CapabilityRuleNames.Name(before) : "(none)",
+                                  CapabilityRuleNames.Name(rule));
         }
     }
 

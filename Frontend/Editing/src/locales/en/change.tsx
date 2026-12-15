@@ -77,8 +77,10 @@ export const change = {
     switchOn: { database: 'Enabling database', secrets: 'Enabling secrets', workspace: 'Enabling workspace' },
     records: 'Reading database',
     secrets: 'Checking secrets',
-    /** The agent asked for the lambda to connect to other servers, which the operator of the site allows. */
+    /** The agent asked for the lambda to connect to other servers, which the operator of the site allows - in a change made before there were capabilities. */
     connectivity: 'Requesting external connectivity',
+    /** The agent asked the operator of the site for a capability; capability is its id, such as connectivity or database. */
+    capability: (capability: Node) => <>Requesting capability {capability}</>,
     /** The agent read who visits the app, or - asked to - switched counting visits on. */
     analytics: 'Checking analytics',
     /** The agent published the app's source code, or looked at whether it is. */
@@ -144,6 +146,14 @@ export const change = {
   /** What the lambda waits for after a change, and whom. */
   waitsFor: {
     connectivity: 'Waiting for the site operator to review the connectivity request.',
+    /** The agent asked the operator of the site for another capability; name is one of `names` or what the site calls one of its own. */
+    capability: (name: string) => `Waiting for the site operator to review the request for ${name}.`,
+    /** The capabilities that keep data, as said in `capability`. */
+    names: {
+      database: 'the database',
+      workspace: 'the workspace',
+      secrets: 'secrets',
+    },
     keys: (names: string[]) => (names.length === 1 ? `Waiting for secret ${names[0]} to be set.` : `Waiting for secrets ${names.join(', ')} to be set.`),
   },
   /** Carries a change on where it stopped: it waited for something, or ran out of time. */

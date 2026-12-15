@@ -1,0 +1,41 @@
+using GenHTTP.Lambda.Capabilities;
+
+using Microsoft.Data.Sqlite;
+
+namespace Platform;
+
+/// <summary>
+/// The database, here: a SQLite file in database/ in the directory the app
+/// runs in, made empty the first time the app connects.
+/// </summary>
+public sealed class LocalDatabase : ILambdaDatabase<SqliteConnection>
+{
+    private readonly string _connection;
+
+    public LocalDatabase(string file)
+    {
+        var path = Path.GetFullPath(file);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        _connection = new SqliteConnectionStringBuilder { DataSource = path, ForeignKeys = true, DefaultTimeout = 10 }.ToString();
+    }
+
+    public async ValueTask<SqliteConnection> GetConnectionAsync(CancellationToken cancellation = default)
+    {
+        var connection = new SqliteConnection(_connection);
+
+        await connection.OpenAsync(cancellation);
+
+        return connection;
+    }
+
+    public SqliteConnection GetConnection()
+    {
+        var connection = new SqliteConnection(_connection);
+
+        connection.Open();
+
+        return connection;
+    }
+}

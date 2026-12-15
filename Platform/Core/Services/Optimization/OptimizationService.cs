@@ -140,8 +140,8 @@ public sealed class OptimizationService(IDbContextFactory<LambdaDbContext> datab
 
         var cutoff = now - OptimizationSchedule.Apart;
 
-        var due = await (from store in database.DataStores.AsNoTracking()
-                         where store.Kind == DataKinds.DatabaseId && store.Enabled
+        var due = await (from store in database.CapabilityActivations.AsNoTracking()
+                         where store.Capability == DataKinds.DatabaseId && store.Active
                          join lambda in database.Lambdas.AsNoTracking() on store.LambdaId equals lambda.Id
                          where lambda.LastSeen != null
                          join optimization in database.DatabaseOptimizations.AsNoTracking() on lambda.Id equals optimization.LambdaId into optimizations

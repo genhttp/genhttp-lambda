@@ -76,9 +76,15 @@ reading it.
   visitor is kept.
 
 - [**Addresses, tiers, connectivity**](docs/steering/hosting.md) - addressing,
-  domains, unknown hosts, `TierPolicies`, `ILimitsService`, `ConnectivityRule`.
+  domains, unknown hosts, `TierPolicies`, `ILimitsService`, connectivity.
   Above all: addresses from `ILambdaAddresses`; only `TierPolicies.Of` compares
   a tier; a new way to connect is refused as it compiles.
+
+- [**Capabilities**](docs/steering/capabilities.md) - what a lambda may use
+  beyond its code: `GenHTTP.Lambda.Capabilities`, `ICapability`,
+  `Services/Capabilities`, the compile gate, what an export carries, the data
+  of each. Above all: the operator or the tier grants, the owner or an agent
+  switches on; fail closed; taking a grant away never deletes **(owner)**.
 
 - [**Blocking and the operator's doors**](docs/steering/operator.md) - blocking,
   the panel (`GenHTTP.Lambda.Administration`), `/admin/mcp` - and any new door,
@@ -211,8 +217,8 @@ GenHTTP way. Two hosts, two editions:
 - **Enterprise** (`docs/samples/enterprise`) is a sample host, not an edition
   **(owner)**: how an organization puts the components together for itself.
   No release, nothing configurable - no environment read, its integrations
-  (PostgreSQL) and options hard-coded, since whoever builds it knows what it
-  runs on. A plain image of its own, built by its `docker-compose.yml` beside
+  (PostgreSQL), its capability (a staff directory) and options hard-coded,
+  since whoever builds it knows what it runs on. A plain image of its own, built by its `docker-compose.yml` beside
   PostgreSQL and never pushed to Docker Hub. It stays in the solution so that
   it compiles. Proving
   the platform on Kubernetes with the log, the database and the files on
@@ -227,14 +233,18 @@ needs is given to its builder, not read from the environment.
   `Program.cs` - are in the reference (How it is put together).
 
 - **The top-level folders are the roles (owner)**, matching the solution
-  folders and keeping a C#-backend first impression at the root: `API/`
-  (`GenHTTP.Lambda.Api`, programmatic extension contracts), `Platform/` (every
+  folders and keeping a C#-backend first impression at the root: `API/` (the
+  contracts: `Integrations/` is `GenHTTP.Lambda.Api`, what hosts and
+  integrations implement; `Capabilities/` is `GenHTTP.Lambda.Capabilities`,
+  what lambdas compile against), `Platform/` (every
   composable platform module: `Core`, `Web`, `Execution`, `Server`, `Rest`,
   `Mcp`, `Editing`, `Administration`, `Sources`, `Landing`), `Integrations/`
   (one project/package per integration: `ClaudeCode`, `Local`, `PostgreSql`,
   `Sqlite`), `Hosts/` (`Cloud`, `Community`), `Frontend/` (all Node/React
-  workspace files and `Kit/`), `Testing/` (`Tests`, `Analyzers`), `Resources/`
-  (`icon.png`, `BannedSymbols.txt`), `deploy/` (`cloud/`, `claude-code/`), and
+  workspace files and `Kit/`), `Testing/` (`Tests`, `Analyzers`, and `Orders`:
+  a host's contract the tests install, named as a host's would be, since no
+  lambda is handed an assembly of GenHTTP's), `Resources/` (`icon.png`,
+  `BannedSymbols.txt`), `deploy/` (`cloud/`, `claude-code/`), and
   `docs/` (including `docs/samples/`). A new project joins its role folder and
   keeps its `GenHTTP.Lambda.*` assembly/package name. Moving one moves every
   path that names it (project references, the slnx, the Dockerfiles, the npm
@@ -295,7 +305,7 @@ needs is given to its builder, not read from the environment.
   component serves another's bundle. A link into another bundle loads it
   (`claim`, `owns`).
 
-- **Composable parts ship as NuGet packages (owner)**: `GenHTTP.Lambda.Api`,
+- **Composable parts ship as NuGet packages (owner)**: every `API/*` project,
   every `Platform/*` module and every `Integrations/*` project are packable
   NuGet packages (published on `v*` tags via Trusted Publishing); hosts
   (`Hosts/*`), samples (`docs/samples/*`), tests and analyzers opt out
@@ -333,9 +343,10 @@ the operator.
   front end goes in the version. Keys and passwords go in secrets, nowhere
   else.
 - Every kind of data is switched on before use. An agent may switch one on
-  (`enable_data`); **switching off deletes, so only the owner does it**. Each
-  kind is a section of its own in the editor, all drawn alike (`DataTab`); a
-  new kind joins `DataKinds`, the editor's `DATA_KINDS` and that group.
+  (`enable_capability`); **switching off deletes, so only the owner does it**,
+  in the editor's Capabilities. Each built-in kind is a section of its own,
+  shown while on and all drawn alike (`DataTab`); a new one joins
+  `DataKinds`, the editor's `DATA_KINDS` and that group.
 - Data outlives versions, so **agents find a compromise between compatibility
   across versions and its cost**: additive, tolerant formats over migrations,
   no machinery nobody needs.
@@ -443,8 +454,8 @@ system…) without the rules changing. Observability is not one, for now.
   out, never `ToString()`: stored names must not follow a code rename.
 
 - **A column of a few known values is an enum with explicit numbers, stored as
-  a small integer (owner)** - the tier, the editor view, connectivity, where a
-  version, deployment or feature came from, why an activation ended, an
+  a small integer (owner)** - the tier, the editor view, a capability's grant,
+  where a version, deployment or feature came from, why an activation ended, an
   event's kind, and the analytics' devices, browsers and systems
   (`AnalyticsCodes`). A member keeps its number for good; a new one takes the
   next. **The wire stays strings**: the API, MCP, editor and panel get each

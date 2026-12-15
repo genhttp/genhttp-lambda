@@ -10,6 +10,11 @@ namespace GenHTTP.Lambda.Tests.Compilation;
 [TestClass]
 public sealed class DefinitionTests
 {
+
+    /// <summary>
+    /// What code of a lambda that may use what the platform has of its own is compiled with.
+    /// </summary>
+    private static readonly CodeSurface Surface = CodeSurface.Of(SqliteDatabase.Binding);
     private static readonly IReadOnlyList<LambdaFile> Files =
     [
         new("lambda.cs", """
@@ -29,7 +34,7 @@ public sealed class DefinitionTests
     public void AClassUsedInTheSnippetIsFoundInTheFileItWasWrittenIn()
     {
         // "new Greeter()" on the first line of the snippet
-        var at = DefinitionResolver.Resolve(Files, "lambda.cs", 0, "var greeter = new ".Length, SqliteDatabase.Binding);
+        var at = DefinitionResolver.Resolve(Files, "lambda.cs", 0, "var greeter = new ".Length, Surface);
 
         Assert.IsNotNull(at, "a class the lambda declares has somewhere to go");
         Assert.AreEqual("Greeter.cs", at.File);
@@ -42,7 +47,7 @@ public sealed class DefinitionTests
         // "greeter.Greet(" on the third line of the snippet
         var at = DefinitionResolver.Resolve(Files, "lambda.cs", 2, """
             return Inline.Create().Get(() => greeter.
-            """.TrimEnd().Length, SqliteDatabase.Binding);
+            """.TrimEnd().Length, Surface);
 
         Assert.IsNotNull(at);
         Assert.AreEqual("Greeter.cs", at.File);
@@ -53,7 +58,7 @@ public sealed class DefinitionTests
     public void SomethingFromTheFrameworkHasNowhereToGo()
     {
         // "Inline" is the platform's, not the lambda's
-        var at = DefinitionResolver.Resolve(Files, "lambda.cs", 2, "return ".Length, SqliteDatabase.Binding);
+        var at = DefinitionResolver.Resolve(Files, "lambda.cs", 2, "return ".Length, Surface);
 
         Assert.IsNull(at, "there is no file of this lambda to open, so it says so");
     }
@@ -63,7 +68,7 @@ public sealed class DefinitionTests
     {
         var at = DefinitionResolver.Resolve(Files, "lambda.cs", 2, """
             return Inline.Create().Get(() => gr
-            """.TrimEnd().Length - 2, SqliteDatabase.Binding);
+            """.TrimEnd().Length - 2, Surface);
 
         Assert.IsNotNull(at);
         Assert.AreEqual("lambda.cs", at.File);
@@ -73,8 +78,8 @@ public sealed class DefinitionTests
     [TestMethod]
     public void NothingUnderTheCaretIsNotAnError()
     {
-        Assert.IsNull(DefinitionResolver.Resolve(Files, "lambda.cs", 1, 0, SqliteDatabase.Binding));
-        Assert.IsNull(DefinitionResolver.Resolve(Files, "nope.cs", 0, 0, SqliteDatabase.Binding));
-        Assert.IsNull(DefinitionResolver.Resolve([], "lambda.cs", 0, 0, SqliteDatabase.Binding));
+        Assert.IsNull(DefinitionResolver.Resolve(Files, "lambda.cs", 1, 0, Surface));
+        Assert.IsNull(DefinitionResolver.Resolve(Files, "nope.cs", 0, 0, Surface));
+        Assert.IsNull(DefinitionResolver.Resolve([], "lambda.cs", 0, 0, Surface));
     }
 }

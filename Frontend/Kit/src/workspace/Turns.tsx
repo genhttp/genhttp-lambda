@@ -410,7 +410,7 @@ export function ChangeAnswer({ turn, following, app, onAgain, newest = false }: 
       <Answered>
         <RunOutcome tone="answer" headline={said.results.asked} notes={newest ? [said.results.answerBelow] : []} summary={<Reply text={result.question} />} icon={false} />
         {files}
-        <Settings settings={result.settings ?? []} created={result.created ?? []} publicKey={app.publicKey} open={app.open} />
+        <Settings settings={result.settings ?? []} waits={result.waitsFor ?? []} created={result.created ?? []} publicKey={app.publicKey} open={app.open} />
         <Said lines={turn.said} running={false} />
       </Answered>
     );
@@ -508,18 +508,46 @@ export function ChangeAnswer({ turn, following, app, onAgain, newest = false }: 
 
       {files}
 
-      <Settings settings={result?.settings ?? []} created={result?.created ?? []} publicKey={app.publicKey} open={app.open} />
+      <Settings settings={result?.settings ?? []} waits={result?.waitsFor ?? []} created={result?.created ?? []} publicKey={app.publicKey} open={app.open} />
 
       <Said lines={turn.said} running={false} />
     </Answered>
   );
 }
 
-/** The settings a message changed, and the apps it built beside this one, each a small mark under the answer. */
-function Settings({ settings, created, publicKey, open }: { settings: string[]; created: string[]; publicKey: string; open?: (publicKey: string) => void }) {
+/**
+ * The settings a message changed, and the apps it built beside this one, each a small mark under the answer.
+ *
+ * A capability asked for is `requested:` and its id: said as connecting, as one of the page's words, or by what
+ * the platform calls an installation's own where the run waits for it - and left out where nothing names it, as
+ * an id is no word for whoever reads this page.
+ */
+function Settings({ settings, waits, created, publicKey, open }: {
+  settings: string[];
+  waits: RunBlocker[];
+  created: string[];
+  publicKey: string;
+  open?: (publicKey: string) => void;
+}) {
   const said = useT().workspace.results;
-  const words: Record<string, string> = said.settings;
-  const known = settings.filter((setting) => words[setting]);
+  const words: Record<string, unknown> = said.settings;
+  const names: Record<string, string> = said.waitsFor.names;
+
+  const word = (setting: string): string | null => {
+    const asked = /^requested:(.+)$/.exec(setting)?.[1];
+
+    if (asked === undefined) {
+      const plain = words[setting];
+
+      return typeof plain === 'string' ? plain : null;
+    }
+
+    const name = asked === 'connectivity' ? null : (names[asked] ?? waits.find((blocker) => blocker.capability === asked)?.name);
+
+    return asked === 'connectivity' ? said.settings.connectivity : name ? said.settings.requested(name) : null;
+  };
+
+  const known = settings.filter((setting) => word(setting) !== null);
 
   if (known.length === 0 && created.length === 0) {
     return null;
@@ -542,7 +570,7 @@ function Settings({ settings, created, publicKey, open }: { settings: string[]; 
       {known.map((setting) => (
         <li key={setting} className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
           <IconCheck className="h-3 w-3" />
-          {words[setting]}
+          {word(setting)}
           {setting === 'source' && (
             <Link to={`/source/${publicKey}`} className="ml-1 underline">
               {said.seeSource}

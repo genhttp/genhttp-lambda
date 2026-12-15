@@ -7,7 +7,6 @@ using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Databases;
 using GenHTTP.Lambda.Services.Data;
-using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Services.Workspace;
 
 using Microsoft.EntityFrameworkCore;
@@ -25,16 +24,16 @@ namespace GenHTTP.Lambda.Services.Databases;
 /// been checked. What an owner or an agent reads is <see cref="IDatabaseService"/>.
 ///
 /// What is decided here is the platform's: whether a lambda has a database,
-/// as its owner left it, and how large it may grow, as its tier allows - read
-/// on every connection a lambda opens. What a database is - a file, a schema -
+/// as its owner left it, and how large it may grow, as its allowance has room
+/// (<see cref="IDataAllowance"/>) - read on every connection a lambda opens. What a database is - a file, a schema -
 /// and what keeps the SQL sent over a connection inside it, is the database
 /// integration's (<see cref="IDatabaseProvider"/>).
 ///
-/// A lambda is handed a function to connect with rather than a connection
-/// string, so it never learns where its database is, and the function reads
-/// whether the database is on on every call.
+/// A lambda is handed what connects (<see cref="LambdaDatabase{TConnection}"/>)
+/// rather than a connection string, so it never learns where its database
+/// is, and whether the database is on is read on every connection.
 /// </remarks>
-public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, IDatabaseProvider provider, ILimitsService limits, IWorkspaceVault workspaces)
+public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, IDatabaseProvider provider, IDataAllowance allowance, IWorkspaceVault workspaces)
     : IDatabaseVault
 {
 
@@ -47,15 +46,17 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     private readonly ConcurrentDictionary<DataScope, Snapshot> _snapshots = [];
 
     /// <summary>
-    /// How often the database of a lambda was switched or moved to another
-    /// tier, so a snapshot loaded while that happened is known to be old.
+    /// How often the database of a lambda was switched, so a snapshot loaded
+    /// while that happened is known to be old.
     /// </summary>
     private readonly ConcurrentDictionary<long, long> _generations = [];
 
     #region Connecting, from inside a lambda
 
     /// <summary>
-    /// What a compiled lambda is handed to connect to its database with.
+    /// What a compiled lambda is handed to connect to its database with:
+    /// <c>Database</c> in its code, handing out the connection the database
+    /// integration names (<see cref="DatabaseBinding.Connection"/>).
     /// </summary>
     /// <remarks>
     /// Each call opens a connection of its own, which the lambda disposes of
@@ -65,20 +66,19 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     /// <see cref="Synchronous"/>, which waits for nothing where the database
     /// answers at once.
     /// </remarks>
-    public DatabaseConnector ConnectorFor(long lambdaId, long? featureId)
-    {
-        var scope = new DataScope(lambdaId, featureId);
+    public object Bind(long lambdaId, long? featureId)
+        => Activator.CreateInstance(typeof(LambdaDatabase<>).MakeGenericType(provider.Binding.Connection), this, new DataScope(lambdaId, featureId))!;
 
-        return new DatabaseConnector(() => Synchronous.Run(() => ConnectAsync(scope, CancellationToken.None)),
-                                     cancellation => ConnectAsync(scope, cancellation));
-    }
-
+    /// <summary>
+    /// Opens a connection to the database of a lambda or a feature's copy, as
+    /// its running code asks for one.
+    /// </summary>
     /// <remarks>
     /// The room is asked for on every connection rather than kept in the
     /// snapshot, so a limit the operator lowers holds from the next connection
     /// on - and the room the workspace takes of the allowance both share.
     /// </remarks>
-    private async ValueTask<DbConnection> ConnectAsync(DataScope scope, CancellationToken cancellation)
+    internal async ValueTask<DbConnection> ConnectAsync(DataScope scope, CancellationToken cancellation)
     {
         var snapshot = await CurrentAsync(scope);
 
@@ -87,7 +87,7 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
             throw new InvalidOperationException(DataKinds.DatabaseOff);
         }
 
-        return await provider.ConnectAsync(scope, await RoomOfAsync(scope.LambdaId, scope.FeatureId, snapshot.Tier, cancellation), cancellation);
+        return await provider.ConnectAsync(scope, await RoomOfAsync(scope.LambdaId, scope.FeatureId, cancellation), cancellation);
     }
 
     /// <remarks>
@@ -121,8 +121,8 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     }
 
     /// <summary>
-    /// Reads whether the lambda has a database and how large it may grow, from
-    /// the platform's own records.
+    /// Reads whether the lambda has a database, from the platform's own
+    /// records.
     /// </summary>
     /// <remarks>
     /// Without a cancellation token: what is read is kept for every
@@ -132,19 +132,12 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     {
         await using var database = await databases.CreateDbContextAsync();
 
-        var enabled = await database.DataStores.AsNoTracking()
-                                    .Where(s => s.LambdaId == lambdaId && s.Kind == DataKinds.DatabaseId)
-                                    .Select(s => (bool?)s.Enabled)
-                                    .FirstOrDefaultAsync() ?? DataKinds.Database.Default;
+        // nobody has a database without switching it on, so no row is off -
+        // and a lambda that is gone has no rows
+        var enabled = await database.CapabilityActivations.AsNoTracking()
+                                    .AnyAsync(s => s.LambdaId == lambdaId && s.Capability == DataKinds.DatabaseId && s.Active);
 
-        var tier = await database.Lambdas.AsNoTracking()
-                                 .Where(l => l.Id == lambdaId)
-                                 .Select(l => (LambdaTier?)l.Tier)
-                                 .FirstOrDefaultAsync();
-
-        // a lambda that is gone has no database, and the least room of any
-        // tier until whatever still holds it lets go
-        return new Snapshot(generation, enabled && tier != null, tier ?? LambdaTier.Sandbox);
+        return new Snapshot(generation, enabled);
     }
 
     #endregion
@@ -222,7 +215,7 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
 
     /// <summary>
     /// Forgets what is held in memory for a lambda, so the next connection
-    /// reads what is stored - after a switch, or a new tier.
+    /// reads what is stored - after it was switched.
     /// </summary>
     public void Invalidate(long lambdaId) => _generations.AddOrUpdate(lambdaId, 1, (_, was) => was + 1);
 
@@ -267,26 +260,8 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
     /// Never below nothing. A database already larger than this stays as it
     /// is and is read as before; only what would make it grow is refused.
     /// </remarks>
-    public async ValueTask<long> RoomOfAsync(long lambdaId, long? featureId, LambdaTier tier, CancellationToken cancellation = default)
-        => Math.Max(0, limits.PolicyOf(tier).MaxDataBytes - await workspaces.SizeOfAsync(lambdaId, featureId, cancellation));
-
-    /// <summary>
-    /// What the room of the data of a lambda is read with, its database and
-    /// its workspace together - asked on every write to its workspace.
-    /// </summary>
-    /// <remarks>
-    /// Read through the tier the lambda has now rather than compiled in, so a
-    /// lambda moved to another tier, or one whose tier the operator gives more
-    /// room, keeps running as it is and writes into the new room from the next
-    /// write on. The tier is the one the connections read (see
-    /// <see cref="Invalidate"/>), held in memory.
-    /// </remarks>
-    public Func<CancellationToken, ValueTask<long>> DataRoomFor(long lambdaId, long? featureId)
-    {
-        var scope = new DataScope(lambdaId, featureId);
-
-        return async _ => limits.PolicyOf((await CurrentAsync(scope)).Tier).MaxDataBytes;
-    }
+    public async ValueTask<long> RoomOfAsync(long lambdaId, long? featureId, CancellationToken cancellation = default)
+        => Math.Max(0, await allowance.BytesOfAsync(lambdaId, cancellation) - await workspaces.SizeOfAsync(lambdaId, featureId, cancellation));
 
     /// <summary>
     /// Writes the database of a lambda into a SQLite file of its own, whole -
@@ -302,7 +277,7 @@ public sealed class DatabaseVault(IDbContextFactory<LambdaDbContext> databases, 
 
     #endregion
 
-    /// <param name="Tier">The tier of its lambda, which decides how large it may grow</param>
-    private sealed record Snapshot(long Generation, bool Enabled, LambdaTier Tier);
+    /// <param name="Enabled">Whether its owner switched the database on</param>
+    private sealed record Snapshot(long Generation, bool Enabled);
 
 }

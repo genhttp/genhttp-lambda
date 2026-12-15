@@ -8,6 +8,7 @@ using GenHTTP.Lambda.Services.Analytics;
 using GenHTTP.Lambda.Services.Background;
 using GenHTTP.Lambda.Services.Blocking;
 using GenHTTP.Lambda.Services.Branding;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Guide;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Deployment;
@@ -105,7 +106,8 @@ public sealed class LambdaPlatform : IAsyncDisposable
 
     #region Initialization
 
-    internal LambdaPlatform(LambdaOptions options, ILoggerFactory loggers, LogService log, RunLog? runs, LambdaRuntime runtime, PlatformIntegrations integrations)
+    internal LambdaPlatform(LambdaOptions options, ILoggerFactory loggers, LogService log, RunLog? runs, LambdaRuntime runtime, PlatformIntegrations integrations,
+                            CapabilityHosting capabilities)
     {
         Options = options;
         Loggers = loggers;
@@ -114,7 +116,7 @@ public sealed class LambdaPlatform : IAsyncDisposable
         OwnsProcess = runs != null;
         Integrations = integrations;
 
-        Services = BuildServices(options, loggers, log, runs, runtime, integrations);
+        Services = BuildServices(options, loggers, log, runs, runtime, integrations, capabilities);
 
         // what is printed to the console goes into this platform's log from
         // here on, until it is disposed of with the services - where there is
@@ -139,6 +141,15 @@ public sealed class LambdaPlatform : IAsyncDisposable
         // the limits every check reads, and before the first request, which
         // is asked about against them, the domains and the blocked addresses
         await Services.GetRequiredService<LimitsService>().LoadAsync(cancellation);
+
+        // the capabilities, built and checked before anything is compiled:
+        // one the host got wrong stops the platform rather than its lambdas
+        var capabilities = Services.GetRequiredService<CapabilityRegistry>();
+
+        logger.LogInformation("Installed capabilities {Capabilities}", string.Join(", ", capabilities.Installed.Select(c => c.Id)));
+
+        // what each tier allows of them, which every lambda resolved asks
+        await Services.GetRequiredService<CapabilityRules>().LoadAsync(cancellation);
 
         await Services.GetRequiredService<DomainRegistry>().ReloadAsync();
 
@@ -185,11 +196,16 @@ public sealed class LambdaPlatform : IAsyncDisposable
     /// </summary>
     public static LambdaPlatformBuilder Create() => new();
 
-    private static ServiceProvider BuildServices(LambdaOptions options, ILoggerFactory loggers, LogService log, RunLog? runs, LambdaRuntime runtime, PlatformIntegrations integrations)
+    private static ServiceProvider BuildServices(LambdaOptions options, ILoggerFactory loggers, LogService log, RunLog? runs, LambdaRuntime runtime, PlatformIntegrations integrations,
+                                                 CapabilityHosting capabilities)
     {
         var services = new ServiceCollection();
 
         services.AddSingleton(options);
+
+        // what the host added to the platform's own capabilities, built by
+        // the registry with what the host handed it
+        services.AddSingleton(capabilities);
 
         /*
          * What the data is kept in, built before the container from what the
@@ -265,6 +281,7 @@ public sealed class LambdaPlatform : IAsyncDisposable
         services.AddRecords(integrations.Database)
                 .AddHosting()
                 .AddData()
+                .AddCapabilities()
                 .AddLambdas()
                 .AddFeatures()
                 .AddPublishing()

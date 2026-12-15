@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { absoluteAddress } from '@genhttp-lambda/kit/address';
-import { isActive, isDemo } from '@genhttp-lambda/kit/api';
-import { IconAlert, IconExternal, IconGlobe, IconKey, IconMail, IconPlay, IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { isActive, isDemo, type LambdaCapability } from '@genhttp-lambda/kit/api';
+import { IconAlert, IconExternal, IconKey, IconMail, IconPlay, IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { useInstallation } from '@genhttp-lambda/kit/installation';
 import { useEditorT } from '../i18n';
 import { useControl, type Control } from './context';
-import { AskForServices } from './ConnectivityTab';
+import { AskDialog } from './capabilities/AskDialog';
+import { CapabilityIcon, askable, useCapabilityWords } from './capabilities/words';
 import { CopyButton } from '@genhttp-lambda/kit/ui/copy';
 import { count, span } from '@genhttp-lambda/kit/ui/format';
 import { Names } from './SecretsPanel';
@@ -60,7 +61,7 @@ export function SimpleOverview() {
 
         {!demo && <NeedsKey control={control} />}
 
-        {!demo && <NeedsServices control={control} />}
+        {!demo && <NeedsPermission control={control} />}
 
         {problems && !demo && <Problems control={control} />}
 
@@ -114,9 +115,9 @@ function Status({ control }: { control: Control }) {
   // it saved last may be something it is still fixing, and it puts online
   // what it finishes
   const pending = live && latest != null && latest !== lambda.activeVersion && !isActive(control.agent.state?.job) && !isDemo(lambda.tier) && !lambda.blocked
-    // nor while what it saved uses other services it may not: putting it
-    // online would only be refused, and the tile below says what it waits for
-    && !(summary?.connects && !lambda.connectivity.allowed);
+    // nor while what it saved uses what it may not: putting it online would
+    // only be refused, and the tile below says what it waits for
+    && !(summary?.capabilities ?? []).some((c) => c.uses && !(c.state === 'Active' || c.state === 'Available'));
 
   const since = summary?.activation ? span(summary.activation.seconds, t.shared) : null;
 
@@ -234,26 +235,37 @@ function NeedsKey({ control }: { control: Control }) {
 }
 
 /**
- * That the app uses other services on the internet - an API the agent wrote
- * it to call - which apps here may only do once the operator of the site
- * allows it: asking for that, waiting for it, or reading why not.
+ * That the app uses something it needs the site operator's permission for -
+ * other services on the internet, say, an API the agent wrote it to call:
+ * asking for it, waiting for it, or reading why not. A tile for each.
  *
- * Only while there is something to ask, to wait for or to read. An app that
- * may use them says nothing about it here: there is nothing to do.
+ * Only while there is something to ask, to wait for or to read. What the app
+ * may use says nothing here: there is nothing to do.
  */
-function NeedsServices({ control }: { control: Control }) {
-  const said = useEditorT().simple;
-  const [asking, setAsking] = useState(false);
+function NeedsPermission({ control }: { control: Control }) {
+  const [asking, setAsking] = useState<LambdaCapability | null>(null);
 
-  const connectivity = control.lambda.connectivity;
-  const connects = control.summary?.connects ?? false;
+  const needed = (control.summary?.capabilities ?? [])
+    .filter((c) => c.state === 'Pending' || (c.state === 'Denied' && c.status === 'Declined') || (c.uses === true && askable(c)));
 
-  if (connectivity.allowed || (!connects && connectivity.status !== 'Requested' && connectivity.status !== 'Declined')) {
+  if (needed.length === 0) {
     return null;
   }
 
-  const waiting = connectivity.status === 'Requested';
-  const declined = connectivity.status === 'Declined';
+  return (
+    <>
+      {needed.map((c) => <Needed key={c.id} capability={c} onAsk={() => setAsking(c)} />)}
+      <AskDialog capability={asking} open={asking !== null} onClose={() => setAsking(null)} />
+    </>
+  );
+}
+
+function Needed({ capability, onAsk }: { capability: LambdaCapability; onAsk: () => void }) {
+  const said = useEditorT().capabilities.simple;
+  const name = useCapabilityWords()(capability, true).name;
+
+  const waiting = capability.state === 'Pending';
+  const declined = capability.state === 'Denied';
 
   return (
     <section className={`flex flex-wrap items-start gap-x-4 gap-y-3 border px-5 py-4 ${
@@ -262,33 +274,29 @@ function NeedsServices({ control }: { control: Control }) {
       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
         declined ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
       }`}>
-        <IconGlobe className="h-[18px] w-[18px]" />
+        <CapabilityIcon id={capability.id} className="h-[18px] w-[18px]" />
       </span>
       <div className="min-w-0 flex-1">
-        <h2 className="text-sm font-medium">
-          {waiting ? said.servicesWaiting : declined ? said.servicesDeclined : said.servicesTitle}
-        </h2>
+        <h2 className="text-sm font-medium">{name}</h2>
         <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-400">
-          {waiting ? said.servicesWaitingText : declined ? said.servicesDeclinedText : said.servicesText}
+          {waiting ? said.needsWaitingText : declined ? said.needsDeclinedText : said.needsText}
         </p>
-        {waiting && connectivity.purpose && (
+        {waiting && capability.purpose && (
           <p className="mt-2 whitespace-pre-line break-words text-[13px]">
-            <span className="text-slate-500">{said.servicesYouSaid}: </span>{connectivity.purpose}
+            <span className="text-slate-500">{said.youSaid}: </span>{capability.purpose}
           </p>
         )}
-        {declined && connectivity.note && (
+        {declined && capability.note && (
           <p className="mt-2 whitespace-pre-line break-words text-[13px]">
-            <span className="text-slate-500">{said.servicesTheySaid}: </span>{connectivity.note}
+            <span className="text-slate-500">{said.theySaid}: </span>{capability.note}
           </p>
         )}
       </div>
-      {!waiting && (
-        <button type="button" onClick={() => setAsking(true)} className="btn-primary !px-4 !py-1.5 text-[13px]">
-          {declined ? said.servicesAskAgain : said.servicesAsk}
+      {askable(capability) && (
+        <button type="button" onClick={onAsk} className="btn-primary !px-4 !py-1.5 text-[13px]">
+          {declined ? said.askAgain : said.ask}
         </button>
       )}
-
-      <AskForServices open={asking} onClose={() => setAsking(false)} />
     </section>
   );
 }

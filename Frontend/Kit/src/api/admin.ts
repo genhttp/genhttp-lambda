@@ -10,26 +10,79 @@ import type { RunFile } from './agent';
 import type { LambdaActivity, LambdaTraffic } from './analytics';
 import type { AdminBranding, BrandPreview, SharedFile, SharedFiles } from './branding';
 import type { Feature } from './features';
-import type { Activation, Connectivity, DeploymentResult, Lambda, LambdaSummary, VersionContent, VersionInfo } from './lambdas';
+import type { CapabilityRule, CapabilityStatus, LambdaCapability } from './capabilities';
+import type { Activation, DeploymentResult, Lambda, LambdaSummary, VersionContent, VersionInfo } from './lambdas';
 import type { ShowcaseEntry } from './showcase';
 import type { SourceSettings } from './sources';
 
-/** A lambda whose connectivity the operator decides, as the panel lists it. */
-export interface ConnectivityEntry {
+/** How many lambdas have a capability, the demos left out. */
+export interface CapabilityCount {
+  /** May use it, by their tier's rule or the operator's decision. */
+  granted: number;
+  /** Of those, have it: switched on, for one that keeps data. */
+  active: number;
+  /** Keep data of it switched on although they may no longer use it. */
+  kept: number;
+  pending: number;
+  declined: number;
+}
+
+/** A capability as the operator sets it up: what each tier allows of it, and how many lambdas have it. */
+export interface AdminCapability {
+  id: string;
+  name: string;
+  summary: string;
+  requestHint?: string | null;
+  builtIn: boolean;
+  stateful: boolean;
+  enabledByDefault?: boolean | null;
+  /** By tier: Sandbox, Production, System, Demo. */
+  rules: Record<string, CapabilityRule>;
+  /** The tiers whose lambdas have an owner who could ask: the only ones where its rule may be Ask. */
+  askable: string[];
+  /** Whether the operator saved its rules. */
+  saved: boolean;
+  /** Whether some tier allows it or lets its lambdas ask; one no tier offers is disabled. */
+  offered: boolean;
+  counted?: CapabilityCount | null;
+}
+
+/** A lambda's request for a capability, or what the operator decided about one. */
+export interface AdminCapabilityRequest {
   publicKey: string;
   tier: string;
   activeVersion?: number | null;
   blocked?: string | null;
-  connectivity: Connectivity;
-  /** Whether the code online, or the newest, connects to other servers, as far as what is written tells. */
-  connects: boolean;
+  capability: string;
+  name: string;
+  /** Whether it keeps data, which allowing it may give room to. */
+  stateful: boolean;
+  status: CapabilityStatus;
+  /** Whether the lambda may use it now. */
+  granted: boolean;
+  /** What its tier allows of it while nothing was decided. */
+  rule: CapabilityRule;
+  changed?: string | null;
+  /** What the owner said it is for, asking - absent where the operator decided without being asked. */
+  purpose?: string | null;
+  note?: string | null;
+  /** Whether the code online, or the newest, uses it, as far as what is written tells. */
+  uses: boolean;
 }
 
-export interface ConnectivityListing {
+export interface AdminCapabilityRequests {
   /** Waiting for a decision, the longest waiting first. */
-  requested: ConnectivityEntry[];
-  /** Allowed by the operator, the most recently allowed first. */
-  allowed: ConnectivityEntry[];
+  requested: AdminCapabilityRequest[];
+  /** What was decided, the newest first. */
+  decided: AdminCapabilityRequest[];
+}
+
+/** What the operator decides about one lambda's capability. */
+export interface CapabilityDecision {
+  allow: boolean;
+  note?: string | null;
+  /** Allowing, the room its data may take from now on, in bytes. */
+  dataBytes?: number | null;
 }
 
 export interface LambdaOverview {
@@ -53,8 +106,8 @@ export interface LambdaOverview {
   domainServed: boolean;
   /** Since when it is blocked; absent while it is not. */
   blocked?: string;
-  /** Whether it may connect to other servers, and where its request stands. */
-  connectivity?: Connectivity | null;
+  /** The capabilities keeping no data it may use, and those it asked for. */
+  capabilities?: { granted: string[]; requested: string[] } | null;
   /** Which of the platform's features it uses. */
   uses?: AdminLambdaUses | null;
   /** When it was last visited, as the platform writes it down - at most hourly. */
@@ -90,8 +143,8 @@ export interface AdminLambdaDetail {
   editorAddresses: EditorAddress[];
   /** The address the panel asks from, as a block would cover it; absent on one of the installation's own networks. */
   you?: string | null;
-  /** Whether the code online, or the newest, connects to other servers, as far as what is written tells. */
-  connects: boolean;
+  /** Where each capability stands for it, and whether the code online, or the newest, uses it. */
+  capabilities?: LambdaCapability[] | null;
   /** The owner's overview of it, as the editor shows it. */
   summary?: LambdaSummary | null;
   uses?: AdminLambdaUses | null;
@@ -136,8 +189,11 @@ export interface AdminCensus {
     domain: number;
     drafts: number;
     connects: number;
+    /** Wait for a decision on a capability - any. */
     requested: number;
   };
+  /** How many have each capability, the platform's own first. */
+  capabilities?: (CapabilityCount & { id: string; name: string; builtIn: boolean; stateful: boolean })[] | null;
   simple: number;
   full: number;
   versions: number;
@@ -169,8 +225,9 @@ export interface AdminDisk {
 export interface AdminOverview {
   lambdas: AdminCensus;
   attention: {
-    connectivityWaiting: number;
-    connectivityWaitingSince?: string | null;
+    /** Requests for capabilities that wait for a decision, and since when the oldest does. */
+    requestsWaiting: number;
+    requestsWaitingSince?: string | null;
     addressBlocks: number;
     youAreBlocked: boolean;
     usageReports: boolean;
@@ -506,8 +563,6 @@ export interface TierLimits {
   dataBytes: number;
   /** How many days of its analytics its owner is shown, of the year that is kept. */
   analyticsDays: number;
-  /** Whether it connects to other servers while the operator decided nothing about a lambda. */
-  connectivity: boolean;
   /** What the pages call the tier, as written in every language; empty for its own name. */
   label?: string | null;
 }
@@ -598,11 +653,24 @@ export const adminCalls = {
       request<AdminLambdaDetail>(`/admin/lambdas/${encodeURIComponent(publicKey)}/block`,
         withToken(token, { method: 'DELETE' })),
 
-    connectivity: (token: string) => request<ConnectivityListing>('/admin/connectivity', withToken(token)),
+    capabilities: (token: string) => request<AdminCapability[]>('/admin/capabilities', withToken(token)),
 
-    decideConnectivity: (token: string, publicKey: string, allow: boolean, note: string) =>
-      request<AdminLambdaDetail>(`/admin/lambdas/${encodeURIComponent(publicKey)}/connectivity`,
-        withToken(token, { method: 'PUT', body: JSON.stringify({ allow, note: note.trim() || null }) })),
+    /** Sets what tiers allow of a capability; a tier left out keeps its rule. */
+    saveCapabilityRules: (token: string, id: string, rules: Record<string, CapabilityRule>) =>
+      request<AdminCapability>(`/admin/capabilities/${encodeURIComponent(id)}`,
+        withToken(token, { method: 'PUT', body: JSON.stringify({ rules }) })),
+
+    capabilityRequests: (token: string, capability?: string | null) =>
+      request<AdminCapabilityRequests>(`/admin/capabilities/requests${capability ? `?capability=${encodeURIComponent(capability)}` : ''}`, withToken(token)),
+
+    decideCapability: (token: string, publicKey: string, id: string, decision: CapabilityDecision) =>
+      request<AdminLambdaDetail>(`/admin/lambdas/${encodeURIComponent(publicKey)}/capabilities/${encodeURIComponent(id)}`,
+        withToken(token, { method: 'PUT', body: JSON.stringify({ ...decision, note: decision.note?.trim() || null }) })),
+
+    /** Gives a lambda's data other room than its tier does; null gives it its tier's again. */
+    changeDataLimit: (token: string, publicKey: string, bytes: number | null) =>
+      request<AdminLambdaDetail>(`/admin/lambdas/${encodeURIComponent(publicKey)}/data-limit`,
+        withToken(token, { method: 'PUT', body: JSON.stringify({ bytes }) })),
 
     blocks: (token: string) => request<AddressBlockListing>('/admin/blocks', withToken(token)),
 

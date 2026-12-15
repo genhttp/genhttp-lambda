@@ -83,7 +83,7 @@ export function DashboardSection({ access }: { access: Access }) {
                   </Link>
                   {lambda.blocked ? <BlockedBadge /> : <StatusBadge version={lambda.activeVersion} />}
                   <TierBadge tier={lambda.tier} label={lambda.tierLabel} />
-                  <UseMarks uses={lambda.uses} connectivity={lambda.connectivity} />
+                  <UseMarks uses={lambda.uses} capabilities={lambda.capabilities} />
                   <span className="ml-auto text-slate-500"><Ago at={lambda.created} /></span>
                 </li>
               ))}
@@ -214,11 +214,11 @@ function needs(overview: AdminOverview, storage: AdminStorage | null): ReactNode
     );
   }
 
-  if (attention.connectivityWaiting > 0) {
+  if (attention.requestsWaiting > 0) {
     wanted.push(
-      <Notice key="connectivity" tone="wanted" title={`${plural(attention.connectivityWaiting, 'lambda requests', 'lambdas request')} outbound connectivity`} to="/admin/connectivity" action="Review">
-        {attention.connectivityWaitingSince && <>Oldest request waiting {since(attention.connectivityWaitingSince)}. </>}
-        Code making outbound connections won’t compile until approved.
+      <Notice key="requests" tone="wanted" title={`${plural(attention.requestsWaiting, 'request for a capability waits', 'requests for capabilities wait')} for your decision`} to="/admin/requests" action="Review">
+        {attention.requestsWaitingSince && <>Oldest waiting {since(attention.requestsWaitingSince)}. </>}
+        Code using what it asks for won’t compile until approved.
       </Notice>,
     );
   }

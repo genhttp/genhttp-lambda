@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Data;
@@ -32,7 +34,7 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// is its public key, announced - and whose tier nobody else may set.
 /// </remarks>
 public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning versions, IDbContextFactory<LambdaDbContext> databases, ISecretVault secrets, IDatabaseVault stores,
-                               IPreparationLane lane, ILogger<DemoSeeder> logger)
+                               ICapabilityRules capabilities, IPreparationLane lane, ILogger<DemoSeeder> logger)
 {
 
     /// <summary>
@@ -222,13 +224,14 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
     /// each a random value made here and never seen by anybody.
     /// </summary>
     /// <remarks>
-    /// Written past the tier on purpose, like the rest of the seeding: nobody
-    /// else may change a demo. A secret that is there already is kept, so
-    /// what the demo sealed with it stays readable across restarts.
+    /// Written past what the tier would let anybody else change, like the
+    /// rest of the seeding: nobody else may change a demo. Not past what the
+    /// operator allows the demos, though. A secret that is there already is
+    /// kept, so what the demo sealed with it stays readable across restarts.
     /// </remarks>
     private async ValueTask ProvideSecretsAsync(LambdaDemo demo, CancellationToken cancellation)
     {
-        if (demo.Secrets is not { Count: > 0 } wanted)
+        if (demo.Secrets is not { Count: > 0 } wanted || !Allowed(demo, DataKinds.SecretsId))
         {
             return;
         }
@@ -237,15 +240,15 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
 
         var id = await database.Lambdas.Where(l => l.PublicKey == demo.Key).Select(l => l.Id).FirstAsync(cancellation);
 
-        var store = await database.DataStores.FirstOrDefaultAsync(s => s.LambdaId == id && s.Kind == DataKinds.SecretsId, cancellation);
+        var store = await database.CapabilityActivations.FirstOrDefaultAsync(s => s.LambdaId == id && s.Capability == DataKinds.SecretsId, cancellation);
 
         if (store == null)
         {
-            database.DataStores.Add(new DataStoreEntity { LambdaId = id, Kind = DataKinds.SecretsId, Enabled = true, Changed = DateTime.UtcNow });
+            database.CapabilityActivations.Add(new CapabilityActivationEntity { LambdaId = id, Capability = DataKinds.SecretsId, Active = true, Changed = DateTime.UtcNow });
         }
-        else if (!store.Enabled)
+        else if (!store.Active)
         {
-            store.Enabled = true;
+            store.Active = true;
             store.Changed = DateTime.UtcNow;
         }
 
@@ -268,12 +271,13 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
     /// the first start, or a demo that kept its records elsewhere before.
     /// </summary>
     /// <remarks>
-    /// Past the tier like the secrets. What a demo's visitors wrote into its
-    /// database stays across restarts and new versions; its code migrates it.
+    /// Like the secrets, as far as the operator allows the demos a database.
+    /// What a demo's visitors wrote into its database stays across restarts
+    /// and new versions; its code migrates it.
     /// </remarks>
     private async ValueTask ProvideDatabaseAsync(LambdaDemo demo, CancellationToken cancellation)
     {
-        if (!demo.Database)
+        if (!demo.Database || !Allowed(demo, DataKinds.DatabaseId))
         {
             return;
         }
@@ -282,9 +286,9 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
 
         var id = await database.Lambdas.Where(l => l.PublicKey == demo.Key).Select(l => l.Id).FirstAsync(cancellation);
 
-        var store = await database.DataStores.FirstOrDefaultAsync(s => s.LambdaId == id && s.Kind == DataKinds.DatabaseId, cancellation);
+        var store = await database.CapabilityActivations.FirstOrDefaultAsync(s => s.LambdaId == id && s.Capability == DataKinds.DatabaseId, cancellation);
 
-        if (store is { Enabled: true } && await stores.ExistsAsync(id, cancellation))
+        if (store is { Active: true } && await stores.ExistsAsync(id, cancellation))
         {
             return;
         }
@@ -293,11 +297,11 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
 
         if (store == null)
         {
-            database.DataStores.Add(new DataStoreEntity { LambdaId = id, Kind = DataKinds.DatabaseId, Enabled = true, Changed = DateTime.UtcNow });
+            database.CapabilityActivations.Add(new CapabilityActivationEntity { LambdaId = id, Capability = DataKinds.DatabaseId, Active = true, Changed = DateTime.UtcNow });
         }
         else
         {
-            store.Enabled = true;
+            store.Active = true;
             store.Changed = DateTime.UtcNow;
         }
 
@@ -307,6 +311,26 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
         stores.Invalidate(id);
 
         logger.LogInformation("Created database of demo {Demo}", demo.Id);
+    }
+
+    /// <summary>
+    /// Whether the operator allows the demos a capability one of them keeps
+    /// its data in - and if not, says that it will not run.
+    /// </summary>
+    /// <remarks>
+    /// Its code is still seeded and served: what it was refused is what its
+    /// build says, as for any lambda.
+    /// </remarks>
+    private bool Allowed(LambdaDemo demo, string capability)
+    {
+        if (capabilities.Grants(capability, LambdaTier.Demo, null))
+        {
+            return true;
+        }
+
+        logger.LogWarning("Demo {Demo} keeps its data in capability {Capability}, which the demos may not use here: it will not run", demo.Id, capability);
+
+        return false;
     }
 
     /// <summary>

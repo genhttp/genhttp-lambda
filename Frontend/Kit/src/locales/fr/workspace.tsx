@@ -135,6 +135,12 @@ export const workspace: KitMessages['workspace'] = {
     answerBelow: 'Répondez ci-dessous et l’agent reprendra à partir de là.',
     waitsFor: {
       connectivity: 'En attente de l’autorisation de l’opérateur du site pour utiliser d’autres services.',
+      capability: (name) => `En attente de l’autorisation de l’opérateur du site pour accéder à ${name}.`,
+      names: {
+        database: 'les entrées',
+        workspace: 'les fichiers enregistrés',
+        secrets: 'les clés et mots de passe',
+      },
       keys: (names) => `En attente que vous saisissiez ${names.join(', ')}.`,
     },
     goOn: 'Continuer',
@@ -146,6 +152,7 @@ export const workspace: KitMessages['workspace'] = {
       workspace: 'Enregistrement de fichiers activé',
       source: 'Code publié',
       connectivity: 'Autorisation demandée pour utiliser d’autres services',
+      requested: (name) => `Accès demandé à ${name}`,
       discarded: 'Brouillon abandonné',
       showcase: 'Ajoutée à la vitrine',
       view: 'Vue de l’éditeur mise à jour',

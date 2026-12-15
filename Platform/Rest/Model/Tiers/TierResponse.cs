@@ -14,8 +14,6 @@ public sealed record TierResponse(
     long DataBytes,
     [Summary("How many days of its analytics its owner is shown, of the year that is kept")]
     int AnalyticsDays,
-    [Summary("Whether a lambda in it may connect to other servers while the operator decided nothing about it")]
-    bool Connectivity,
     [Summary("Whether a lambda in it may answer at a domain of its own")]
     bool OwnDomain,
     [Summary("Whether a lambda in it is taken offline once nobody visits or edits it, and deleted later; otherwise it is kept")]

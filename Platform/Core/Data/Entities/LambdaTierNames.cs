@@ -1,3 +1,5 @@
+using GenHTTP.Lambda.Api;
+
 namespace GenHTTP.Lambda.Data.Entities;
 
 /// <summary>

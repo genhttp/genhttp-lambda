@@ -1,5 +1,8 @@
 using System.Net;
 
+using GenHTTP.Lambda.Services.Capabilities;
+using GenHTTP.Lambda.Api.Capabilities;
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
@@ -54,7 +57,7 @@ public sealed class TierTests
         Assert.AreEqual(7, sandbox.AnalyticsDays);
         Assert.IsTrue(sandbox.ExpiresWhenUnused, "for trying something: it goes when nobody uses it");
         Assert.IsFalse(sandbox.OwnDomain);
-        Assert.IsFalse(sandbox.Connectivity);
+        Assert.AreEqual(CapabilityRule.Ask, fixture.Rules.RuleOf(CapabilityIds.Connectivity, LambdaTier.Sandbox), "a sandbox asks to connect");
         Assert.IsTrue(sandbox.Blockable);
         Assert.IsFalse(sandbox.WarmedUp, "compiled on its first request");
 
@@ -65,7 +68,7 @@ public sealed class TierTests
         Assert.AreEqual(365, production.AnalyticsDays);
         Assert.IsFalse(production.ExpiresWhenUnused, "an app people use is kept");
         Assert.IsTrue(production.OwnDomain);
-        Assert.IsTrue(production.Connectivity, "as the premium tier did");
+        Assert.AreEqual(CapabilityRule.Allow, fixture.Rules.RuleOf(CapabilityIds.Connectivity, LambdaTier.Production), "connects, as the premium tier did");
         Assert.IsTrue(production.Showcased);
         Assert.IsTrue(production.WarmedUp, "compiled as the server starts");
 
@@ -86,7 +89,7 @@ public sealed class TierTests
         Assert.IsTrue(demo.ReadOnly);
         Assert.IsFalse(demo.WarmedUp, "the seeder compiles what changed, the rest waits for its first request");
         Assert.IsFalse(demo.Assignable);
-        Assert.IsFalse(demo.Connectivity, "a demo never connects");
+        Assert.AreEqual(CapabilityRule.Deny, fixture.Rules.RuleOf(CapabilityIds.Connectivity, LambdaTier.Demo), "a demo never connects");
         Assert.AreEqual(sandbox.MaxVersionBytes, demo.MaxVersionBytes, "and is held to what anybody's lambda may have");
 
         Assert.AreEqual(LambdaTier.Production, fixture.Limits.Above(LambdaTier.Sandbox)!.Tier);
@@ -100,7 +103,7 @@ public sealed class TierTests
     {
         await using var fixture = await LambdaFixture.CreateAsync(o => o with
         {
-            Sandbox = o.Sandbox with { BuildBytes = 2048, Connectivity = true, Label = "Trying" },
+            Sandbox = o.Sandbox with { BuildBytes = 2048, Label = "Trying" },
             Production = o.Production with { BuildBytes = 1024 }
         });
 
@@ -109,7 +112,6 @@ public sealed class TierTests
         var lambda = await fixture.CreateLambdaAsync();
 
         Assert.AreEqual("Trying", lambda.TierPolicy.Label);
-        Assert.IsTrue(lambda.Connectivity!.Allowed, "a sandbox that connects by default here");
 
         using var refused = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{lambda.PrivateKey}/versions", new VersionRequest(Coding(3000)));
 
@@ -307,7 +309,7 @@ public sealed class TierTests
 
         await fixture.ChangeTierAsync(lambda.PrivateKey, LambdaTier.Production);
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }

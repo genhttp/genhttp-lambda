@@ -21,12 +21,14 @@ interface Sorting {
 const NEWEST: Sorting = { order: null, descending: true };
 
 /** The rows of one table, a page at a time, with its columns and a way to open a row whole. */
-export function TableView({ control, table, simple, editable, refresh, picker, tools }: {
+export function TableView({ control, table, simple, editable, kept, refresh, picker, tools }: {
   control: Control;
   table: DatabaseTable;
   simple: boolean;
   /** Whether its owner may change the lambda's records, which a demo's they may not. */
   editable: boolean;
+  /** Whether the lambda only keeps the database from before: its rows are deleted, never changed. */
+  kept: boolean;
   /** Counts the reasons to read again. */
   refresh: number;
   /** Where another table is picked, which names this one. */
@@ -218,6 +220,7 @@ export function TableView({ control, table, simple, editable, refresh, picker, t
           // a row of a table is found by its key; a view and the history of
           // the migrations are not the owner's to change
           editable={editable && table.kind === 'table' && !table.migrations && columns.some((column) => column.primaryKey)}
+          kept={kept}
           onChanged={() => setChanges((was) => was + 1)}
           onClose={() => setOpen(null)}
         />

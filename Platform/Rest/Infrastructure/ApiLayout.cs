@@ -42,6 +42,7 @@ public static class ApiLayout
                             .Add(Resource<VersionResource>(services, mode))
                             .Add(Resource<DeploymentResource>(services, mode))
                             .Add(Resource<FileResource>(services, mode))
+                            .Add(Resource<CapabilityResource>(services, mode))
                             .Add(Resource<DataResource>(services, mode))
                             .Add(Resource<SecretResource>(services, mode))
                             .Add(Resource<DatabaseResource>(services, mode))
@@ -53,7 +54,6 @@ public static class ApiLayout
                             .Add(Resource<LambdaSourceResource>(services, mode))
                             .Add(Resource<LambdaAnalyticsResource>(services, mode))
                             .Add(Resource<LambdaDomainResource>(services, mode))
-                            .Add(Resource<LambdaConnectivityResource>(services, mode))
                             .Add(Resource<LambdaAgentResource>(services, mode))
                             .AddScalar(title: "GenHTTP Lambda API")
                             .Add(ApiDocumentation.Create())
@@ -89,7 +89,7 @@ public static class ApiLayout
             admin.Add(Resource<AdminLambdaResource>(services, mode).Add(AdminAuthentication.Create(options)))
                  .Add(Resource<AdminOverviewResource>(services, mode).Add(AdminAuthentication.Create(options)))
                  .Add(Resource<AdminBlockingResource>(services, mode).Add(AdminAuthentication.Create(options)))
-                 .Add(Resource<AdminConnectivityResource>(services, mode).Add(AdminAuthentication.Create(options)))
+                 .Add(Resource<AdminCapabilityResource>(services, mode).Add(AdminAuthentication.Create(options)))
                  .Add(Resource<AdminSettingsResource>(services, mode).Add(AdminAuthentication.Create(options)));
 
             version.Add("admin", admin)

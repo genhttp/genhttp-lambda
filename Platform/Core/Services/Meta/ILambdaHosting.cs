@@ -1,3 +1,4 @@
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Meta.Model;
 
@@ -34,5 +35,17 @@ public interface ILambdaHosting
     /// Moves the lambda to another tier. Only ever done by an administrator.
     /// </summary>
     ValueTask<LambdaInfo> ChangeTierAsync(string privateKey, LambdaTier tier, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// Gives the lambda's data - its database and its workspace together -
+    /// other room than its tier does, or, with nothing, the tier's again.
+    /// Only ever done by an administrator.
+    /// </summary>
+    /// <remarks>
+    /// Holds from the next connection and the next write on. Less room than
+    /// the data takes deletes nothing: what is there stays and can be read,
+    /// and only what is written next is held to it.
+    /// </remarks>
+    ValueTask<LambdaInfo> ChangeDataLimitAsync(string privateKey, long? bytes, CancellationToken cancellation = default);
 
 }

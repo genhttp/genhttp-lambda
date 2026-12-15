@@ -25,8 +25,6 @@ interface Limit {
   note: string;
   unit: string;
   bytes?: boolean;
-  /** A yes or a no rather than a number. */
-  flag?: boolean;
   /** Words rather than a number, which may be left empty. */
   text?: boolean;
 }
@@ -38,11 +36,9 @@ const TIER: (Limit & { key: keyof TierLimits })[] = [
   { key: 'buildBytes', title: 'Version size', unit: 'MB', bytes: true,
     note: 'Combined size limit per version for code (C#, docs, tests) and resources. Also bounds Roslyn compilation work.' },
   { key: 'dataBytes', title: 'Runtime data', unit: 'MB', bytes: true,
-    note: 'Combined storage quota for a lambda’s database and workspace. Enforced on new writes without deleting existing data.' },
+    note: 'Combined storage quota for a lambda’s database and workspace, shared by every capability that keeps data. Enforced on new writes without deleting existing data. A lambda can be given its own allowance on its page, or when approving a request.' },
   { key: 'analyticsDays', title: 'Analytics window', unit: 'days',
     note: 'Maximum analytics history visible to owners (up to 365 days). Full 12-month data is always stored, so upgrading a tier immediately reveals older history.' },
-  { key: 'connectivity', title: 'Outbound connectivity by default', unit: '', flag: true,
-    note: 'Whether lambdas in this tier can make outbound connections without explicit approval. Per-lambda decisions in Connectivity take precedence.' },
 ];
 
 /** Only the sandbox's: production and system lambdas are kept online and kept. */
@@ -86,7 +82,7 @@ function toDraft(limits: AdminLimits): Draft {
     for (const limit of TIER) {
       const value = limits[tier][limit.key];
 
-      draft[`${tier}.${limit.key}`] = limit.flag ? String(value === true) : limit.text ? String(value ?? '') : show(value as number, limit.bytes);
+      draft[`${tier}.${limit.key}`] = limit.text ? String(value ?? '') : show(value as number, limit.bytes);
     }
   }
 
@@ -114,7 +110,7 @@ function parse(text: string, bytes?: boolean): number | null {
 
 /** Whether a field holds what the server takes for it. */
 const valid = (limit: Limit, text: string) =>
-  limit.flag ? true : limit.text ? text.trim().length <= 24 : parse(text, limit.bytes) !== null;
+  limit.text ? text.trim().length <= 24 : parse(text, limit.bytes) !== null;
 
 function fromDraft(draft: Draft): AdminLimits | null {
   const read = (key: string, bytes?: boolean) => parse(draft[key] ?? '', bytes);
@@ -128,7 +124,6 @@ function fromDraft(draft: Draft): AdminLimits | null {
       buildBytes: read(`${name}.buildBytes`, true)!,
       dataBytes: read(`${name}.dataBytes`, true)!,
       analyticsDays: read(`${name}.analyticsDays`)!,
-      connectivity: value('connectivity') === 'true',
       label: value('label').trim() === '' ? null : value('label').trim(),
     };
   };
@@ -388,27 +383,6 @@ function Input({ id, label, column, limit, value, changed, valid, onChange }: {
 }) {
   const unit = limit.unit;
   const hours = unit === 'hours' ? Number(value) : NaN;
-
-  if (limit.flag) {
-    return (
-      <div className="min-w-0">
-        {column && <span className="mb-1 block text-xs text-slate-500 sm:hidden">{column}</span>}
-
-        <label className="inline-flex cursor-pointer items-center gap-2 py-1.5 text-sm">
-          <input
-            id={id}
-            type="checkbox"
-            checked={value === 'true'}
-            onChange={(event) => onChange(String(event.target.checked))}
-            aria-label={label}
-            className="h-4 w-4 accent-logo-600"
-          />
-          {value === 'true' ? 'yes' : 'no'}
-          {changed && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title="Changed, not saved yet" />}
-        </label>
-      </div>
-    );
-  }
 
   return (
     <div className="min-w-0">

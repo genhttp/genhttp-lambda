@@ -34,7 +34,7 @@ internal static class RunnerSnapshots
     private static readonly HashSet<string> Platforms =
     [
         "guide", "demos", "read", "logs", "create", "write", "check", "deploy", "upload", "delete", "list", "feature", "update",
-        "merge", "discard", "data", "records", "secrets", "connectivity", "analytics", "source"
+        "merge", "discard", "data", "records", "secrets", "connectivity", "capability", "analytics", "source"
     ];
 
     /// <summary>

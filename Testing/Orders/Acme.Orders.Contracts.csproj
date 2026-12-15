@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        The contract of a capability a host adds, as an organization ships
+        one: an assembly of its own, which the platform's tests install
+        (OrdersCapability). Referenced by them, so it is among the assemblies
+        of the process as a host's package would be - which is what the
+        platform has to keep from lambdas that may not use it.
+    -->
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>Acme.Orders</RootNamespace>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+</Project>

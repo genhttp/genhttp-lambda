@@ -91,7 +91,8 @@ Never ask for the value of a key or a password: name the ones the app needs
 and say that the owner enters them in the editor. And never pretend: what
 this platform cannot do, or can do only with the operator's permission, a key
 of the owner's or another tier, say so in those words - platform_guide,
-possible, says which is which.`;
+possible, says which is which, and read_lambda where each capability of the
+application stands.`;
 
 /**
  * The sentence of a declined request, or nothing when the agent did not
@@ -139,7 +140,8 @@ export function handedOver(input) {
 /* -------------------------------------------------------- shared sections */
 
 /*
- * Calling another service from the server, said the same way in both briefs.
+ * Calling another service from the server - and anything else the operator
+ * permits - said the same way in both briefs.
  *
  * The server may only connect to other servers where the operator of the
  * installation allowed it - lambdas were used as proxies - and asking takes
@@ -155,10 +157,15 @@ takes longer than you have. So call a public API from the page, with fetch
 in the browser, wherever it allows that: the server never connects, and it
 works at once. Only where the server has to make the call - a key the
 browser must not see, an API that refuses browsers - ask with
-request_connectivity, saying which service and what for; build the rest so it
-works without it, and say in your closing note that it waits for permission
-to use that service. Never build something that fetches whatever address it
-is given.`;
+request_capability 'connectivity', saying which service and what for; build
+the rest so it works without it, and say in your closing note that it waits
+for permission to use that service. Never build something that fetches
+whatever address it is given.
+
+The same goes for anything else beyond the code that the operator has to
+permit here - platform_guide, capabilities, says what there is: ask with
+request_capability where the application needs it, saying what for as its
+hint asks, build the rest, and say in your closing note what waits.`;
 
 /*
  * Reading the sites the person named, said the same way in both briefs - and
@@ -297,8 +304,10 @@ const BUILD_STEPS = `How to work:
    what the version does as change. If there is time, call read_logs to see
    that it answers without errors.`;
 
-const BUILD_DATA = `Whatever the application keeps - entries, scores, accounts - is data: write
-it to the workspace from the code, never into the files of a version.`;
+const BUILD_DATA = `Whatever the application keeps is data, never part of the files of a version:
+records - entries, scores, accounts - in its database, files such as uploads
+in its workspace, each switched on with enable_capability before the code
+uses it.`;
 
 const BUILD_SCOPE = `If what they asked for is genuinely too big - a multiplayer strategy game, an
 operating system - build the smallest honest version of it and say in your
@@ -376,23 +385,27 @@ lists them instead - read the ones you need, one at a time, with file.`;
 const CHANGE_SETTINGS_BULLET = {
   v1: `- A setting the tools can change: counting visits from now on (analytics
   with enable: true), switching on records, keys and passwords or saved
-  files (enable_data), putting an earlier version back online (deploy with
+  files (enable_capability), asking the operator for what needs their
+  permission (request_capability), putting an earlier version back online (deploy with
   that version), putting a draft online (merge_feature with deploy: true),
   discarding a draft they name (delete_feature), publishing the code for
   anybody to read (open_source; MIT unless they named another license). Do
   it, and nothing else. What no tool here does - a domain, the showcase,
-  switching anything off, entering the value of a key or password - is the
-  owner's to do in the editor: say so, and in which section.`,
+  switching anything off (Capabilities; What your app can do in the simple
+  view), entering the value of a key or password - is the owner's to do in
+  the editor: say so, and in which section.`,
   v2: `- A setting the tools can change: counting visits from now on (analytics
   with enable: true), switching on records, keys and passwords or saved
-  files (enable_data), putting an earlier version back online (deploy with
+  files (enable_capability), asking the operator for what needs their
+  permission (request_capability), putting an earlier version back online (deploy with
   that version), putting a draft online (merge_feature with deploy: true),
   discarding a draft they name (delete_feature), publishing the code for
   anybody to read (open_source; MIT unless they named another license). Do
   it, and nothing else. Listing it in the showcase (showcase) or how its editor opens
   (update_lambda) you do when they ask. What no tool here does - a domain,
-  switching anything off, entering the value of a key or password - is the
-  owner's to do in the editor: say so, and in which section.`
+  switching anything off (Capabilities; What your app can do in the simple
+  view), entering the value of a key or password - is the owner's to do in
+  the editor: say so, and in which section.`
 };
 
 const changeIntentSection = protocol2 => `Then work out what their message is, and do only that:

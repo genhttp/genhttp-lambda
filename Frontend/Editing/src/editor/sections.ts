@@ -3,7 +3,7 @@ import { DATA_KINDS, kindOf, type DataKind, type FeatureView } from '../control/
 
 export type SectionId =
   | 'overview' | 'docs' | 'change' | 'features' | 'code' | 'tests' | DataKind | 'versions' | 'deployments' | 'analytics'
-  | 'logs' | 'showcase' | 'source' | 'domain' | 'history' | 'connectivity';
+  | 'logs' | 'showcase' | 'source' | 'domain' | 'history' | 'capabilities';
 
 /*
  * Where the sections that went into Code used to be - its files, what it was
@@ -13,9 +13,10 @@ export type SectionId =
  * the first one the lambda keeps (see dataAtKind). The figures counted in
  * memory since the server started were a section of their own, Stats: who
  * visits is Analytics now, and the overview keeps the few counts that say
- * whether the app is working.
+ * whether the app is working. Whether the code may connect to other servers
+ * was a section of its own, Connectivity: it is one of the capabilities now.
  */
-export const MOVED: Record<string, SectionId> = { edit: 'code', files: 'code', build: 'code', stats: 'analytics' };
+export const MOVED: Record<string, SectionId> = { edit: 'code', files: 'code', build: 'code', stats: 'analytics', connectivity: 'capabilities' };
 
 export type GroupId = 'develop' | 'program' | 'run' | 'sharing';
 
@@ -35,18 +36,18 @@ export type GroupId = 'develop' | 'program' | 'run' | 'sharing';
  * what the lambda is, since those are what it is to everybody else. Then
  * where a change is made: Change and the drafts, the code - every file of a
  * version, its resources included - and the tests that say whether a change
- * works. Then the program and what it keeps, side by side - the versions,
- * and the kinds of data that all of them share. Then how it runs - and,
- * beside where it is put online, whether it may connect to other servers,
- * which the operator decides and which decides whether code that does goes
- * online at all.
+ * works. Then the program and what it may use and keeps, side by side - the
+ * versions, the capabilities that decide what code of theirs compiles, and
+ * the kinds of data that all of them share, each only once it is on: the
+ * capabilities are where one is switched on, and a kind that is off holds
+ * nothing to look at. Then how it runs.
  */
 export const GROUPS: { id: GroupId | null; sections: SectionId[] }[] = [
   { id: null, sections: ['overview', 'docs'] },
   { id: 'sharing', sections: ['showcase', 'source', 'domain'] },
   { id: 'develop', sections: ['change', 'features', 'code', 'tests'] },
-  { id: 'program', sections: ['versions', ...DATA_KINDS] },
-  { id: 'run', sections: ['deployments', 'connectivity', 'analytics', 'logs'] },
+  { id: 'program', sections: ['versions', 'capabilities', ...DATA_KINDS] },
+  { id: 'run', sections: ['deployments', 'analytics', 'logs'] },
 ];
 
 export const SECTIONS: SectionId[] = GROUPS.flatMap((group) => group.sections);
@@ -56,9 +57,9 @@ export const SECTIONS: SectionId[] = GROUPS.flatMap((group) => group.sections);
  * its code, its tests and what its preview said - and, under a heading of
  * their own, the kinds of its copy of the data, its test data. The rest -
  * the showcase, the domain, the figures, the deployments - belongs to the
- * lambda, which the feature leaves alone until it is put online. Every kind
- * is there whether the lambda keeps it or not, as in the lambda's own
- * sections: a draft whose code wants a kind that is off is told so there.
+ * lambda, which the feature leaves alone until it is put online. A kind is
+ * there where the lambda has it on, as in the lambda's own sections: a draft
+ * whose code uses what the app does not have is told so on its overview.
  */
 export const FEATURE_VIEWS: FeatureView[] = ['overview', 'docs', 'code', 'tests', 'logs', ...DATA_KINDS];
 
@@ -75,7 +76,9 @@ export const WRITABLE = ['code', 'docs', 'tests'];
  * the agent's to keep and to run. Nothing that is about the code - its
  * files, its deployments, its log. The versions are there, as the
  * history: the changes the app went through and a way back to any of them,
- * without the files to compare. Each kind of data is there once the app
+ * without the files to compare. What the app can do comes next, in plain
+ * words - what it uses, what it needs the site operator's permission for -
+ * and asking for it. Each kind of data is there once the app
  * keeps something in it - its records, what it saved, the keys it uses or
  * waits for - and not while there is nothing in it, so an app that keeps
  * nothing has none of them. Publishing its code is there, next to the
@@ -84,7 +87,7 @@ export const WRITABLE = ['code', 'docs', 'tests'];
  * an owner who never reads the code wants to know who comes as much as one
  * who does - it is about the audience, not the program, so it is in both.
  */
-export const SIMPLE_SECTIONS: SectionId[] = ['overview', 'docs', 'change', 'features', 'history', ...DATA_KINDS, 'showcase', 'source', 'domain', 'analytics'];
+export const SIMPLE_SECTIONS: SectionId[] = ['overview', 'docs', 'change', 'features', 'history', 'capabilities', ...DATA_KINDS, 'showcase', 'source', 'domain', 'analytics'];
 
 export const ALL_SECTIONS: SectionId[] = [...SECTIONS, ...SIMPLE_SECTIONS];
 

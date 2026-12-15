@@ -84,12 +84,12 @@ public sealed class BlockingTests
             (HttpMethod.Post, $"{at}/versions", LambdaFixture.Version(Live)),
             (HttpMethod.Post, $"{at}/deployment/start", new DeploymentRequest(null)),
             (HttpMethod.Post, $"{at}/features", new CreateFeatureRequest("Again")),
-            (HttpMethod.Put, $"{at}/data/database", null),
+            (HttpMethod.Put, $"{at}/capabilities/database", null),
             (HttpMethod.Put, $"{at}/secrets/TOKEN", new SecretRequest("value")),
             (HttpMethod.Put, $"{at}/files/page.html", new FileRequest("PGgxPkhpPC9oMT4=")),
             (HttpMethod.Put, $"{at}/source", new SourceRequest("MIT", null)),
             (HttpMethod.Put, $"{at}/analytics", null),
-            (HttpMethod.Put, $"{at}/connectivity", new ConnectivityRequest("anything")),
+            (HttpMethod.Put, $"{at}/capabilities/connectivity/request", new CapabilityRequest("anything")),
             (HttpMethod.Delete, at, null)
         };
 
@@ -131,7 +131,7 @@ public sealed class BlockingTests
         Assert.IsFalse(pushed.Success, pushed.ToString());
         Assert.Contains("blocked by the operator", pushed.Said);
 
-        using (var allowed = await AsOperatorAsync(fixture, HttpMethod.Put, "/api/v1/admin/lambdas/phish/connectivity", new ConnectivityDecision(true)))
+        using (var allowed = await AsOperatorAsync(fixture, HttpMethod.Put, "/api/v1/admin/lambdas/phish/capabilities/connectivity", new CapabilityDecision(true)))
         {
             Assert.AreEqual(HttpStatusCode.Forbidden, allowed.StatusCode, "nothing about a blocked lambda changes but its block");
         }

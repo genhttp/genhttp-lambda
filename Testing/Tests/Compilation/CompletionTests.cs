@@ -10,6 +10,11 @@ namespace GenHTTP.Lambda.Tests.Compilation;
 public sealed class CompletionTests
 {
 
+    /// <summary>
+    /// What code of a lambda that may use what the platform has of its own is compiled with.
+    /// </summary>
+    private static readonly CodeSurface Surface = CodeSurface.Of(SqliteDatabase.Binding);
+
     [TestMethod]
     public void MembersOfAGenHttpTypeAreOffered()
     {
@@ -94,7 +99,24 @@ public sealed class CompletionTests
         StringAssert.Contains(get.Detail, "Get");
     }
 
+    [TestMethod]
+    public void WhatTheLambdaReachesOfThePlatformIsExplained()
+    {
+        // the members come from the contracts the lambda is compiled against, and so does what the editor says of them
+        var found = At("await Workspace.", 0, 16);
+
+        var read = found.FirstOrDefault(c => c.Label == "ReadTextAsync");
+
+        Assert.IsNotNull(read, "the workspace offers what it does: " + string.Join(", ", found.Select(c => c.Label)));
+        Assert.Contains("UTF-8", read.Documentation ?? string.Empty, "with what its documentation says");
+
+        var connect = At("await Database.", 0, 15).FirstOrDefault(c => c.Label == "GetConnectionAsync");
+
+        Assert.IsNotNull(connect, "and so does the database");
+        Assert.Contains("Dispose of it when done", connect.Documentation ?? string.Empty);
+    }
+
     private static IReadOnlyList<ResolvedCompletion> At(string code, int line, int column)
-        => CompletionResolver.Resolve(code, line, column, SqliteDatabase.Binding);
+        => CompletionResolver.Resolve(code, line, column, Surface);
 
 }

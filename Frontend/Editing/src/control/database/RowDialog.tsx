@@ -28,7 +28,7 @@ interface Typed {
  * changed is sent, as it was typed - the database reads it as the column's
  * type, and says so in its own words where it cannot.
  */
-export function RowDialog({ control, table, number, columns, row, simple, editable, onChanged, onClose }: {
+export function RowDialog({ control, table, number, columns, row, simple, editable, kept, onChanged, onClose }: {
   control: Control;
   table: string;
   /** Which row of the table it is in the order shown, counted from one. */
@@ -38,6 +38,8 @@ export function RowDialog({ control, table, number, columns, row, simple, editab
   simple: boolean;
   /** Whether the table's rows may be changed here: a table with a key, of a lambda that is not a demo. */
   editable: boolean;
+  /** Whether the lambda only keeps the database from before: its rows are deleted, never changed. */
+  kept: boolean;
   /** Called once the row was changed or deleted, to read the table again. */
   onChanged: () => void;
   onClose: () => void;
@@ -131,10 +133,12 @@ export function RowDialog({ control, table, number, columns, row, simple, editab
             <IconTrash className="h-3.5 w-3.5" />
             {said.deleteRow}
           </button>
-          <button type="button" onClick={() => setMode('edit')} className="btn-ghost">
-            <IconPencil className="h-3.5 w-3.5" />
-            {said.edit}
-          </button>
+          {!kept && (
+            <button type="button" onClick={() => setMode('edit')} className="btn-ghost">
+              <IconPencil className="h-3.5 w-3.5" />
+              {said.edit}
+            </button>
+          )}
         </span>
       )}
       <button type="button" onClick={onClose} className="btn-ghost">

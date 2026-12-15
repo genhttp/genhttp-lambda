@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { shownAddress } from '@genhttp-lambda/kit/address';
-import { ApiError, api, type LambdaFile } from '@genhttp-lambda/kit/api';
+import { ApiError, api, type Feature, type LambdaCapability, type LambdaFile } from '@genhttp-lambda/kit/api';
 import { IconAlert, IconBranch, IconChevronDown, IconPencil, IconSpark } from '@genhttp-lambda/kit/components/Icons';
 import { useEditorT } from '../i18n';
 import { ChangeList } from './Changes';
@@ -10,6 +10,56 @@ import { useControl, type Control } from './context';
 import { AgentMark, Ago, Quote, Section } from '@genhttp-lambda/kit/ui/ui';
 import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 import { isCompiled, isResource } from './written';
+import { useCapabilityWords } from './capabilities/words';
+
+/**
+ * What the draft's code uses that the app may not - asked for and not yet
+ * allowed, say: putting the draft online would be refused for it, so it is
+ * said before anybody tries, with the way to the capabilities, which are the
+ * app's and not the draft's. What the app may use and has switched off is
+ * not said: the draft goes online, and the agent switches it on.
+ */
+function Needs({ control, feature }: { control: Control; feature: Feature }) {
+  const said = useEditorT().capabilities;
+  const words = useCapabilityWords();
+  const [needed, setNeeded] = useState<LambdaCapability[]>([]);
+
+  const { privateKey, simple } = control;
+
+  // read again with every change of the draft, and whenever the app's own
+  // standing changes - a request allowed meanwhile
+  const standing = (control.summary?.capabilities ?? []).map((c) => `${c.id}:${c.state}`).join(',');
+
+  useEffect(() => {
+    let alive = true;
+
+    api.lambdaCapabilities(privateKey, feature.key)
+      .then((found) => alive && setNeeded(found.filter((c) => c.uses && c.state !== 'Active' && c.state !== 'Available')))
+      .catch(() => alive && setNeeded([]));
+
+    return () => {
+      alive = false;
+    };
+  }, [privateKey, feature.key, feature.revision, standing]);
+
+  if (needed.length === 0) {
+    return null;
+  }
+
+  const names = needed.map((c) => words(c, simple).name).join(', ');
+
+  return (
+    <div className="mt-5 border-l-2 border-amber-500 pl-4">
+      <p className="flex gap-2 text-[13px] text-slate-700 dark:text-slate-300">
+        <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+        <span>{said.draftNeeds(names)}</span>
+      </p>
+      <button type="button" onClick={control.openCapabilities} className="ml-6 mt-2 text-[13px] text-accent-600 hover:underline dark:text-accent-400">
+        {simple ? said.simple.openCapabilities : said.openCapabilities}
+      </button>
+    </div>
+  );
+}
 
 /** Where a page names an address rather than linking to it: its meta tags and its canonical link. */
 const NAMED = /<meta\b[^>]*>|<link\b[^>]*\brel\s*=\s*["']?canonical\b[^>]*>/gi;
@@ -154,6 +204,8 @@ export function FeatureTab({ onNotes, onRebase }: {
             {!simple && <Missed control={control} from={feature.base} to={feature.newest!} />}
           </div>
         )}
+
+        <Needs control={control} feature={feature} />
 
         {leaks.length > 0 && !simple && (
           <p className="mt-5 flex gap-2 text-[13px] text-amber-700 dark:text-amber-400">

@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Deployment.Model;
@@ -153,7 +154,7 @@ public sealed class SourceTests
         const string saved = "what-the-app-saved.txt";
 
         // records in the database, written by the lambda itself
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }
@@ -176,7 +177,7 @@ public sealed class SourceTests
             Assert.AreEqual(HttpStatusCode.OK, file.StatusCode);
         }
 
-        using (var secrets = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/secrets"))
+        using (var secrets = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/secrets"))
         {
             Assert.AreEqual(HttpStatusCode.OK, secrets.StatusCode);
         }
@@ -216,7 +217,7 @@ public sealed class SourceTests
         var tree = await TreeAsync(fixture, "notes", 2);
 
         Assert.IsFalse(tree.Files.Any(f => f.Path.StartsWith("database/", StringComparison.Ordinal)));
-        Assert.IsTrue(tree.Files.Any(f => f.Path == "Platform/Database.cs"), "the code that opens a database is code, and comes along");
+        Assert.IsTrue(tree.Files.Any(f => f.Path == "Platform/Capabilities/LocalDatabase.cs"), "the code that opens a database is code, and comes along");
     }
 
     private static async Task TheLicenseNamesWhomTheOwnerNamedAsync(LambdaFixture fixture)

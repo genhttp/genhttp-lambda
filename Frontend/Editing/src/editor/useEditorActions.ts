@@ -10,6 +10,7 @@ import {
   type Feature,
   type FeatureMerge,
   type Lambda,
+  type LambdaCapability,
   type LambdaFile,
 } from '@genhttp-lambda/kit/api';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
@@ -60,7 +61,8 @@ export function useEditorActions({
   /** What a new feature is to start from, while the dialog for one is open. */
   const [creating, setCreating] = useState<{ base?: number; files?: LambdaFile[] } | null>(null);
   /** Whether the simple view's dialog that asks to use other services is open. */
-  const [askingServices, setAskingServices] = useState(false);
+  /** The capability the owner is asking the site operator for, from the dialog of a refused deployment. */
+  const [askingFor, setAskingFor] = useState<LambdaCapability | null>(null);
   const [featureDialog, setFeatureDialog] = useState<FeatureDialogKind>(null);
 
   /** The feature being put online, while the dialog for that is open - from its own page, or from the change that left it. */
@@ -248,8 +250,8 @@ export function useEditorActions({
     setRemoving,
     creating,
     setCreating,
-    askingServices,
-    setAskingServices,
+    askingFor,
+    setAskingFor,
     featureDialog,
     setFeatureDialog,
     merging,

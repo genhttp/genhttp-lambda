@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 
+using GenHTTP.Lambda.Infrastructure;
+
 namespace GenHTTP.Lambda.Services.UsageReports;
 
 /// <summary>
@@ -39,7 +41,7 @@ public sealed class UsageReportSender : IDisposable
 
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = content };
 
-            request.Headers.UserAgent.Add(new ProductInfoHeaderValue("GenHTTP-Lambda", UsageSurvey.PlatformVersion));
+            request.Headers.UserAgent.Add(new ProductInfoHeaderValue("GenHTTP-Lambda", PlatformVersion.Current));
 
             using var response = await _client.SendAsync(request, cancellation);
 

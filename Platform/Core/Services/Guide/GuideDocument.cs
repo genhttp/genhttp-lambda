@@ -4,18 +4,17 @@ using System.Text;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Api.Agents;
-using GenHTTP.Lambda.Api.Databases;
-using GenHTTP.Lambda.Api.Files;
-using GenHTTP.Lambda.Api.Secrets;
 using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Logging;
-using GenHTTP.Lambda.Services.Secrets;
 using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Services.SharedFiles;
 using GenHTTP.Lambda.Services.Showcase;
+
+using GenHTTP.Lambda.Services.Capabilities;
 
 namespace GenHTTP.Lambda.Services.Guide;
 
@@ -52,8 +51,8 @@ namespace GenHTTP.Lambda.Services.Guide;
 /// the same everywhere: a lambda names none of them.
 /// </para>
 /// </remarks>
-internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers, ILambdaAddresses addresses, IDatabaseProvider database, IFileProvider files,
-                                    ISecretProvider secrets, ILogService log, IAgentProvider? agent = null)
+internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers, ICapabilityCatalog installed, ICapabilityRules capabilities, ILambdaAddresses addresses,
+                                    ILogService log, IAgentProvider? agent = null)
 {
     /// <summary>
     /// A file to read the headings with: the section of them is one of the
@@ -65,6 +64,11 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
     /// How much of the guide the names of the shared files may take.
     /// </summary>
     private const int MaxListedBytes = 2048;
+
+    /// <summary>
+    /// How long what a capability says it is may be in the guide's table.
+    /// </summary>
+    private const int MaxCell = 140;
 
     private IReadOnlySet<string>? _headings;
 
@@ -97,8 +101,6 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             ? $"<a href=\"{home}\">Made with {WebUtility.HtmlEncode(made)}</a> - no rel=\"nofollow\", since the lambdas here answer below this platform's address; a line that has it can stay as it is."
             : $"<a href=\"{home}\" rel=\"nofollow\">Made with {WebUtility.HtmlEncode(made)}</a>. A line that links without rel=\"nofollow\" is given it with your next change.";
 
-        var connecting = string.Join(" and ", tiers.TiersWhere(p => p.Connectivity && !p.ReadOnly).Select(Identifier).DefaultIfEmpty("no tier"));
-
         var shown = string.Join(", ", tiers.TiersWhere(p => !p.ReadOnly).Select(t => $"{Identifier(t)} {tiers.PolicyOf(t).AnalyticsDays} days"));
 
         // where a page finds the shared files: by the address the site is meant
@@ -121,8 +123,6 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             ? $"\n## terms\n\nThe user accepts them with create_lambda's acceptTerms:\n\n{text.Trim()}\n"
             : "";
 
-        var context = new GuideContext(entry);
-
         // only where the installation's agent takes files: agents of
         // somebody's own have no attachments to read
         var attached = everything || agent?.Capabilities.Attachments != null
@@ -134,9 +134,9 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
               """
             : "";
 
-        var stored = Added(database, context);
-        var kept = Added(files, context);
-        var sealedAway = Added(secrets, context);
+        // what a lambda may use beyond its code, and the sections of the
+        // platform's own capabilities, each written by the capability itself
+        var told = Capabilities(new CapabilityGuideContext(entry, home), everything);
 
         return $$"""
             # Platform guide
@@ -155,7 +155,7 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             - Version: the program - its code and resources. Never changes once saved; deploy puts one online, an older one rolls back. The newest {{limits.Versions}} are kept, and the one online: one per thing the user asked for, not per attempt.
             - Feature: a change made beside the lambda, which keeps serving the version online. It starts with a copy of its files and of the lambda's data, is changed in place and answers at its previewUrl, below /features/{feature}/. Tools take its key (create_feature, read_lambda, the previewUrl), its branch, or its name where no other feature has it. Up to {{limits.Features}} open: continue one that fits.
-            - Data: the database, the workspace, the secrets - shared by every version, untouched by saves, deploys, rollbacks and merges. enable_data switches on what you build needs (the workspace is on unless the owner switched it off); switching off deletes, so only the owner does it - ask before switching on what they switched off. Data may be empty: create what the code needs on first use.
+            - Data: the database, the workspace, the secrets - shared by every version, untouched by saves, deploys, rollbacks and merges. enable_capability switches on what you build needs (the workspace is on unless the owner switched it off); switching off deletes, so only the owner does it - ask before switching on what they switched off. Data may be empty: create what the code needs on first use.
 
             Where things go: the app - its C# and the whole front end - in the version, the front end in resources/web/ served by Resources.App("web"). Records - entries, accounts, sessions, orders, votes, scores - in the database, never in JSON files. Files users upload, and large inputs that are not program - a model, a dataset, media - in the workspace. Never user data in resources (read only, replaced by every deploy); never the front end in the workspace (unversioned: a rollback keeps new pages over the old API).
 
@@ -238,52 +238,7 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             - A browser sets no headers on a websocket handshake: pass values in the query (connection.Request.Header.Query), a secret as the first frame.
             - REST routes write camel case JSON; match it on sockets.
 
-            ## database
-
-            The lambda's own, for its records. enable_data 'database' makes it empty; switching it on or off restarts the lambda on its next request; while off, Database.GetConnectionAsync() throws. demo-crud shows it all: {{entry}} migrates, Store.cs maps and queries, resources/migrations/ holds the schema. Name no database: the code runs on any.
-
-            The schema is Evolve migrations in resources/migrations/ (V1__Create_tasks.sql, V2__Add_due_date.sql), applied at the top of {{entry}} before anything is served:
-
-            ```csharp
-            await using (var connection = await Database.GetConnectionAsync())
-            {
-                new Evolve(connection) { Locations = [Resources.Root + "migrations"], IsEraseDisabled = true }.Migrate();
-            }
-            ```
-
-            - Never change an applied migration - Evolve refuses to start; a schema change is the next file. A preview migrates its feature's copy first.
-            - A rollback runs older code on a newer schema: prefer additive changes - new tables, columns with a default - over dropping or renaming what an older version reads.
-            - Plain SQL: TEXT, INTEGER, BIGINT, BOOLEAN, DOUBLE PRECISION; keys you make (Guid text), no AUTOINCREMENT or SERIAL; unquoted names.
-
-            Records go through Entity Framework Core: a DbContext of yours mapping those tables on the connection handed in - class Records(DbConnection connection) : DbContext, options.UseDatabase(connection) in OnConfiguring, await using var db = new Records(await Database.GetConnectionAsync()) per request, never in a shared field.
-
-            - Awaited: ToListAsync, FindAsync, SaveChangesAsync, ExecuteUpdateAsync.
-            - Inside a DbContext, Database is the context's own: hand the connection in.
-            - EnsureCreated, Migrate and EF's migrations are refused: a new property needs a migration first.
-            - ExecuteUpdateAsync(s => s.SetProperty(v => v.Votes, v => v.Votes + 1)) counts every request without a lock; add a row that may not exist inside db.Database.BeginTransactionAsync().
-            - A taken unique value fails SaveChangesAsync with a DbUpdateException: if the row is there now, answer 409 (demo-registration). Times as ISO 8601 UTC text through a converter (demo-crud).
-            - Of EF's namespaces only the root, Metadata.Builders, ChangeTracking and Storage.ValueConversion; a connection of your own is refused.{{stored}}
-
-            ## workspace
-
-            The lambda's private files, as data: shared by every version, copied for a feature; switched off by the owner, every member throws. Workspace.ReadTextAsync / WriteTextAsync, ReadBytesAsync / WriteBytesAsync, ExistsAsync, DeleteAsync, ListAsync, FoldersAsync, CreateFolderAsync; Files(folder) serves it - Workspace.Files("uploads") for what users uploaded. No Append, no path: nothing else on disk is reachable. From outside: upload_file, list_files, delete_file, or for a large file PUT {{home}}api/v1/lambdas/{privateKey}/files/{path}/content with the file as the body (curl -T), the path's slashes as %2F.{{kept}}
-
-            ## secrets
-
-            API keys, passwords, tokens. Data like the workspace; a feature has a copy, which set_secret with feature changes.
-
-            - Off until enable_data 'secrets'. Secret.ReadAsync("STRIPE_KEY") returns the value or throws saying how to set it; Secret.ExistsAsync("STRIPE_KEY") checks. Read it where it is used, not into a static, so a change applies without a deploy.
-            - Write Secret.ReadAsync("NAME"), switch secrets on, and tell the user which names to enter in the editor (Secrets; Keys and passwords in the simple view) and where to get the values: no value passes through you, and never ask for one. list_secrets names the missing ones. A value the user hands you anyway goes to set_secret - where you are the installation's own agent, it is refused: tell them where to enter it.
-            - Never put a value in code, resources, the workspace, a log line, a specification or a change, nor return, print or repeat it. Nothing shows one again.
-            - Names: letters, digits and underscores, no leading digit, case sensitive. Up to {{SecretVault.MaxSecrets}}, {{SecretVault.MaxValue / 1024}} KB each. An export reads each from the environment variable of its name.{{sealedAway}}
-
-            ## connectivity
-
-            Whether the code may connect to other servers: HttpClient, sockets, WebSocket and mail clients, DNS, XML from an address. Where its tier connects by default - here {{connecting}} - unless the operator declined, otherwise once the operator allowed it (read_lambda: connectivity.allowed). Without it, such code does not compile (LAMBDA0003).
-
-            - A public API that browsers may call - open data, weather, maps - is fetched with fetch() from the page: nothing to ask. Only where the server must make the call, request_connectivity, and deploy the code that connects once connectivity.allowed is true.
-            - A lambda fetching whatever address it is handed - a proxy, a scraper - is declined and may be blocked.
-            - Give every outgoing call a timeout.
+            {{told}}
 
             ## liveUpdates
 
@@ -350,8 +305,8 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             Say what can be done here, and what it takes, in these words - never build something that pretends:
 
-            - Possible: pages, records, files people upload, accounts and logins, live updates, calling public APIs from the page.
-            - With the operator's permission: the server calling other services (connectivity) - a {{Called(LambdaTier.Sandbox)}} lambda asks, {{connecting}} connects.
+            - Possible: pages, live updates, calling public APIs from the page - and where capabilities says yes, records, files people upload, accounts and logins.
+            - With the operator's permission: a capability its tier has as ask - the server calling other services, say - or one another tier has.
             - With a key of the user's own: what a service sells by its key - an AI model in the app (a chat, writing or drawing), mail, text messages, payments, maps. The user enters the key in the editor (secrets); the server's calls need connectivity besides. The platform gives an app no AI of its own.
             - In {{Called(LambdaTier.Production)}}, which the operator assigns: a domain of its own, being kept while nobody uses it.
             - Not possible: running another program, a build on the server, work that goes on without a request beyond what a lambda's own timers do, a machine or a database server of its own, anything the code guard refuses.
@@ -467,8 +422,85 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
     /// What an integration adds to the end of its section, as lines of it -
     /// or nothing, which leaves the section as the platform wrote it.
     /// </summary>
-    private static string Added(IIntegration integration, GuideContext context)
-        => integration.Guide(context) is { Length: > 0 } added ? $"\n{added.Trim()}" : "";
+    /// <summary>
+    /// What a lambda may use beyond its code: a table of what each tier
+    /// allows of every capability offered here, what to do about it, and the
+    /// sections of the platform's own capabilities.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A row each, so a host's capabilities are announced without a word of
+    /// theirs in the guide beyond their summary - cut to a line, since a host
+    /// writes it, and the guide has a budget. What one offers and how it is
+    /// used is <c>read_capability</c>'s. One that no tier offers is left out:
+    /// it is switched off for the installation.
+    /// </para>
+    /// <para>
+    /// The sections of the platform's own capabilities are what each writes
+    /// as its guide, which <c>read_capability</c> answers too, so the two
+    /// cannot drift apart. Their headings are the capabilities' ids, which
+    /// is what pointers to them have always named.
+    /// </para>
+    /// </remarks>
+    /// <param name="everything">Whether to write those no tier offers as well, to read the headings with</param>
+    private string Capabilities(CapabilityGuideContext context, bool everything)
+    {
+        var offered = installed.Installed.Where(c => everything || capabilities.IsOffered(c.Id)).ToList();
+
+        var shown = tiers.TiersWhere(p => !p.ReadOnly);
+
+        var table = new StringBuilder();
+
+        table.Append("| capability | what it is | ").AppendJoin(" | ", shown.Select(LambdaTierNames.Name)).Append(" |\n");
+        table.Append("|---|---|").Append(string.Concat(shown.Select(_ => "---|"))).Append('\n');
+
+        foreach (var capability in offered)
+        {
+            table.Append($"| {capability.Id} | {Cell(capability.Info.Summary)} | ")
+                 .AppendJoin(" | ", shown.Select(t => Said(capabilities.RuleOf(capability.Id, t))))
+                 .Append(" |\n");
+        }
+
+        var own = string.Concat(CapabilityIds.BuiltIn.Select(id => offered.FirstOrDefault(c => c.Id == id))
+                                                      .OfType<ICapability>()
+                                                      .Select(c => $"\n## {c.Id}\n\n{c.Guide(context).Trim()}\n"));
+
+        return $"""
+            ## capabilities
+
+            What a lambda may use beyond its code: per tier yes, ask (its owner asks the operator) or no; the operator may decide otherwise for one lambda. read_lambda says where each stands, read_capability what one offers.
+
+            {table.ToString().TrimEnd()}
+
+            - What a lambda may not use is not there to compile against (LAMBDA0004; connecting, LAMBDA0003).
+            - Never pretend it works, never call it impossible: say what needs permission. Where it is ask, offer to ask; with the user's yes, request_capability saying what it is for, as its hint asks. Build what does not need it meanwhile; deploy the rest once it is Active. Where it is no, say which tier has it - the operator assigns tiers.
+            {own}
+            """.TrimEnd();
+    }
+
+    /// <summary>
+    /// A text as one cell of a table: a line, without what would end the cell.
+    /// </summary>
+    private static string Cell(string text)
+    {
+        var line = string.Join(' ', text.Split((char[])['\r', '\n', '\t', ' '], StringSplitOptions.RemoveEmptyEntries)).Replace("|", "\\|");
+
+        if (line.Length <= MaxCell)
+        {
+            return line;
+        }
+
+        var cut = line.LastIndexOf(' ', MaxCell - 1);
+
+        return $"{line[..(cut > 0 ? cut : MaxCell - 1)].TrimEnd(',', ';', ':', '-', ' ')}…";
+    }
+
+    private static string Said(CapabilityRule rule) => rule switch
+    {
+        CapabilityRule.Allow => "yes",
+        CapabilityRule.Ask => "ask",
+        _ => "no"
+    };
 
     /// <summary>
     /// The headings of a document, by their words, whatever their case.

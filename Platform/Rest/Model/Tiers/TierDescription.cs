@@ -1,6 +1,9 @@
+using GenHTTP.Lambda.Api;
 using GenHTTP.Api.Content.Documentation;
 
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Settings;
 
@@ -16,13 +19,16 @@ namespace GenHTTP.Lambda.Rest.Model;
 public static class TierDescription
 {
 
+    /// <remarks>
+    /// What a tier allows of each capability is the capability's to say
+    /// (<c>GET /capabilities</c>), not the tier's.
+    /// </remarks>
     public static TierResponse Of(TierPolicy policy, TierPolicy? above) => new(
         LambdaTierNames.Name(policy.Tier),
         policy.Label,
         policy.MaxVersionBytes,
         policy.MaxDataBytes,
         policy.AnalyticsDays,
-        policy.Connectivity,
         policy.OwnDomain,
         policy.ExpiresWhenUnused,
         policy.Installation,

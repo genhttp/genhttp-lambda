@@ -1,19 +1,19 @@
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Analytics;
-using GenHTTP.Lambda.Services.Databases;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Optimization;
 using GenHTTP.Lambda.Services.QuietHours;
-using GenHTTP.Lambda.Services.Secrets;
 using GenHTTP.Lambda.Services.Showcase;
 using GenHTTP.Lambda.Services.Storage;
 using GenHTTP.Lambda.Services.Telemetry;
-using GenHTTP.Lambda.Services.Workspace;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace GenHTTP.Lambda.Services.Meta;
 
@@ -28,9 +28,9 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// lambda whose row went and whose data stayed behind would hold its data for
 /// nobody, and nothing here takes a token to be cancelled with.
 /// </remarks>
-public sealed class LambdaRemoval(IDeploymentService deployments, ITelemetryService telemetry, LambdaHistory history, ISecretVault secrets,
-                                  IDatabaseVault databaseVault, IWorkspaceVault workspaces, IShowcaseService showcases, IDomainRegistry domains, IStorageService storage,
-                                  IAnalyticsStore analytics, IQuietHoursService quietHours, IOptimizationService optimization, IAgentJournal agents)
+public sealed class LambdaRemoval(IDeploymentService deployments, ITelemetryService telemetry, LambdaHistory history, ICapabilityCatalog capabilities,
+                                  IShowcaseService showcases, IDomainRegistry domains, IStorageService storage, IAnalyticsStore analytics,
+                                  IQuietHoursService quietHours, IOptimizationService optimization, IAgentJournal agents, ILogger<LambdaRemoval> logger)
 {
 
     public async ValueTask RemoveAsync(LambdaDbContext database, LambdaEntity lambda)
@@ -51,10 +51,9 @@ public sealed class LambdaRemoval(IDeploymentService deployments, ITelemetryServ
         // its entry and its picture, wherever the files are kept
         await showcases.ForgetAsync(lambda.Id);
 
-        await database.DataStores.Where(s => s.LambdaId == lambda.Id).ExecuteDeleteAsync();
+        await database.CapabilityActivations.Where(a => a.LambdaId == lambda.Id).ExecuteDeleteAsync();
 
-        // wherever they are kept, before the lambda they belong to goes
-        await secrets.ClearAsync(lambda.Id);
+        await database.CapabilityGrants.Where(g => g.LambdaId == lambda.Id).ExecuteDeleteAsync();
 
         await database.Features.Where(f => f.LambdaId == lambda.Id).ExecuteDeleteAsync();
 
@@ -72,12 +71,22 @@ public sealed class LambdaRemoval(IDeploymentService deployments, ITelemetryServ
 
         await database.SaveChangesAsync();
 
-        secrets.Invalidate(lambda.Id);
-
-        // its data, wherever it is kept, with the copies of its features
-        await databaseVault.ClearAsync(lambda.Id);
-
-        await workspaces.DeleteAllAsync(lambda.Id);
+        // its data, wherever each capability keeps it, with the copies of its
+        // features - once the lambda is gone, so a removal that fails before
+        // leaves its data with it. One that fails is logged and keeps no
+        // other from deleting its own: nothing could ask again for a lambda
+        // that is gone.
+        foreach (var capability in capabilities.Installed.OfType<IStatefulCapability>())
+        {
+            try
+            {
+                await capability.DeleteAllAsync(lambda.Id);
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Failed to delete the data of capability {Capability} of deleted lambda {Lambda}", capability.Id, lambda.PublicKey);
+            }
+        }
 
         if (lambda.Domain != null)
         {

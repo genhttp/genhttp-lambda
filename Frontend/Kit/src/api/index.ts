@@ -11,6 +11,7 @@
 import { adminCalls } from './admin';
 import { agentCalls } from './agent';
 import { analyticsCalls } from './analytics';
+import { capabilityCalls } from './capabilities';
 import { codeCalls } from './code';
 import { dataCalls } from './data';
 import { featureCalls } from './features';
@@ -21,7 +22,7 @@ import { sourceCalls } from './sources';
 import { telemetryCalls } from './telemetry';
 
 export { ApiError, followRun, refusedToken } from './client';
-export { CONNECTIVITY_REFUSED, TIERS, isDemo } from './lambdas';
+export { CAPABILITY_REFUSED, TIERS, isDemo } from './lambdas';
 export { isActive, isOver } from './agent';
 
 // every type of the domains; a value only where it is named above, so that a
@@ -30,6 +31,7 @@ export type * from './admin';
 export type * from './agent';
 export type * from './analytics';
 export type * from './branding';
+export type * from './capabilities';
 export type * from './code';
 export type * from './data';
 export type * from './features';
@@ -64,6 +66,7 @@ export const api = join(
   lambdaCalls,
   codeCalls,
   dataCalls,
+  capabilityCalls,
   featureCalls,
   agentCalls,
   analyticsCalls,

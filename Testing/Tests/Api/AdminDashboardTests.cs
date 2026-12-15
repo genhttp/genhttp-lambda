@@ -1,5 +1,6 @@
 using System.Net;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Tests.Infrastructure;
@@ -30,10 +31,10 @@ public sealed class AdminDashboardTests
 
         var before = await OverviewAsync(fixture);
 
-        Assert.AreEqual(0, before.Attention.ConnectivityWaiting);
-        Assert.IsNull(before.Attention.ConnectivityWaitingSince);
+        Assert.AreEqual(0, before.Attention.RequestsWaiting);
+        Assert.IsNull(before.Attention.RequestsWaitingSince);
 
-        using (var asked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{asking.PrivateKey}/connectivity", new ConnectivityRequest("The weather from api.example.org")))
+        using (var asked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{asking.PrivateKey}/capabilities/connectivity/request", new CapabilityRequest("The weather from api.example.org")))
         {
             Assert.AreEqual(HttpStatusCode.OK, asked.StatusCode);
         }
@@ -55,8 +56,8 @@ public sealed class AdminDashboardTests
 
         var after = await OverviewAsync(fixture);
 
-        Assert.AreEqual(1, after.Attention.ConnectivityWaiting);
-        Assert.IsNotNull(after.Attention.ConnectivityWaitingSince);
+        Assert.AreEqual(1, after.Attention.RequestsWaiting);
+        Assert.IsNotNull(after.Attention.RequestsWaitingSince);
         Assert.AreEqual(1, after.Lambdas.Uses.Requested);
 
         var failing = after.Failing.Single();
@@ -91,7 +92,7 @@ public sealed class AdminDashboardTests
 
         await fixture.DeployAsync(lambda.PrivateKey);
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/database"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/database"))
         {
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }

@@ -116,7 +116,7 @@ public sealed class LogIntegrationTests
 
         foreach (var kind in new[] { "workspace", "database", "secrets" })
         {
-            using var enabled = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/{kind}");
+            using var enabled = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/{kind}");
 
             Assert.IsTrue(enabled.IsSuccessStatusCode, await enabled.Content.ReadAsStringAsync());
         }

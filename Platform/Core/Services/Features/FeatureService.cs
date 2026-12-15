@@ -1,10 +1,11 @@
 using System.Security.Cryptography;
 
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Agents;
-using GenHTTP.Lambda.Services.Connectivity;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Meta;
@@ -24,7 +25,8 @@ namespace GenHTTP.Lambda.Services.Features;
 /// orphan cleanup to <see cref="FeatureMaintenance"/>.
 /// </summary>
 public sealed class FeatureService(IDbContextFactory<LambdaDbContext> databases, ILambdaLookup lambdas, ILambdaVersioning versions, IStorageService storage,
-                                   ILimitsService limits, IAgentJournal journal, FeatureDataCopier copier, FeaturePreview preview, FeatureMaintenance maintenance,
+                                   ILimitsService limits, ICapabilityRules capabilities, IAgentJournal journal, FeatureDataCopier copier, FeaturePreview preview,
+                                   FeatureMaintenance maintenance,
                                    ILogger<FeatureService> logger)
     : IFeatureService
 {
@@ -194,7 +196,7 @@ public sealed class FeatureService(IDbContextFactory<LambdaDbContext> databases,
             // a manifest of what the version holds: nothing of it is copied
             await storage.WriteFeatureAsync(lambdaId, entity.Id, files);
 
-            await copier.CopyAsync(lambdaId, entity.Id, await WorkspaceEnabledAsync(database, lambdaId, cancellation), cancellation);
+            await copier.CopyAsync(lambdaId, entity.Id, await capabilities.ActiveAsync(database, lambdaId, cancellation), cancellation);
         }
         catch
         {
@@ -362,9 +364,8 @@ public sealed class FeatureService(IDbContextFactory<LambdaDbContext> databases,
             files = storage.ReadFeature(lambda.Id, entity.Id)
                  ?? throw LambdaException.NotFound($"The files of the feature '{entity.Name}' are no longer available.");
 
-            // built as the lambda is, so a preview may connect where the lambda may
-            settings = new BuildSettings(await WorkspaceEnabledAsync(database, lambda.Id, cancellation),
-                                         ConnectivityRule.Allows(limits.PolicyOf(lambda.Tier), lambda.Connectivity));
+            // built as the lambda is, so a preview may use what the lambda may
+            settings = await capabilities.SettingsOfAsync(database, lambda.Id, lambda.Tier, cancellation);
 
             // handed out here, so one started meanwhile is given the next
             stamp = preview.NextStamp(entity.Id, entity.Preview);
@@ -459,7 +460,7 @@ public sealed class FeatureService(IDbContextFactory<LambdaDbContext> databases,
     {
         long lambdaId, featureId;
 
-        bool workspace;
+        IReadOnlyList<IStatefulCapability> active;
 
         {
             var (database, lambda, entity, turn) = await LockedAsync(privateKey, feature, cancellation);
@@ -468,10 +469,10 @@ public sealed class FeatureService(IDbContextFactory<LambdaDbContext> databases,
 
             using var held = turn;
 
-            (lambdaId, featureId, workspace) = (lambda.Id, entity.Id, await WorkspaceEnabledAsync(database, lambda.Id, cancellation));
+            (lambdaId, featureId, active) = (lambda.Id, entity.Id, await capabilities.ActiveAsync(database, lambda.Id, cancellation));
         }
 
-        await copier.CopyAsync(lambdaId, featureId, workspace, cancellation);
+        await copier.CopyAsync(lambdaId, featureId, active, cancellation);
 
         {
             // the copy is made: what follows is seen through whoever cancels
@@ -805,9 +806,6 @@ public sealed class FeatureService(IDbContextFactory<LambdaDbContext> databases,
 
     private static async ValueTask<int?> NewestAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation = default)
         => await database.Deployments.Where(d => d.LambdaId == lambdaId).MaxAsync(d => (int?)d.Version, cancellation);
-
-    private static ValueTask<bool> WorkspaceEnabledAsync(LambdaDbContext database, long lambdaId, CancellationToken cancellation)
-        => DataSwitches.IsEnabledAsync(database, lambdaId, DataKinds.Workspace, cancellation);
 
     #endregion
 

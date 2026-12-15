@@ -1,3 +1,4 @@
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Data.Entities;
 
 namespace GenHTTP.Lambda.Services.Census;
@@ -33,7 +34,8 @@ namespace GenHTTP.Lambda.Services.Census;
 /// <param name="AgentModels">Of those, what the installation's agent wrote, by the value of its option <c>model</c>: every value it offers by name</param>
 /// <param name="AgentEfforts">The same, by the value of its option <c>effort</c></param>
 /// <param name="AgentOptions">The same, by every value of every option it ran on, by option</param>
-/// <param name="RequestedSince">Since when the lambda that asks to connect to other servers the longest waits, or nothing while none waits</param>
+/// <param name="RequestedSince">Since when the request for a capability that waits the longest waits, or nothing while none does</param>
+/// <param name="Capabilities">How many have each installed capability, and how many ask for it</param>
 public sealed record LambdaCensus(
     DateTime Taken,
     int Lambdas,
@@ -57,5 +59,6 @@ public sealed record LambdaCensus(
     IReadOnlyDictionary<string, int> AgentModels,
     IReadOnlyDictionary<string, int> AgentEfforts,
     DateTime? RequestedSince,
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? AgentOptions = null
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? AgentOptions = null,
+    IReadOnlyList<CapabilityCensus>? Capabilities = null
 );

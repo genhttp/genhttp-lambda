@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Api.Logging;
-using GenHTTP.Lambda.Services.Connectivity;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Deployment.Model;
@@ -27,7 +27,7 @@ namespace GenHTTP.Lambda.Services.Features;
 /// feature so two concurrent deployments never share a number, and removed
 /// when a feature is merged, deleted or swept so memory stays bounded.
 /// </remarks>
-public sealed class FeaturePreview(IDbContextFactory<LambdaDbContext> databases, IDeploymentService deployments, ILimitsService limits,
+public sealed class FeaturePreview(IDbContextFactory<LambdaDbContext> databases, IDeploymentService deployments, ICapabilityRules capabilities,
                                    LambdaOptions options, ILogService log, DatabaseChanges changes)
 {
 
@@ -94,15 +94,14 @@ public sealed class FeaturePreview(IDbContextFactory<LambdaDbContext> databases,
             return null;
         }
 
-        var workspace = await DataSwitches.IsEnabledAsync(database, found.Lambda.Id, DataKinds.Workspace);
-
-        // built as the lambda is, so a preview may connect where the lambda
-        // may - and is not built again on its first request for being told
+        // built as the lambda is, so a preview may use what the lambda may -
+        // and is not built again on its first request for being told
         // otherwise than its deployment was
+        var settings = await capabilities.SettingsOfAsync(database, found.Lambda.Id, found.Lambda.Tier);
+
         return new ResolvedLambda(found.Lambda.Id, found.Lambda.PublicKey, found.Lambda.Tier, found.Feature.BaseVersion,
-                                  found.Feature.Previewed!.Value, workspace,
-                                  new ResolvedFeature(found.Feature.Id, found.Feature.Key, found.Feature.Preview),
-                                  Connectivity: ConnectivityRule.Allows(limits.PolicyOf(found.Lambda.Tier), found.Lambda.Connectivity));
+                                  found.Feature.Previewed!.Value, settings,
+                                  new ResolvedFeature(found.Feature.Id, found.Feature.Key, found.Feature.Preview));
     }
 
     #endregion

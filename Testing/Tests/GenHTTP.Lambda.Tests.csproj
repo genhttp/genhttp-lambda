@@ -18,6 +18,8 @@
 
     <ItemGroup>
         <ProjectReference Include="../../Platform/Core/GenHTTP.Lambda.Core.csproj" />
+        <!-- the contract of a host's capability, among the assemblies of the process as a package of the host's would be -->
+        <ProjectReference Include="../Orders/Acme.Orders.Contracts.csproj" />
         <ProjectReference Include="../../Platform/Web/GenHTTP.Lambda.Web.csproj" />
         <ProjectReference Include="../../Platform/Execution/GenHTTP.Lambda.Execution.csproj" />
         <ProjectReference Include="../../Platform/Rest/GenHTTP.Lambda.Rest.csproj" />
@@ -30,6 +32,11 @@
         <ProjectReference Include="../../Hosts/Cloud/GenHTTP.Lambda.Cloud.csproj" />
         <!-- no host ships it: tested as a host of somebody's own would add it -->
         <ProjectReference Include="../../Integrations/PostgreSql/GenHTTP.Lambda.Integrations.PostgreSql.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- and its source, which a project exported from a lambda carries in place of a package -->
+        <EmbeddedResource Include="../Orders/IOrders.cs" LogicalName="Acme.Orders.IOrders.cs" />
     </ItemGroup>
 
 </Project>

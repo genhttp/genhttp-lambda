@@ -9,7 +9,31 @@ Keys and passwords) only once the app keeps something there or, for keys,
 its code waits for one. No switches, folders, code or column types there;
 entering a key switches secrets on.
 
+What the app can do is a section of its own (Capabilities, *What it can do*
+in the sidebar, titled *What your app can do*): every capability in plain words, where it stands - used, ready,
+waiting for the site operator, declined, not here - what the owner and the
+operator said, and asking or taking a request back. No switches and no
+used-by-code badges: what the app needs the agent switches on. What the code
+uses and needs permission for is a tile on the overview, with the button that
+asks, and the dialog of a refused change asks for it at once.
+
 ## What the sections show
+
+- **Capabilities are the control, the data sections the content** (#264)
+  **(owner)**. The full view's Capabilities lists every capability installed -
+  the platform's and the installation's own alike - with where it stands,
+  whether the code uses it, what it holds against its room, and its one
+  action: the switch of one that keeps data (switching off asks, and
+  deletes), or asking the operator, changing or withdrawing a request, and
+  giving up one that keeps nothing. Database, Workspace and Secrets show
+  only what they hold, with no switch or banner of their own, and are in
+  the sidebar only while on - a link from an old address says it is off
+  and leads to Capabilities. Connectivity and the installation's own have
+  no section beyond it. A kind of data's row is named as its section is, in
+  both views and every language (`useKindName`), never in words of its own.
+  A draft's test data lists the kinds the app has on,
+  with *Reset test data*; a draft whose code uses what the app may not is
+  told so on its overview, which leads to the app's Capabilities.
 
 - **No Stats section (owner)**: the overview sums the traffic up in a line;
   the figures are under Analytics. The overview does not repeat what was
@@ -46,7 +70,8 @@ entering a key switches secrets on.
   About page.
 
 - The full view's sidebar is **grouped** (overview and docs; sharing; develop;
-  program and data; run). A new section joins its group, not the end. On a
+  program and data - the versions, the capabilities and the kinds of data
+  that are on; run). A new section joins its group, not the end. On a
   phone the sections are a bar that opens all of them, never a sideways
   scrolling row **(owner)** (`components/Navigation.tsx`, shared with the
   panel). The sidebar is drawn above the content (`z-20`), so a menu it

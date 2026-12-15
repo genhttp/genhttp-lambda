@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        The contract of the staff directory, which lambdas are compiled
+        against once the operator lets them use it: an assembly of its own,
+        never the host's, so a lambda sees the contract and nothing of what
+        implements it. For .NET 10, as every contract lambdas compile against
+        is. An organization would publish it as a package on a feed of its
+        own; this one has none, so a project exported from a lambda carries
+        its source instead (ColleaguesCapability.Export) - which is why it
+        imports nothing implicitly and switches nullable annotations on in
+        each file: an exported project does neither.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <RootNamespace>Acme.Colleagues</RootNamespace>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+</Project>

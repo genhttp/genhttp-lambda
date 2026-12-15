@@ -49,8 +49,18 @@ timer).
 - **The operator never opens the editor to see how a lambda is set up
   (owner)**: its page sums up every editor section, read only. A feature the
   editor gains gets its line there (`console/uses.tsx`) and a census count.
-- **The operator's actions**: online, tier, domain, connectivity, block,
-  remove. Nothing that is the owner's (data, analytics, showcase, source).
+- **The operator's actions**: online, tier, domain, a capability allowed,
+  declined or revoked, its own data allowance, block, remove. Nothing that is
+  the owner's (switching a capability on or off, data, analytics, showcase,
+  source).
+- **Capabilities are decided in two places (owner, #264)**: the rules per
+  tier in Platform → Capabilities, a matrix of Allow, Ask and Deny per
+  capability (Ask disabled where a tier has no owner to ask); and the
+  requests in Lambdas → Requests, the pending first, then what was decided,
+  each allowed, declined or revoked with a note the owner reads. A lambda's
+  page lists every capability with its state, whether the code uses it, why
+  it stands so and what it holds; a request waiting is a notice there and on
+  the dashboard. Taking a grant away says that nothing is deleted.
 - **The lambdas are listed in one place (owner)**: **All lambdas**, ordered
   by a heading pressed or the list of orders - requests and errors among
   them, ranked across every lambda before the page is cut. Other sections

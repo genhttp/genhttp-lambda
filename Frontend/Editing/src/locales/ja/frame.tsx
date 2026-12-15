@@ -16,7 +16,7 @@ export const frame: EditorMessages['frame'] = {
     deployments: 'デプロイ履歴',
     analytics: 'アクセス解析',
     logs: 'ログ',
-    connectivity: '外部接続',
+    capabilities: '機能',
     code: 'コード',
   },
   sectionsLabel: 'セクション',

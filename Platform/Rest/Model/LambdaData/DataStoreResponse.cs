@@ -1,5 +1,7 @@
 using GenHTTP.Api.Content.Documentation;
 
+using GenHTTP.Lambda.Services.Data;
+
 namespace GenHTTP.Lambda.Rest.Model;
 
 /// <summary>
@@ -11,15 +13,15 @@ namespace GenHTTP.Lambda.Rest.Model;
 /// </remarks>
 [Summary("One kind of data of a lambda, and how full it is.")]
 public sealed record DataStoreResponse(
-    [Summary("Which kind: `database`, the database it keeps its records in; `workspace`, the files it reads and writes; or `secrets`, the API keys and passwords it reads and nobody sees")]
+    [Summary("Which capability keeping data: `database`, the database it keeps its records in; `workspace`, the files it reads and writes; `secrets`, the API keys and passwords it reads and nobody sees; or one the installation adds")]
     string Kind,
     [Summary("Whether the lambda has it switched on")]
     bool Enabled,
-    [Summary("Whether a lambda has it until its owner decides otherwise: the workspace does, the others do not")]
+    [Summary("Whether a lambda has it until its owner decides otherwise: the workspace does, the database and the secrets do not")]
     bool Default,
     [Summary("When it was last switched on or off; absent while it is as it came")]
     DateTime? Changed,
-    [Summary("What it holds: tables, for the database; files, for the workspace; values, for the secrets")]
+    [Summary("What it holds: tables, for the database; files, for the workspace; values, for the secrets; what one the installation adds counts")]
     int Items,
     [Summary("The room that takes, as the allowance counts it; zero for the secrets, which are counted in values")]
     long UsedBytes,
@@ -27,4 +29,10 @@ public sealed record DataStoreResponse(
     long QuotaBytes,
     [Summary("How many it may hold, for a kind counted in values rather than bytes - the secrets")]
     int? MaxItems = null
-);
+)
+{
+
+    public static DataStoreResponse Of(DataStoreInfo store)
+        => new(store.Kind, store.Enabled, store.Default, store.Changed, store.Items, store.UsedBytes, store.QuotaBytes, store.MaxItems);
+
+}

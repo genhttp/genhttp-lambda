@@ -1,3 +1,5 @@
+using GenHTTP.Lambda.Capabilities;
+
 namespace GenHTTP.Lambda.Services.Workspace;
 
 /// <summary>
@@ -17,11 +19,15 @@ public interface IWorkspaceVault
 
     /// <summary>
     /// What a compiled lambda - or the preview of a feature - reads and
-    /// writes its files through.
+    /// writes its files through: <c>Workspace</c> in its code.
     /// </summary>
     /// <param name="room">The room of the lambda's data, as its tier allows it now</param>
     /// <param name="beside">The room the rest of its data - its database - takes</param>
-    WorkspaceBinding Bind(long lambdaId, long? featureId, Func<CancellationToken, ValueTask<long>> room, Func<CancellationToken, ValueTask<long>> beside);
+    /// <remarks>
+    /// Only for a workspace that is switched on: one switched off is handed a
+    /// stand-in that refuses every call, saying how to switch it on.
+    /// </remarks>
+    ILambdaWorkspace Bind(long lambdaId, long? featureId, Func<CancellationToken, ValueTask<long>> room, Func<CancellationToken, ValueTask<long>> beside);
 
     /// <summary>
     /// The room the workspace of a lambda - or a feature's copy of it -

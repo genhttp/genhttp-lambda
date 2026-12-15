@@ -314,7 +314,7 @@ export function LambdasSection({ access }: { access: Access }) {
                     </td>
                     <td className="px-3 py-2">{lambda.blocked ? <BlockedBadge /> : <StatusBadge version={lambda.activeVersion} />}</td>
                     <td className="px-3 py-2"><TierBadge tier={lambda.tier} label={lambda.tierLabel} /></td>
-                    <td className="px-3 py-2"><UseMarks uses={lambda.uses} connectivity={lambda.connectivity} /></td>
+                    <td className="px-3 py-2"><UseMarks uses={lambda.uses} capabilities={lambda.capabilities} /></td>
                     <td className="px-3 py-2 text-right tabular-nums text-slate-500">{count(lambda.requests)}</td>
                     <td className={`px-3 py-2 text-right tabular-nums ${lambda.failed > 0 ? 'text-red-500' : 'text-slate-500'}`}>{count(lambda.failed)}</td>
                     <td className="px-3 py-2 text-slate-500">{lambda.visited ? <Ago at={lambda.visited} /> : '—'}</td>
@@ -337,7 +337,7 @@ export function LambdasSection({ access }: { access: Access }) {
                     <div className="-ml-2 mt-1.5 flex flex-wrap items-center gap-1.5">
                       {lambda.blocked ? <BlockedBadge /> : <StatusBadge version={lambda.activeVersion} />}
                       <TierBadge tier={lambda.tier} label={lambda.tierLabel} />
-                      <span className="ml-1"><UseMarks uses={lambda.uses} connectivity={lambda.connectivity} /></span>
+                      <span className="ml-1"><UseMarks uses={lambda.uses} capabilities={lambda.capabilities} /></span>
                     </div>
                     <p className="mt-1.5 text-slate-500">
                       {count(lambda.requests)} requests{lambda.failed > 0 && <span className="text-red-500"> · {count(lambda.failed)} errors</span>} · created <Ago at={lambda.created} />

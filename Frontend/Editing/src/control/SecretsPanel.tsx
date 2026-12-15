@@ -31,9 +31,11 @@ type Editing = { name?: string; replacing: boolean } | null;
  * switches secrets on if the agent left them off, since the owner asked for
  * exactly that by typing one in.
  */
-export function SecretsPanel({ listing, readOnly, onChanged }: {
+export function SecretsPanel({ listing, readOnly, kept = false, onChanged }: {
   listing: SecretListing | null;
   readOnly: boolean;
+  /** Whether the lambda only keeps them from before: they are deleted, never set. */
+  kept?: boolean;
   onChanged: () => Promise<void>;
 }) {
   const control = useControl();
@@ -54,14 +56,14 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
   const asked = params.get('set');
 
   useEffect(() => {
-    if (asked && listing && !readOnly) {
+    if (asked && listing && !readOnly && !kept) {
       setEditing({ name: asked, replacing: listing.secrets.some((s) => s.name === asked) });
 
       const rest = new URLSearchParams(params);
       rest.delete('set');
       setParams(rest, { replace: true });
     }
-  }, [asked, listing, readOnly, params, setParams]);
+  }, [asked, listing, readOnly, kept, params, setParams]);
 
   if (!listing) {
     return (
@@ -72,7 +74,7 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
   async function save(name: string, value: string) {
     // what the owner types in the simple view is a request to have secrets
     if (!listing?.enabled && !feature) {
-      await api.enableData(control.privateKey, 'secrets');
+      await api.enableCapability(control.privateKey, 'secrets');
     }
 
     await api.secrets.set(control.privateKey, name, value, feature);
@@ -105,10 +107,11 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
   const full = stored.length >= listing.limit;
   const deleting = stored.find((s) => s.name === removing) ?? null;
 
-  // off in the full view is said by the switch above, and a draft's copy is
-  // never off on its own; what is left to say is what the code would read
+  // off in the full view is the capabilities' to say and to switch, and a
+  // draft's copy is never off on its own; what is left to say is what the
+  // code would read
   if (!listing.enabled && !simple) {
-    // the switch above says they are off; nothing more to say unless the code wants some
+    // nothing more to say unless the code wants some
     if (listing.used.length === 0 && !feature) {
       return null;
     }
@@ -122,21 +125,10 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
             {listing.used.length > 0 ? said.offWanted(<Names names={listing.used} />) : said.offText}
           </p>
         </div>
-        {!readOnly && !feature && (
-          <button
-            type="button"
-            className="btn-primary !px-4 !py-1.5 text-[13px]"
-            onClick={async () => {
-              try {
-                await api.enableData(control.privateKey, 'secrets');
-                toast(t.data.kinds.secrets.switchedOn, 'success');
-                await Promise.all([onChanged(), control.refresh()]);
-              } catch (error) {
-                toast(error instanceof ApiError ? error.message : t.data.switchFailed, 'error');
-              }
-            }}
-          >
-            {said.switchOn}
+        {/* switched on where every capability is, not here: this is what it holds */}
+        {!feature && (
+          <button type="button" className="btn-ghost !px-3 !py-1.5 text-[13px]" onClick={control.openCapabilities}>
+            {t.capabilities.openCapabilities}
           </button>
         )}
       </div>
@@ -155,7 +147,7 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
               <IconKey className="h-4 w-4 text-slate-400" />
               {feature ? said.copyContents : said.contents}
             </h2>
-            {!readOnly && (
+            {!readOnly && !kept && (
               <button type="button" onClick={() => setEditing({ replacing: false })} disabled={full} className="btn-primary !px-4 !py-1.5 text-[13px]">
                 <IconPlus className="h-3.5 w-3.5" />
                 {said.add}
@@ -180,7 +172,7 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
                 <IconKey className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                 <code className="min-w-0 flex-1 truncate font-mono text-[13px] font-medium">{name}</code>
                 {simple && <span className="hidden text-xs text-amber-700 dark:text-amber-400 sm:inline">{plain.needed}</span>}
-                {!readOnly && (
+                {!readOnly && !kept && (
                   <button type="button" onClick={() => setEditing({ name, replacing: false })} className="btn-primary !px-3.5 !py-1 text-[13px]">
                     {simple ? plain.enter : said.setIt}
                   </button>
@@ -228,14 +220,16 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
 
               {!readOnly && (
                 <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setEditing({ name: secret.name, replacing: true })}
-                    className="btn-ghost !px-3 !py-1 text-[13px]"
-                    title={said.replaceHint}
-                  >
-                    {simple ? plain.change : said.replace}
-                  </button>
+                  {!kept && (
+                    <button
+                      type="button"
+                      onClick={() => setEditing({ name: secret.name, replacing: true })}
+                      className="btn-ghost !px-3 !py-1 text-[13px]"
+                      title={said.replaceHint}
+                    >
+                      {simple ? plain.change : said.replace}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setRemoving(secret.name)}
@@ -258,7 +252,7 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
             </span>
             <h3 className="mt-4 font-medium">{said.empty}</h3>
             <p className="mt-1 max-w-md text-[13px] text-slate-500">{said.emptyText}</p>
-            {!readOnly && (
+            {!readOnly && !kept && (
               <button type="button" onClick={() => setEditing({ replacing: false })} className="btn-primary mt-5 !px-4 !py-1.5 text-[13px]">
                 <IconPlus className="h-3.5 w-3.5" />
                 {said.add}
@@ -277,7 +271,7 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
               <li key={name}>
                 <button
                   type="button"
-                  disabled={readOnly}
+                  disabled={readOnly || kept}
                   onClick={() => setEditing({ name, replacing: false })}
                   className="inline-flex items-center gap-1.5 border border-dashed border-slate-300 px-2.5 py-1 font-mono text-[12px] text-slate-600 hover:border-accent-500 hover:text-accent-600 disabled:pointer-events-none dark:border-ink-700 dark:text-slate-400 dark:hover:text-accent-400"
                 >
@@ -290,7 +284,8 @@ export function SecretsPanel({ listing, readOnly, onChanged }: {
         </section>
       )}
 
-      {!simple && <HowTo />}
+      {/* how to use what the code may no longer use would only mislead */}
+      {!simple && !kept && <HowTo />}
 
       <SecretDialog
         open={editing !== null}

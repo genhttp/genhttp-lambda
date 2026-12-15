@@ -2,9 +2,12 @@ using System.ComponentModel.DataAnnotations;
 
 using GenHTTP.Api.Content.Documentation;
 
+using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
+using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Integrations;
 using GenHTTP.Lambda.Services.Optimization;
 using GenHTTP.Lambda.Services.QuietHours;
@@ -50,7 +53,7 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
         => Refusing.Async(() => ChangeSettingsAsync(optimizeDatabases, profile));
 
     [Tool("read_limits", Title = "Read the limits", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Summary("What a lambda may have and do, per tier and for all of them: the room for a version and for the data in bytes, how many days of analytics it is shown, whether it connects to other servers while nothing was decided, what each tier is called, the tier new lambdas start in, how many versions and drafts a lambda keeps, after how many unused hours a sandbox lambda goes offline and is removed, the showcase picture's size, the requests a second a lambda answers, and how many builds an address may ask the build agent for a day.")]
+    [Summary("What a lambda may have and do, per tier and for all of them: the room for a version and for the data in bytes, how many days of analytics it is shown, what each tier is called, the tier new lambdas start in, how many versions and drafts a lambda keeps, after how many unused hours a sandbox lambda goes offline and is removed, the showcase picture's size, the requests a second a lambda answers, and how many builds an address may ask the build agent for a day.")]
     public ValueTask<object> ReadLimits()
         => Refusing.Async(() =>
         {
@@ -148,7 +151,6 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
     public sealed record TierChange([Summary("The room for a version, its code and resources, in bytes.")] long? BuildBytes = null,
                                     [Summary("The room for the data, the database and the workspace together, in bytes.")] long? DataBytes = null,
                                     [Summary("How many days of analytics its lambdas are shown.")] int? AnalyticsDays = null,
-                                    [Summary("Whether its lambdas connect to other servers while nothing was decided about them.")] bool? Connectivity = null,
                                     [Summary("What the tier is called on the pages; empty for the platform's own name for it."), MaxLength(40)] string? Label = null);
 
     /// <summary>
@@ -215,7 +217,6 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
          : new TierSettings(change.BuildBytes ?? current.BuildBytes,
                             change.DataBytes ?? current.DataBytes,
                             change.AnalyticsDays ?? current.AnalyticsDays,
-                            change.Connectivity ?? current.Connectivity,
                             change.Label == null ? current.Label : string.IsNullOrWhiteSpace(change.Label) ? null : change.Label.Trim());
 
     private static object Describe(ProductLimits limits) => new
@@ -233,13 +234,12 @@ public sealed class SettingsOperatorTools(ISettingsService settings, ILimitsServ
         buildsPerDay = limits.BuildsPerDay
     };
 
-    private static object Describe(TierSettings tier) => new
+    private static object Describe(TierSettings values) => new
     {
-        buildBytes = tier.BuildBytes,
-        dataBytes = tier.DataBytes,
-        analyticsDays = tier.AnalyticsDays,
-        connectivity = tier.Connectivity,
-        label = tier.Label
+        buildBytes = values.BuildBytes,
+        dataBytes = values.DataBytes,
+        analyticsDays = values.AnalyticsDays,
+        label = values.Label
     };
 
     #endregion

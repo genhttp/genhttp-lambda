@@ -38,6 +38,7 @@ export const buildBox: KitMessages['buildBox'] = {
     removeFile: 'Rimozione di un file',
     files: 'Controllo dei file salvati',
     services: 'Richiesta di accesso a servizi esterni',
+    permission: 'Richiesta di un permesso al gestore del sito',
     site: (site) => `Lettura di ${site}`,
     search: 'Ricerca sul web',
     attachment: 'Lettura del file allegato',

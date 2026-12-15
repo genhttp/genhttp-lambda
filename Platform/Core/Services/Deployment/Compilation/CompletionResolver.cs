@@ -3,8 +3,6 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-using GenHTTP.Lambda.Api.Databases;
-
 namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 
 /// <summary>
@@ -37,7 +35,8 @@ public static class CompletionResolver
     /// <param name="code">The snippet as the editor has it</param>
     /// <param name="line">The line the caret is on, counting from zero</param>
     /// <param name="column">The column the caret is at, counting from zero</param>
-    public static IReadOnlyList<ResolvedCompletion> Resolve(string code, int line, int column, DatabaseBinding binding)
+    /// <param name="surface">What the lambda's code is compiled with</param>
+    public static IReadOnlyList<ResolvedCompletion> Resolve(string code, int line, int column, CodeSurface surface)
     {
         (code, column) = Complete(code, line, column);
 
@@ -45,9 +44,9 @@ public static class CompletionResolver
 
         var scope = "Lambda_completion";
 
-        var wrapped = SourceBuilder.Wrap(snippet, string.Empty, scope, binding);
+        var wrapped = SourceBuilder.Wrap(snippet, scope, surface.Members, surface.Imports);
 
-        var compilation = CSharpCompilation.Create(scope, [wrapped], ReferenceProvider.Resolve(binding), Options);
+        var compilation = CSharpCompilation.Create(scope, [wrapped], surface.References, Options);
 
         var model = compilation.GetSemanticModel(wrapped);
 

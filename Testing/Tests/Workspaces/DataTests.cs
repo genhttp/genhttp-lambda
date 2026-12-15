@@ -1,5 +1,6 @@
 using System.Net;
 
+using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Services.Workspace;
 using GenHTTP.Lambda.Tests.Infrastructure;
@@ -50,7 +51,7 @@ public sealed class DataTests
         Assert.IsTrue(workspace.Enabled);
         Assert.IsTrue(workspace.Default);
         Assert.IsNull(workspace.Changed, "nobody chose anything yet");
-        Assert.AreEqual(fixture.Limits.WorkspaceOf(Data.Entities.LambdaTier.Sandbox).Quota, workspace.QuotaBytes);
+        Assert.AreEqual(fixture.Limits.WorkspaceOf(GenHTTP.Lambda.Api.LambdaTier.Sandbox).Quota, workspace.QuotaBytes);
     }
 
     private static async Task DataIsSharedByEveryVersionAndLeftAloneByDeployingAsync(LambdaFixture fixture)
@@ -85,11 +86,16 @@ public sealed class DataTests
 
         await PutFileAsync(fixture, lambda.PrivateKey, "uploads/a.txt", "a");
 
-        using var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/data/workspace");
+        using var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/workspace");
 
         Assert.AreEqual(HttpStatusCode.OK, off.StatusCode, await off.Content.ReadAsStringAsync());
 
-        var store = await off.GetContentAsync<DataStoreResponse>();
+        var standing = await off.GetContentAsync<LambdaCapabilityResponse>();
+
+        Assert.IsFalse(standing.On, "switched off");
+        Assert.AreEqual("Available", standing.State, "and it can be switched on again");
+
+        var store = standing.Data!;
 
         Assert.IsFalse(store.Enabled);
         Assert.IsNotNull(store.Changed);
@@ -120,7 +126,7 @@ public sealed class DataTests
             Assert.AreEqual(HttpStatusCode.OK, written.StatusCode);
         }
 
-        using (var _ = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/data/workspace")) { }
+        using (var _ = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/workspace")) { }
 
         // compiled with a workspace, it is compiled again without one on its
         // next request - no deployment needed, and none would help
@@ -140,9 +146,12 @@ public sealed class DataTests
             Assert.IsTrue(said.Storage.UsesWorkspace, "which is what the editor warns about before it is switched off");
         }
 
-        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/workspace"))
+        using (var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/workspace"))
         {
-            Assert.IsTrue((await on.GetContentAsync<DataStoreResponse>()).Enabled);
+            var standing = await on.GetContentAsync<LambdaCapabilityResponse>();
+
+            Assert.IsTrue(standing.On);
+            Assert.AreEqual("Active", standing.State);
         }
 
         using (var read = await fixture.GetAsync($"http://{lambda.PublicKey}.localhost/read"))
@@ -160,7 +169,7 @@ public sealed class DataTests
     {
         var lambda = await fixture.CreateLambdaAsync();
 
-        using (var _ = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/data/workspace")) { }
+        using (var _ = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/workspace")) { }
 
         using var saved = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{lambda.PrivateKey}/versions?deploy=true",
                                                   LambdaFixture.Version("return Layout.Create().Add(Workspace.Files());"));
@@ -178,14 +187,14 @@ public sealed class DataTests
 
         for (var i = 0; i < 2; i++)
         {
-            using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/data/workspace");
+            using var on = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/workspace");
 
             Assert.AreEqual(HttpStatusCode.OK, on.StatusCode);
         }
 
         for (var i = 0; i < 2; i++)
         {
-            using var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/data/workspace");
+            using var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/workspace");
 
             Assert.AreEqual(HttpStatusCode.OK, off.StatusCode);
         }
@@ -213,7 +222,7 @@ public sealed class DataTests
 
         Assert.HasCount(3, await ListAsync(fixture, lambda.PrivateKey));
 
-        using var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/data/workspace");
+        using var off = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/workspace");
 
         Assert.AreEqual(HttpStatusCode.Forbidden, off.StatusCode);
     }
