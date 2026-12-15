@@ -84,7 +84,7 @@ public static class CodeGuard
     public static IReadOnlyList<CompilationDiagnostic> InspectCompilation(Microsoft.CodeAnalysis.Compilation compilation, bool connectivity)
         => [.. HostGuard.Inspect(compilation, CodeReach.Of(compilation), connectivity),
             .. DatabaseGuard.InspectConstruction(compilation), .. WaitingGuard.Inspect(compilation),
-            .. DatabaseGuard.InspectEntityFramework(compilation),
+            .. DatabaseGuard.InspectEntityFramework(compilation), .. DatabaseGuard.InspectMigrations(compilation),
             .. (connectivity ? [] : ConnectivityGuard.Inspect(compilation))];
 
     /// <summary>

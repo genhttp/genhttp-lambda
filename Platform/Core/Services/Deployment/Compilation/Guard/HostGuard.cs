@@ -329,6 +329,8 @@ internal static partial class HostGuard
         new("System.Xml.XmlDocument", "Load", Files, Overloads.PathFirst),
         new("System.Xml.XmlDocument", "Save", Files, Overloads.PathFirst),
         new("System.Xml.XmlDataDocument", "Load", Files, Overloads.PathFirst),
+        // reads the migrations of whatever directories a configuration of the lambda's own names
+        new("EvolveDb.Migration.FileMigrationLoader", ".ctor", Files),
         // what reads the files an entity or a schema names - XmlUrlResolver and its kind are refused as types
         new("System.Xml.XmlResolver", "FileSystemResolver", Files),
         new("System.Xml.Schema.XmlSchemaCollection", "Add", Files, Overloads.TwoStrings),
