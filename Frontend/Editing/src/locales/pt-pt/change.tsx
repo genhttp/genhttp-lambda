@@ -19,7 +19,6 @@ export const change: EditorMessages['change'] = {
   newFeature: 'Novo rascunho',
   full: (limit) =>
     `Atingiste o limite de ${limit} rascunhos ativos. Continua um rascunho existente, ou põe um online ou descarta-o primeiro.`,
-  unlimited: 'Com a palavra-passe do site, esta tarefa corre com os limites alargados configurados pelo operador.',
   left: (left, perDay) => (left === 1 ? `Resta 1 de ${perDay} hoje` : `Restam ${left} de ${perDay} hoje`),
   leftTitle: 'A página Criar e esta secção partilham o mesmo limite diário de pedidos.',
   noneLeft: (time) =>

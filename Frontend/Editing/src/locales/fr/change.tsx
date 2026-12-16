@@ -22,7 +22,6 @@ export const change: EditorMessages['change'] = {
   newFeature: 'Nouveau brouillon',
   full: (limit) =>
     `Vous avez atteint la limite de ${count(limit, 'brouillon actif', 'brouillons actifs')}. Poursuivez un brouillon existant, ou commencez par en mettre un en ligne ou en supprimer un.`,
-  unlimited: 'Avec le mot de passe du site, cette exécution bénéficie des limites étendues configurées par l’opérateur.',
   left: (left, perDay) => `Il en reste ${left} sur ${perDay} aujourd’hui`,
   leftTitle: 'La page de création et cette section partagent le même quota quotidien de demandes.',
   noneLeft: (time) => `Limite quotidienne atteinte. Vous pourrez envoyer de nouvelles demandes à partir de ${time}.`,

@@ -20,7 +20,6 @@ export const change: EditorMessages['change'] = {
   newFeature: 'Nowy szkic',
   full: (limit) =>
     `Osiągnięto limit aktywnych szkiców (${limit}). Kontynuuj istniejący szkic albo najpierw jeden z nich udostępnij lub odrzuć.`,
-  unlimited: 'Z hasłem strony zadanie działa w ramach rozszerzonych limitów skonfigurowanych przez operatora.',
   left: (left, perDay) => `Pozostało dziś: ${left} z ${perDay}`,
   leftTitle: 'Strona budowania i ta sekcja współdzielą jeden dzienny limit zapytań.',
   noneLeft: (time) => `Osiągnięto limit dzienny. Kolejne zapytania będzie można wysłać od ${time}.`,

@@ -19,7 +19,6 @@ export const change: EditorMessages['change'] = {
   newFeature: 'Nuevo borrador',
   full: (limit) =>
     `Has alcanzado el límite de ${limit} borradores activos. Continúa con uno existente, o pon uno en línea o descártalo primero.`,
-  unlimited: 'Con la contraseña del sitio, se ejecuta con los límites ampliados configurados por el operador.',
   left: (left, perDay) => (left === 1 ? `Hoy te queda 1 de ${perDay}` : `Hoy te quedan ${left} de ${perDay}`),
   leftTitle: 'La página de creación y esta sección comparten el mismo límite diario de solicitudes.',
   noneLeft: (time) =>

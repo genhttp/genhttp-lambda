@@ -23,8 +23,6 @@ export const change = {
   newFeature: 'New draft',
   full: (limit: number) =>
     `You’ve reached the limit of ${limit} active drafts. Continue an existing draft, or put one online or discard it first.`,
-  /** Under the box, while a value in the lists - a model, say - that only runs with the installation's password is chosen. */
-  unlimited: 'With the site password, this runs using the extended limits configured by the operator.',
   left: (left: number, perDay: number) => `${left} of ${perDay} left today`,
   leftTitle: 'The build page and this section share one daily request allowance.',
   noneLeft: (time: string) => `Daily limit reached. You can send more requests starting at ${time}.`,

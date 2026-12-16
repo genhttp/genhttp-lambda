@@ -65,8 +65,6 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
 
     public int PerDay => allowance.PerDay;
 
-    public bool PasswordSet => gate.PasswordSet;
-
     public bool BuildsOffered() => Available && settings.Get().Builds;
 
     public bool ChangesOffered() => Available && settings.Get().Changes;
@@ -75,19 +73,16 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
     {
         if (provider?.Capabilities is not { } capabilities)
         {
-            return new AgentOffer([], [], null, [], null, Cancels: false);
+            return new AgentOffer([], Cancels: false);
         }
 
         var offered = gate.Offer(capabilities);
-
-        var models = offered.FirstOrDefault(o => o.Name == AgentModelNames.ModelOption);
-        var efforts = offered.FirstOrDefault(o => o.Name == AgentModelNames.EffortOption);
 
         var policy = capabilities.Attachments is { } taken
             ? new AttachmentPolicy(taken.MediaTypes, Math.Min(taken.MaxBytes, AgentAttachments.LongestFile), taken.MaxCount)
             : null;
 
-        return new AgentOffer(offered, models?.Values ?? [], models?.Default, [.. efforts?.Values.Select(v => v.Name) ?? []], efforts?.Default, policy,
+        return new AgentOffer(offered, policy,
                               capabilities.ReturnsFiles, AgentWebScopeNames.Name(capabilities.Web.Reads), capabilities.Web.Searches, capabilities.Cancels,
                               capabilities.Asks);
     }
@@ -117,8 +112,8 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
     public ValueTask<AgentSettings> ChangeSettingsAsync(AgentSettingsChange change, CancellationToken cancellation = default)
         => settings.SaveAsync(AgentGate.Change(settings.Get(), provider?.Capabilities, change), cancellation);
 
-    public AgentLimits LimitsOf(bool guarded)
-        => provider?.Capabilities is { } capabilities ? gate.LimitsOf(capabilities, guarded) : new AgentLimits(null, null);
+    public AgentLimits LimitsOf()
+        => provider?.Capabilities is { } capabilities ? gate.LimitsOf(capabilities) : new AgentLimits(null, null);
 
     public async ValueTask<AgentSystem?> SystemAsync(CancellationToken cancellation = default)
     {
@@ -274,7 +269,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
 
         var wanted = PromptOf(ask, previous, "Say what you would like built.");
 
-        var choice = gate.Choose(CapabilitiesOf(agent), ask.Options, ask.Password);
+        var choice = gate.Resolve(CapabilitiesOf(agent));
 
         if (!allowance.Spend(caller))
         {
@@ -422,7 +417,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
 
         var wanted = PromptOf(ask, previous, "Say what should be different.");
 
-        var choice = gate.Choose(CapabilitiesOf(agent), ask.Options, ask.Password);
+        var choice = gate.Resolve(CapabilitiesOf(agent));
 
         // asked before anything is spent: a second run of the same lambda is
         // refused, and refusing it should not cost the owner one
@@ -524,7 +519,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
             State = AgentRunState.Starting,
             Prompt = prompt,
             Options = StoredOptions.Write(choice.Options),
-            Guarded = choice.Guarded,
+            Guarded = false,
             Language = AgentInput.Language(ask.Language),
             View = view,
             Deploy = kind == AgentRunKind.Change && ask.Deploy,

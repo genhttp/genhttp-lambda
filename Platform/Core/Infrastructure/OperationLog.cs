@@ -185,12 +185,12 @@ public static class OperationLog
     }
 
     public static void AgentSettingsChanged(this ILogger logger, AgentSettings saved)
-        => logger.LogInformation("Updated agent settings builds {Builds} changes {Changes} access {Access} defaults {Defaults} limits {Limits} guarded {Guarded} by operator",
+        => logger.LogInformation("Updated agent settings builds {Builds} changes {Changes} defaults {Defaults} limits {Limits} taskOptions {TaskOptions} taskLimits {TaskLimits} by operator",
                                  saved.Builds, saved.Changes,
-                                 string.Join(',', saved.Access.SelectMany(o => o.Value.Select(v => $"{o.Key}.{v.Key}:{OptionAccessNames.Name(v.Value)}"))),
                                  string.Join(',', saved.Defaults.Select(d => $"{d.Key}:{d.Value}")),
                                  $"{saved.Limits.Seconds?.ToString() ?? "agent"}s/{saved.Limits.Steps?.ToString() ?? "agent"}",
-                                 $"{saved.GuardedLimits.Seconds?.ToString() ?? "agent"}s/{saved.GuardedLimits.Steps?.ToString() ?? "agent"}");
+                                 string.Join(',', saved.EffectiveTaskOptions.Select(d => $"{d.Key}:{d.Value}")),
+                                 $"{saved.EffectiveTaskLimits.Seconds?.ToString() ?? "agent"}s/{saved.EffectiveTaskLimits.Steps?.ToString() ?? "agent"}");
 
     public static void GuideSectionChanged(this ILogger logger, GuideSection section)
         => logger.LogInformation("Changed guide section '{Title}' bytes {Bytes} by operator", section.Title, section.Bytes);

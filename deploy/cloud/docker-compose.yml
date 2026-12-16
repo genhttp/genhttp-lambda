@@ -93,12 +93,6 @@ services:
       # no Change section in the editor.
       LAMBDA_AGENT_URL: http://agent:8401
       LAMBDA_AGENT_TOKEN: ${LAMBDA_AGENT_TOKEN:-}
-      # the password for the models the panel puts behind one (Fable, unless
-      # the operator decides otherwise); unset, those are not offered at all -
-      # there is no default password, because a password in a tracked file is
-      # not one. The old name is still read, for an .env from before.
-      LAMBDA_AGENT_PASSWORD: ${LAMBDA_AGENT_PASSWORD:-}
-      LAMBDA_AGENT_FABLE_PASSWORD: ${LAMBDA_AGENT_FABLE_PASSWORD:-}
       # A dump of the process when it dies of something it could not catch.
       #
       # A native crash leaves .NET no chance to say anything: heap corruption

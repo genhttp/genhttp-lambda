@@ -98,9 +98,7 @@ public sealed class LambdaAgentResource(IAgentService agents, ILambdaCatalog cat
              With `continues` the prompt may be left out: the message carries on with what the earlier one was asked.
              """)]
     [Response(ResponseStatus.Accepted, "The message was taken on.")]
-    [Response(ResponseStatus.BadRequest, "The prompt says too little, an option or a value is not one offered here, a file is not there any more, or the message to carry on from is not.")]
-    [Response(ResponseStatus.Forbidden, "A value asked for needs the installation's password, and this is not it - or the lambda is a demo.",
-              Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.BadRequest, "The prompt says too little, a file is not there any more, or the message to carry on from is not.")]
     [Response(ResponseStatus.Conflict, "A message about this lambda is under way already. Wait for it, or stop it first.")]
     [Response(ResponseStatus.NotFound, "No lambda has this editor key, it has no such feature to go on with, or this installation takes no messages from here.",
               Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]

@@ -113,7 +113,6 @@ export const workspace: KitMessages['workspace'] = {
   goOnline: '변경 사항을 자동으로 온라인으로 전환',
   goOnlineOn: '잘 동작하는 변경 사항은 준비되는 대로 바로 온라인으로 전환돼요.',
   goOnlineOff: '먼저 써 보실 수 있도록 변경 사항을 초안으로 저장해 둬요.',
-  withPassword: (model) => `${model} (비밀번호)`,
   left: (left, perDay) => `오늘 ${perDay}회 중 ${left}회 남았어요`,
   noneLeft: (time) => `오늘 사용 한도에 도달했어요. ${time}부터 다시 요청할 수 있어요.`,
   /** Where the operator of the site switched building off, or there is no agent. */

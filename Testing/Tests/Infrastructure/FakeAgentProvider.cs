@@ -65,12 +65,12 @@ public sealed class FakeAgentProvider : IAgentProvider, IAgentTaskProvider, IInt
 
     /// <summary>
     /// What it offers where a test does not say otherwise: an option that is
-    /// no model, a value behind the password, files, the web, questions back.
+    /// no model, files, the web, questions back.
     /// </summary>
     public static readonly AgentCapabilities Everything = new(
         new AgentDisclosure("Test agent", "Nobody in particular", [new AgentDestination("A test", "localhost", "Nothing leaves the test.")]),
         [
-            new AgentOption("engine", "Engine", [new AgentOptionValue("swift", "Swift"), new AgentOptionValue("thorough", "Thorough", "Takes its time", Guarded: true)], "swift"),
+            new AgentOption("engine", "Engine", [new AgentOptionValue("swift", "Swift"), new AgentOptionValue("thorough", "Thorough", "Takes its time")], "swift"),
             new AgentOption("tone", "Tone", [new AgentOptionValue("plain", "Plain"), new AgentOptionValue("warm", "Warm")], "plain")
         ],
         new AgentAttachmentPolicy(["image/*", "text/*", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

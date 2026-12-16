@@ -19,7 +19,6 @@ export const change: EditorMessages['change'] = {
   newFeature: 'Draf baru',
   full: (limit) =>
     `Anda telah mencapai batas ${limit} draf aktif. Lanjutkan draf yang ada, atau jadikan online atau buang salah satu terlebih dahulu.`,
-  unlimited: 'Dengan kata sandi situs, proses ini berjalan menggunakan batas tambahan yang diatur operator.',
   left: (left, perDay) => `Sisa ${left} dari ${perDay} hari ini`,
   leftTitle: 'Halaman Buat dan bagian ini berbagi satu kuota permintaan harian.',
   noneLeft: (time) => `Batas harian tercapai. Anda dapat mengirim permintaan lagi mulai pukul ${time}.`,

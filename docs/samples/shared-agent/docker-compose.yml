@@ -41,7 +41,6 @@ services:
       LAMBDA_MCP_ORIGINS: team-a
       LAMBDA_AGENT_URL: http://agent:8401
       LAMBDA_AGENT_TOKEN: ${TEAM_A_AGENT_TOKEN:?set TEAM_A_AGENT_TOKEN in .env - openssl rand -hex 32}
-      LAMBDA_AGENT_PASSWORD: ${TEAM_A_AGENT_PASSWORD:-}
       LAMBDA_USAGE_REPORTS: ${LAMBDA_USAGE_REPORTS:-true}
     volumes:
       - team-a-data:/data
@@ -56,7 +55,6 @@ services:
       LAMBDA_MCP_ORIGINS: team-b
       LAMBDA_AGENT_URL: http://agent:8401
       LAMBDA_AGENT_TOKEN: ${TEAM_B_AGENT_TOKEN:?set TEAM_B_AGENT_TOKEN in .env - openssl rand -hex 32}
-      LAMBDA_AGENT_PASSWORD: ${TEAM_B_AGENT_PASSWORD:-}
       LAMBDA_USAGE_REPORTS: ${LAMBDA_USAGE_REPORTS:-true}
     volumes:
       - team-b-data:/data

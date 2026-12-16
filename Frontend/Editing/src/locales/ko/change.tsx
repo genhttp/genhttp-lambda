@@ -19,7 +19,6 @@ export const change: EditorMessages['change'] = {
   newFeature: '새 초안',
   full: (limit) =>
     `진행 중인 초안이 최대 ${limit}개에 도달했어요. 기존 초안을 이어서 작업하거나, 먼저 하나를 온라인으로 전환하거나 삭제해 주세요.`,
-  unlimited: '사이트 비밀번호를 입력하면 운영자가 설정한 확장 제한으로 실행돼요.',
   left: (left, perDay) => `오늘 ${perDay}번 중 ${left}번 남음`,
   leftTitle: '만들기 페이지와 이 섹션이 하루 요청 한도를 함께 사용해요.',
   noneLeft: (time) => `하루 한도를 모두 사용했어요. ${time}부터 다시 요청할 수 있어요.`,

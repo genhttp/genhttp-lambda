@@ -98,7 +98,6 @@ export const workspace: KitMessages['workspace'] = {
   goOnline: 'Metti online le modifiche automaticamente',
   goOnlineOn: 'Le modifiche funzionanti vanno online appena sono pronte.',
   goOnlineOff: 'Le modifiche vengono salvate in una bozza, così può provarle prima.',
-  withPassword: (value) => `${value} (password)`,
   left: (left, perDay) => `Ne restano ${left} su ${perDay} per oggi`,
   noneLeft: (time) => `Limite giornaliero raggiunto. Potrà inviare altre richieste dalle ${time}.`,
   noBuilds: 'La creazione di nuove app direttamente su questo sito è disattivata. Colleghi invece il suo assistente IA.',

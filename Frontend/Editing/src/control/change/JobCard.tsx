@@ -1,6 +1,6 @@
+import { formatOptionLabels } from '@genhttp-lambda/kit/agent/options';
 import { isActive, type ChangeJob } from '@genhttp-lambda/kit/api';
 import { FileList, RunFiles, RunHeader, RunProgress } from '@genhttp-lambda/kit/components/AgentRun';
-import { useChoiceLabel, type AgentChoiceState } from '@genhttp-lambda/kit/components/AgentChoice';
 import { useT } from '@genhttp-lambda/kit/i18n';
 import { span } from '@genhttp-lambda/kit/ui/format';
 import { useShared } from '@genhttp-lambda/kit/ui/words';
@@ -11,14 +11,13 @@ import { Outcome } from './Outcome';
 import { StepText, Timeline } from './Steps';
 
 /** One change: what was asked, where it has got to or how it ended, and everything the agent did on the way. */
-export function JobCard({ control, job, choice, onAgain }: { control: Control; job: ChangeJob; choice: AgentChoiceState; onAgain: () => void }) {
+export function JobCard({ control, job, onAgain }: { control: Control; job: ChangeJob; onAgain: () => void }) {
   const said = useEditorT().change;
   const kit = useT();
   const shared = useShared();
-  const ranOn = useChoiceLabel();
   const running = isActive(job);
   const offer = control.agent.state?.offer;
-  const ran = ranOn(offer, job.options ?? { ...(job.model ? { model: job.model } : {}), ...(job.effort ? { effort: job.effort } : {}) });
+  const ran = formatOptionLabels(offer, job.options ?? { ...(job.model ? { model: job.model } : {}), ...(job.effort ? { effort: job.effort } : {}) });
   const given = job.feature ? control.features.find((f) => f.key === job.feature) : undefined;
 
   const metaParts = [
@@ -45,7 +44,7 @@ export function JobCard({ control, job, choice, onAgain }: { control: Control; j
         </div>
       )}
 
-      {running ? <Progress control={control} job={job} /> : <Outcome control={control} job={job} choice={choice} onAgain={onAgain} />}
+      {running ? <Progress control={control} job={job} /> : <Outcome control={control} job={job} onAgain={onAgain} />}
 
       <RunFiles files={job.files ?? []} label={kit.workspace.files.forYou} download={kit.workspace.files.save} />
 

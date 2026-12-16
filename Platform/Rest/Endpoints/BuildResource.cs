@@ -21,8 +21,7 @@ namespace GenHTTP.Lambda.Rest;
 /// who has never written a line of C# can type what they want and get a link.
 /// What keeps that sane is the counting here - a few builds per address per
 /// day, because each spends what the installation's agent runs on - the
-/// options its operator offers, the dearer ones behind a password where they
-/// put them there, and what the agent declines.
+/// defaults and limits its operator set, and what the agent declines.
 /// </remarks>
 [Tag(ApiDocumentation.Builds)]
 [Summary("The agent of the installation: a sentence in, a new lambda out - for anybody, without a key.")]
@@ -34,8 +33,8 @@ namespace GenHTTP.Lambda.Rest;
          may end with a question instead (`result.asked`), which a new build carrying on from this one answers (`continues`).
 
          Whether this installation builds anything at all is in `GET /system` (`build`), with how many builds one address may ask
-         for a day, the options its operator offers (`build.offer.options`) - a value may need the installation's password - and
-         the files a request may come with (`build.offer.attachments`), uploaded first with `POST /attachments`. Each build is
+         for a day, what the agent does (`build.offer`), and the files a request may come with (`build.offer.attachments`),
+         uploaded first with `POST /attachments`. Each build runs on the options and limits configured by the operator and is
          counted against that allowance, which starts again at midnight UTC and is shared with the messages to the agent in the
          editor. An agent of one's own reaches the platform directly through MCP at `/mcp`.
 
@@ -59,8 +58,7 @@ public sealed class BuildResource(IAgentService agents, ILogger<BuildResource> l
              the build carries on with what the earlier one was asked.
              """)]
     [Response(ResponseStatus.Accepted, "The build was taken on. Follow it by its `id`.")]
-    [Response(ResponseStatus.BadRequest, "The prompt says too little, an option or a value is not one offered here, a file is not there any more, or the build to carry on from is not.")]
-    [Response(ResponseStatus.Forbidden, "A value asked for needs the installation's password, and this is not it.")]
+    [Response(ResponseStatus.BadRequest, "The prompt says too little, a file is not there any more, or the build to carry on from is not.")]
     [Response(ResponseStatus.NotFound, "This installation builds nothing: it has no agent, or the operator switched building off.")]
     [Response(ResponseStatus.TooManyRequests, "This address asked for as many builds today as one may.")]
     [Response(ResponseStatus.ServiceUnavailable, "The agent is not answering, or too busy to take another. Nothing was counted.")]

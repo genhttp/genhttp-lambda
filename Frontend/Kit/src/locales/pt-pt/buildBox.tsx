@@ -2,9 +2,6 @@ import type { KitMessages } from '../en';
 
 export const buildBox: KitMessages['buildBox'] = {
   placeholder: 'Descreve a app que queres…',
-  password: 'Palavra-passe',
-  unlimited:
-    'Esta opção requer a palavra-passe do site e é executada com limites alargados de tempo e passos.',
   ideas: [
     'Uma página de inscrição em eventos para o nosso clube',
     'Uma lista de inscrição para o nosso jantar partilhado, para ninguém levar o mesmo prato',

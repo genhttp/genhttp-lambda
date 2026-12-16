@@ -349,9 +349,6 @@ export interface AdminSettings {
 /** What the operator changes in the settings: what is left out stays as it is. */
 export type AdminSettingsChange = Partial<Pick<AdminSettings, 'optimizeDatabases' | 'profile'>>;
 
-/** Who may have a model of the build agent: everybody, whoever knows the password, or nobody. */
-export type ModelAccess = 'open' | 'password' | 'off';
-
 /** What the agent system says of itself. */
 export interface AgentRunner {
   reachable: boolean;
@@ -364,17 +361,14 @@ export interface AgentRunner {
   facts?: { label: string; value: string }[] | null;
 }
 
-/** One value of an option of the agent's, and who may choose it. */
+/** One value of an option of the agent's. */
 export interface AdminAgentValue {
   name: string;
   label: string;
   description?: string | null;
-  access: ModelAccess;
-  /** Whether the pages offer it now: one behind the password only where there is a password. */
-  offered: boolean;
 }
 
-/** One option of the agent's, as its integration has it, and what the operator decided about it. */
+/** One option of the agent's, as its integration has it, with its integration default. */
 export interface AdminAgentOption {
   name: string;
   label: string;
@@ -415,26 +409,19 @@ export interface AdminAgentSettings {
   builds: boolean;
   /** Whether owners may ask the agent about their apps, where there is an agent. */
   changes: boolean;
-  /** Every model the platform knows, in the order the pages list them. */
-  models: { name: string; label: string; access: ModelAccess; offered: boolean }[];
-  model: string;
-  /** Every effort, the least first. */
-  efforts: { name: string; offered: boolean }[];
-  effort: string;
-  /** Whether the installation has a password for the models behind one. */
-  passwordSet: boolean;
   /** How many builds and changes one address may ask for in a day - a limit, set under Limits. */
   perDay: number;
   /** Where the runner listens; absent without one. */
   url?: string | null;
   /** What the agent system says of itself; absent without one, and in the answer to a change. */
   runner?: AgentRunner | null;
-  /** Every option of the agent's - the source of truth; models and efforts are two of them, where it has them. */
+  /** Every option of the agent's, with its values and integration default. */
   options?: AdminAgentOption[] | null;
-  /** What a run may take, and a run on a value behind the password. */
+  /** Operator-selected default options for build and change runs; omitted entries use integration defaults. */
+  defaults?: Record<string, string> | null;
+  /** What a build or change run may take. */
   limits?: AgentLimits | null;
-  guardedLimits?: AgentLimits | null;
-  /** Which limits the agent holds a run to, and to what by default. */
+  /** Which limits the agent holds a build or change run to, and to what by default. */
   limitSupport?: { time: boolean; steps: boolean; defaultSeconds?: number | null; defaultSteps?: number | null } | null;
   /** What the agent is and where it sends what; absent without an agent. */
   agent?: AgentDescription | null;
@@ -450,14 +437,9 @@ export interface AdminAgentSettings {
 export interface AdminAgentChange {
   builds?: boolean;
   changes?: boolean;
-  models?: { name: string; access: ModelAccess }[];
-  model?: string;
-  efforts?: string[];
-  effort?: string;
-  /** Who may choose which values of each option, and its default; what is left out stays. */
-  options?: { name: string; values?: { name: string; access: ModelAccess }[]; default?: string }[];
+  /** Default option overrides for build and change runs (empty value clears back to integration default). */
+  defaults?: Record<string, string | null>;
   limits?: AgentLimits;
-  guardedLimits?: AgentLimits;
   taskOptions?: Record<string, string | null>;
   taskLimits?: AgentLimits;
 }

@@ -49,20 +49,6 @@ public sealed record LambdaOptions
     /// <summary>The secret the server sends the agent, so only it can ask.</summary>
     public string? AgentToken { get; init; }
 
-    /// <summary>
-    /// The password for the models of the build agent the operator put
-    /// behind one.
-    /// </summary>
-    /// <remarks>
-    /// Which models those are is the operator's, in the panel; the password
-    /// is the installation's, kept with its other secrets rather than in its
-    /// records. Unset, a model behind it is not offered and asking for one is
-    /// refused, so an installation that has not chosen a password does not
-    /// quietly have an unguarded model. There is deliberately no default: a
-    /// password with a default is a password everybody knows.
-    /// </remarks>
-    public string? AgentPassword { get; init; }
-
     /// <summary>How many builds one address may ask for in a day.</summary>
     /// <remarks>
     /// Ten rather than a handful, because a build is rarely the end of it: the

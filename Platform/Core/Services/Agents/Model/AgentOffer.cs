@@ -3,27 +3,14 @@ using GenHTTP.Api.Content.Documentation;
 namespace GenHTTP.Lambda.Services.Agents;
 
 /// <remarks>
-/// What a page offers beside the box: the options to choose from, whether a
-/// file may be attached and which, and what the agent does - so nothing is
-/// offered or promised the installation's agent does not do. Never the
-/// password, only whether a value needs it.
-///
-/// <c>models</c>, <c>model</c>, <c>efforts</c> and <c>effort</c> are the
-/// options <c>model</c> and <c>effort</c> as pages read them before the
-/// options were the integration's; another integration may have neither.
+/// What a page needs to know about the installation's agent: whether a file
+/// may be attached and which, what the agent does, and its option labels and
+/// active defaults for display.
 /// </remarks>
-[Summary("What the installation's agent may be asked for on, as its operator offers it, and what it does.")]
+[Summary("What the installation's agent does, which files a message may come with, and its active option metadata.")]
 public sealed record AgentOffer(
-    [Summary("The options a run may be asked for on, such as the model - the agent integration's own, in the order to list them")]
+    [Summary("The options of the installation's agent - such as model and effort - with their labels and active defaults")]
     IReadOnlyList<OfferedOption> Options,
-    [Summary("The values of the option `model`, where there is one, in the order to list them")]
-    IReadOnlyList<OfferedValue> Models,
-    [Summary("The default of the option `model`, where there is one")]
-    string? Model,
-    [Summary("The values of the option `effort`, where there is one, the least first")]
-    IReadOnlyList<string> Efforts,
-    [Summary("The default of the option `effort`, where there is one")]
-    string? Effort,
     [Summary("The files a message may come with; absent where the agent takes none, and no file is to be offered")]
     AttachmentPolicy? Attachments = null,
     [Summary("Whether the agent may hand files back to the person")]

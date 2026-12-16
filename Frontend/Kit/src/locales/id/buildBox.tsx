@@ -2,9 +2,6 @@ import type { KitMessages } from '../en';
 
 export const buildBox: KitMessages['buildBox'] = {
   placeholder: 'Jelaskan aplikasi yang Anda inginkan…',
-  password: 'Kata sandi',
-  unlimited:
-    'Pilihan ini memerlukan kata sandi situs dan berjalan dengan batas waktu serta langkah yang lebih panjang.',
   ideas: [
     'Halaman pendaftaran acara untuk komunitas kami',
     'Daftar bawaan acara makan bersama agar tidak ada yang membawa hidangan sama',

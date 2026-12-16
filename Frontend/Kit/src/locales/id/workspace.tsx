@@ -98,7 +98,6 @@ export const workspace: KitMessages['workspace'] = {
   goOnline: 'Jadikan perubahan online secara otomatis',
   goOnlineOn: 'Perubahan yang berfungsi akan langsung online begitu siap.',
   goOnlineOff: 'Perubahan disimpan sebagai draf agar Anda dapat mencobanya terlebih dahulu.',
-  withPassword: (value) => `${value} (kata sandi)`,
   left: (left, perDay) => `Sisa ${left} dari ${perDay} hari ini`,
   noneLeft: (time) => `Batas harian tercapai. Anda dapat mengirim permintaan lagi mulai ${time}.`,
   noBuilds: 'Pembuatan aplikasi baru langsung di situs ini dinonaktifkan. Hubungkan asisten AI Anda sendiri sebagai gantinya.',

@@ -84,14 +84,9 @@ public interface IAgentService
     ValueTask<AgentSettings> ChangeSettingsAsync(AgentSettingsChange change, CancellationToken cancellation = default);
 
     /// <summary>
-    /// What a run on the given values would be held to, as the operator set it.
+    /// What a build or change run is held to, as the operator set it.
     /// </summary>
-    AgentLimits LimitsOf(bool guarded);
-
-    /// <summary>
-    /// Whether the installation has a password for the values behind one.
-    /// </summary>
-    bool PasswordSet { get; }
+    AgentLimits LimitsOf();
 
     /// <summary>
     /// What the agent system says of itself, or nothing where there is none.

@@ -97,7 +97,7 @@ asks, and the dialog of a refused change asks for it at once.
   `AttachedFiles`) - and how a change ended (`classifyChangeOutcome`). **The
   box is one (owner)** (`agent/Composer`), in the look the Change section
   had. Its layout is open: the words, then a bar with the file to attach,
-  what a page adds (going online, the agent's options), the allowance and
+  what a page adds (going online), the allowance and
   send - or stop while a run is under way. Each page says an
   outcome's kind in its own words and tone (`control/change/verdict.ts`, `workspace/Turns.tsx`, and
   the editor's toast when a change ends, `editor/finishedToast.ts`, tested

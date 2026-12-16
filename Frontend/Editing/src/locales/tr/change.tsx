@@ -19,7 +19,6 @@ export const change: EditorMessages['change'] = {
   newFeature: 'Yeni taslak',
   full: (limit) =>
     `En fazla ${limit} aktif taslak sınırına ulaştınız. Mevcut bir taslakla devam edin ya da önce birini yayına alın veya silin.`,
-  unlimited: 'Site parolasıyla bu işlem, operatörün belirlediği genişletilmiş sınırlarla çalışır.',
   left: (left, perDay) => `Bugün kalan: ${left} / ${perDay}`,
   leftTitle: 'Oluşturma sayfası ve bu bölüm aynı günlük istek hakkını paylaşır.',
   noneLeft: (time) => `Günlük sınıra ulaşıldı. ${time} itibarıyla yeni istekler gönderebilirsiniz.`,

@@ -106,7 +106,6 @@ export const workspace: KitMessages['workspace'] = {
   goOnline: 'Değişiklikleri otomatik olarak yayına al',
   goOnlineOn: 'Çalışan değişiklikler hazır olur olmaz yayına alınır.',
   goOnlineOff: 'Değişiklikler önce deneyebilmeniz için taslak olarak kaydedilir.',
-  withPassword: (value) => `${value} (şifre)`,
   left: (left, perDay) => `Bugün ${perDay} hakkınızdan ${left} tanesi kaldı`,
   noneLeft: (time) => `Günlük sınıra ulaşıldı. ${time} itibarıyla yeniden istek gönderebilirsiniz.`,
   noBuilds: 'Bu sitede doğrudan yeni uygulama oluşturma özelliği kapalı. Bunun yerine kendi yapay zekâ asistanınızı bağlayın.',

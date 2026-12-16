@@ -5,9 +5,6 @@
  */
 export const buildBox = {
   placeholder: 'Describe the app you want…',
-  password: 'Password',
-  /** Under the box, while something chosen in the lists under it only runs with the site's password. */
-  unlimited: 'This option requires the site password and runs with extended time and step limits.',
   ideas: [
     'An event sign-up page for our club',
     'A potluck sign-up sheet so nobody brings the same dish',

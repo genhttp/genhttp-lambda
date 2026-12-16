@@ -2,9 +2,6 @@ import type { KitMessages } from '../en';
 
 export const buildBox: KitMessages['buildBox'] = {
   placeholder: 'İstediğiniz uygulamayı anlatın…',
-  password: 'Parola',
-  unlimited:
-    'Bu seçenek site parolasını gerektirir ve genişletilmiş süre ve adım sınırlarıyla çalışır.',
   ideas: [
     'Kulübümüz için bir etkinlik kayıt sayfası',
     'Kimse aynı yemeği getirmesin diye bir ortak yemek listesi',

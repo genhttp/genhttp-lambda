@@ -76,9 +76,6 @@ public sealed record LambdaSettings(LambdaOptions Platform, ServerSettings Serve
             Development = read.Bool("LAMBDA_DEVELOPMENT", defaults.Development),
             AgentUrl = read.Optional("LAMBDA_AGENT_URL"),
             AgentToken = read.Optional("LAMBDA_AGENT_TOKEN"),
-            // named after the one model it was for, and still read where the
-            // installation set it before models were put behind it in the panel
-            AgentPassword = read.Optional("LAMBDA_AGENT_PASSWORD") ?? read.Optional("LAMBDA_AGENT_FABLE_PASSWORD"),
             DataDirectory = Path.GetFullPath(read.String("LAMBDA_DATA_DIRECTORY", defaults.DataDirectory)),
             MaintenanceInterval = read.Hours("LAMBDA_MAINTENANCE_INTERVAL_HOURS", defaults.MaintenanceInterval),
             SourceCacheBytes = read.Long("LAMBDA_SOURCE_CACHE_BYTES", defaults.SourceCacheBytes),
