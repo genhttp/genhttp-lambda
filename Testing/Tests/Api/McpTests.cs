@@ -264,12 +264,12 @@ public sealed class McpTests
         var sandbox = Tier("The sandbox");
         var production = Tier("Production");
 
-        Assert.Contains("A version: 32 MB - its code and its resources together", sandbox);
-        Assert.Contains("Its data: 512 MB - its database and its workspace together", sandbox);
+        Assert.Contains("A version (code and resources): 32 MB", sandbox);
+        Assert.Contains("Its data (database and workspace): 512 MB", sandbox);
         Assert.Contains("Taken offline after 30 days without visits or edits", sandbox);
 
-        Assert.Contains("A version: 128 MB", production);
-        Assert.Contains("Its data: 4 GB", production);
+        Assert.Contains("A version (code and resources): 128 MB", production);
+        Assert.Contains("Its data (database and workspace): 4 GB", production);
         Assert.Contains("A domain of its own", production);
 
         Assert.DoesNotContain("characters", limits, "nothing counts the files of the code, nor the characters of the C#");

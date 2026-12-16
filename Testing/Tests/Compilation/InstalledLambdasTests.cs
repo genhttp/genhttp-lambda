@@ -49,7 +49,7 @@ public sealed class InstalledLambdasTests
 
         var everything = fixture.Rules.SettingsFor(LambdaTier.Production);
 
-        foreach (var capability in new[] { CapabilityIds.Connectivity, "database", "workspace", "secrets" })
+        foreach (var capability in new[] { CapabilityIds.Connectivity, "database", "workspace", "secrets", CapabilityIds.Agent })
         {
             everything = everything.With(capability);
         }
