@@ -71,7 +71,7 @@ export function RequestsSection({ access }: { access: Access }) {
     granted: entry.granted,
     purpose: entry.purpose,
     uses: entry.uses,
-    chooses: capabilities.find((c) => c.id === entry.capability)?.chooses,
+    chooses: entry.chooses,
   });
 
   return (

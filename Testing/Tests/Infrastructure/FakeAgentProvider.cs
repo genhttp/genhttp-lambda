@@ -33,7 +33,8 @@ public sealed class FakeAgentProvider : IAgentProvider, IAgentTaskProvider, IInt
         ReturnsFiles: true,
         StructuredOutput: true,
         new AgentLimitSupport(true, true, new AgentLimits(TimeSpan.FromSeconds(120), 10)),
-        new Dictionary<string, string> { ["engine"] = "swift", ["tone"] = "plain" });
+        new Dictionary<string, string> { ["engine"] = "swift", ["tone"] = "plain" },
+        new AgentDisclosure("Test agent", "Nobody in particular", [new AgentDestination("A test", "localhost", "Only what a task carries.")]));
 
     /// <summary>Exposed when <see cref="SupportsTasks"/> is true; null otherwise.</summary>
     public IAgentTaskProvider? Tasks => SupportsTasks ? this : null;

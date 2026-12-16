@@ -392,7 +392,20 @@ public sealed class GuardTests
     [
         // found judging the published apps (linux-machines): the handler is
         // used as what it is, not filled
-        ("var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) });\nreturn Inline.Create();", "a handler handed to HttpClient as the class it takes")
+        ("var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) });\nreturn Inline.Create();", "a handler handed to HttpClient as the class it takes"),
+        // its namespace is the network interfaces', which connectivity does
+        // not offer: it is offered by the assembly it is in
+        ("var ping = new System.Net.NetworkInformation.Ping();\nreturn Inline.Create();", "a ping")
+    ];
+
+    /// <summary>
+    /// What connectivity does not offer, even to a lambda that may connect:
+    /// it reaches the host rather than another server.
+    /// </summary>
+    private static readonly (string Code, string What)[] UnofferedConnecting =
+    [
+        ("var cards = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces();\nreturn Inline.Create();", "the network interfaces of the host"),
+        ("var listening = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners();\nreturn Inline.Create();", "the ports the host listens on")
     ];
 
     /// <summary>
@@ -512,6 +525,14 @@ public sealed class GuardTests
             var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code), settings: connects);
 
             Assert.IsTrue(outcome.Success, $"{what}: accepted where the lambda may connect - {Describe(outcome)}");
+        }
+
+        foreach (var (code, what) in UnofferedConnecting)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code), settings: connects);
+
+            Assert.IsTrue(outcome.Diagnostics.Any(d => d.Id == "LAMBDA0004" && d.Line == 1 && d.Message.Contains("is not among what the capability 'connectivity'")),
+                          $"{what}: not offered where the lambda may connect - {Describe(outcome)}");
         }
 
         // where it may connect, what reaches the host is refused all the same

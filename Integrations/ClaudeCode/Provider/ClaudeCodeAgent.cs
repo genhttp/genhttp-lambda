@@ -266,6 +266,10 @@ internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
             var defaultEffort = health.TaskDefaultEffort
                 ?? (effortOpt?.Value("medium") != null ? "medium" : effortOpt?.Default ?? "medium");
 
+            // a task reaches neither the platform nor the web: only what the
+            // app's code hands it goes to whoever runs the model
+            var (provider, host) = ProviderOf(health);
+
             return new AgentTaskCapabilities(
                 health.TaskAttachments ?? DefaultTaskAttachments,
                 health.TaskReturnsFiles,
@@ -275,7 +279,12 @@ internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
                 {
                     [RunnerCatalog.Model] = defaultModel,
                     [RunnerCatalog.Effort] = defaultEffort
-                });
+                },
+                new AgentDisclosure("Claude Code", provider,
+                [
+                    new AgentDestination(provider, host,
+                                         "What the app's code asks - its instructions, the words it passes on and the files it attaches - to run the model on. Tasks reach no web site and no search.")
+                ]));
         }
     }
 

@@ -35,13 +35,15 @@ public sealed record AdminCapabilityRequest(
     [Summary("What the operator said, deciding")]
     string? Note,
     [Summary("Whether the code of its version online, or of its newest, uses the capability - as far as what is written tells")]
-    bool Uses
+    bool Uses,
+    [Summary("What the lambda's code chooses through it once allowed, whatever its request says - which servers it connects to, for connectivity; absent where it chooses nothing")]
+    string? Chooses
 )
 {
 
     public static AdminCapabilityRequest Of(CapabilityGrantListing listing)
         => new(listing.PublicKey, listing.Tier, listing.ActiveVersion, listing.Blocked, listing.Grant.Capability, listing.Info.Name,
                listing.Stateful, CapabilityGrantStatusNames.Name(listing.Grant.Status)!, listing.Grant.Granted, CapabilityRuleNames.Name(listing.Grant.Rule),
-               listing.Grant.Changed, listing.Grant.Purpose, listing.Grant.Note, listing.Uses);
+               listing.Grant.Changed, listing.Grant.Purpose, listing.Grant.Note, listing.Uses, listing.Chooses);
 
 }

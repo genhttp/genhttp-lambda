@@ -70,6 +70,8 @@ export interface AdminCapabilityRequest {
   note?: string | null;
   /** Whether the code online, or the newest, uses it, as far as what is written tells. */
   uses: boolean;
+  /** What the lambda's code chooses through it once allowed, whatever its request says; absent where it chooses nothing. */
+  chooses?: string | null;
 }
 
 export interface AdminCapabilityRequests {

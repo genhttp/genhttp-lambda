@@ -334,7 +334,9 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
             };
 
         IReadOnlyList<LambdaTier> elsewhere = state == CapabilityState.Unavailable ? rules.OfferedIn(capability.Id, tier) : [];
-        var disclosure = capability.Id == CapabilityIds.Agent ? agentProvider?.Capabilities.Disclosure : null;
+        // what a task sends, not what a build run does: the app's code, its
+        // records and the web are a run's, never a task's
+        var disclosure = capability.Id == CapabilityIds.Agent ? agentProvider?.Tasks?.TaskCapabilities.Disclosure ?? agentProvider?.Capabilities.Disclosure : null;
 
         return new CapabilityStanding(capability.Id, capability.Info, state, rule, stateful, stateful ? on : null, kept, status, decided?.Changed, decided?.Purpose,
                                       decided?.Note, elsewhere, uses, quota, disclosure, capability.Compilation.Surface.Chooses);
@@ -486,7 +488,8 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
                             .Select(l => new CapabilityGrantListing(l.Lambda.Id, l.Lambda.PublicKey, LambdaTierNames.Name(l.Lambda.Tier), l.Lambda.ActiveVersion,
                                                                     l.Lambda.Blocked, rules.Describe(l.Grant.Capability, l.Lambda.Tier, l.Grant),
                                                                     catalog.Find(l.Grant.Capability)!.Info, catalog.Find(l.Grant.Capability) is IStatefulCapability,
-                                                                    Uses(l.Lambda.Id, l.Grant.Capability, l.Lambda.ActiveVersion)))];
+                                                                    Uses(l.Lambda.Id, l.Grant.Capability, l.Lambda.ActiveVersion),
+                                                                    catalog.Find(l.Grant.Capability)!.Compilation.Surface.Chooses))];
     }
 
     #endregion

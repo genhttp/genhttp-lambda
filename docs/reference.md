@@ -1075,7 +1075,11 @@ feature and deleted when it is switched off. Stateless built-ins such as
   concurrency cap). Standalone exports include `Platform/Capabilities/LocalAgent.cs`
   returning `AgentResultStatus.Unavailable` with local wiring guidance. End-user
   task prompts, system prompts, attachments, and outputs are never logged and
-  never written to `agent_runs`.
+  never written to `agent_runs`. What owners are shown of where a task goes is
+  the tasks' own disclosure (`AgentTaskCapabilities.Disclosure`: who runs the
+  model and what of a task reaches them), not a build run's, which also sends
+  the app's code and records and may reach the web; the provider's stands in
+  only where an integration declares none.
 
 - **Granted by the operator or the tier.** Each tier has a rule per
   capability - `Allow`, `Ask` (its owner may ask the operator) or `Deny` - kept

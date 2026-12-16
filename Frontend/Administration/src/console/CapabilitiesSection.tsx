@@ -142,6 +142,9 @@ function Capability({ capability, token, deny, onSaved }: {
             {!capability.offered && <Chip tone="bg-slate-400/10 text-slate-500" title="No tier allows it or lets owners ask: agents are not told about it">disabled</Chip>}
           </h2>
           <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-400">{capability.summary}</p>
+          {capability.chooses && (
+            <p className="mt-1 text-[12px] text-slate-500">Where it is allowed, a lambda’s code chooses {capability.chooses}, whatever its request says.</p>
+          )}
         </div>
       </header>
 

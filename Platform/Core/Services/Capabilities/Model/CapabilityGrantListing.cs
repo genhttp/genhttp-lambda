@@ -15,5 +15,6 @@ namespace GenHTTP.Lambda.Services.Capabilities.Model;
 /// <param name="Info">How the capability describes itself</param>
 /// <param name="Stateful">Whether the capability keeps data</param>
 /// <param name="Uses">Whether the code of its version online, or of its newest, uses the capability - as far as what is written tells</param>
+/// <param name="Chooses">What the lambda's code chooses through the capability once allowed, whatever its request says; nothing where it chooses nothing</param>
 public sealed record CapabilityGrantListing(long LambdaId, string PublicKey, string Tier, int? ActiveVersion, DateTime? Blocked, CapabilityGrantInfo Grant,
-                                            CapabilityInfo Info, bool Stateful, bool Uses);
+                                            CapabilityInfo Info, bool Stateful, bool Uses, string? Chooses = null);

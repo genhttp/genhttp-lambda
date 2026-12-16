@@ -102,6 +102,17 @@ public sealed class CapabilityMigrationTests
 
         CollectionAssert.AreEqual(new[] { "asked" }, Keys(queue["requested"]!), "the operator finds what waits as before");
         CollectionAssert.AreEquivalent(new[] { "allowed", "declined" }, Keys(queue["decided"]!), "and what was decided");
+        Assert.Contains("which servers it connects to", queue["requested"]![0]!["chooses"]!.GetValue<string>(),
+                        "and what the lambda's code would choose, allowed");
+
+        var tools = await fixture.AnswerAsync("list_capability_requests", new JsonObject { ["capability"] = "connectivity" });
+
+        Assert.Contains("which servers it connects to", tools["waiting"]![0]!["chooses"]!.GetValue<string>(), "the operator's tools say the same");
+
+        var rules = await fixture.AnswerAsync("list_capabilities");
+
+        Assert.Contains("which servers it connects to", rules["capabilities"]!.AsArray().Single(c => c!["id"]!.GetValue<string>() == "connectivity")!["chooses"]!.GetValue<string>(),
+                        "and so do the tiers' rules, which allow it for every lambda of a tier");
 
         var switched = await DataAsync(fixture, "key-asked");
 

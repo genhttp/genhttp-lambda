@@ -116,6 +116,8 @@ public sealed class AgentCapabilityTests
             Assert.IsNotNull(agentCap["quota"], "quota populated for agent capability");
             Assert.IsNotNull(agentCap["disclosure"], "disclosure populated for agent capability");
             Assert.AreEqual("Test agent", agentCap["disclosure"]!["agent"]!.GetValue<string>());
+            Assert.AreEqual("Only what a task carries.", agentCap["disclosure"]!["destinations"]![0]!["what"]!.GetValue<string>(),
+                            "what a task sends, not what a build run does");
         }
 
         // Removing the agent integration later degrades gracefully through every door.
