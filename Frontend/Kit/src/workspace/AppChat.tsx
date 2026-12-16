@@ -10,7 +10,8 @@ import { AgentChoice, useAgentChoice } from '../components/AgentChoice';
 import { useAttachments } from '../components/useAttachments';
 import { Dialog } from '../components/Dialog';
 import { IconAlert } from '../components/Icons';
-import { useLanguage, useT } from '../i18n';
+import { useToast } from '../components/Toast';
+import { rememberLanguage, useLanguage, useT } from '../i18n';
 import { Link } from '../i18n/links';
 import { useOrigin } from '../site';
 import { Switch } from '../ui/ui';
@@ -62,6 +63,7 @@ export function AppChat({
   app,
   onLeft,
   onWorking,
+  onRenamed,
   onForgotten,
 }: {
   app: KnownApp;
@@ -69,11 +71,14 @@ export function AppChat({
   onLeft: (left: number, perDay: number) => void;
   /** Whether the agent is working on this app. */
   onWorking: (working: boolean) => void;
+  /** Called when the app's public address changed elsewhere so ?app= stays in sync. */
+  onRenamed: (from: string, to: string) => void;
   onForgotten: () => void;
 }) {
   const t = useT();
   const said = t.workspace;
   const language = useLanguage();
+  const toast = useToast();
   const { origin } = useOrigin();
   const key = app.privateKey;
 
@@ -113,8 +118,8 @@ export function AppChat({
 
   const lost = said.results.lost;
 
-  const hooks = useRef({ onLeft, onWorking });
-  hooks.current = { onLeft, onWorking };
+  const hooks = useRef({ onLeft, onWorking, onRenamed, publicKey: app.publicKey });
+  hooks.current = { onLeft, onWorking, onRenamed, publicKey: app.publicKey };
 
   /* ------------------------------------------------ what the app is now */
 
@@ -125,6 +130,10 @@ export function AppChat({
       setSummary(next);
       setFeatures(drafts);
       setUnreadable(false);
+
+      if (next.lambda.publicKey !== hooks.current.publicKey) {
+        hooks.current.onRenamed(hooks.current.publicKey, next.lambda.publicKey);
+      }
 
       describe(key, {
         publicKey: next.lambda.publicKey,
@@ -367,6 +376,7 @@ export function AppChat({
     address: summary ? absoluteAddress(summary.lambda.address) : null,
     active: summary?.lambda.deployedAt ? summary.lambda.activeVersion : null,
     features,
+    featuresLoaded: summary !== null,
     busy,
     deploy: (version) =>
       void act(async () => {
@@ -541,7 +551,7 @@ export function AppChat({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-grey-200 bg-white px-4 py-3 text-sm text-grey-700 dark:border-ink-800 dark:bg-ink-900 dark:text-grey-400">
               <span>{said.noChanges}</span>
               <span className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
-                <a href={editorLink} target="_blank" rel="noreferrer" className="link font-semibold">
+                <a href={editorLink} target="_blank" rel="noreferrer" onClick={() => rememberLanguage(language)} className="link font-semibold">
                   {said.openEditor}
                 </a>
                 <Link to="/ship" className="link font-semibold">
@@ -604,10 +614,37 @@ export function AppChat({
 
                 if (feature) {
                   void act(async () => {
+                    const previous = summary?.lambda.activeVersion ?? null;
                     const merged = await api.feature.merge(key, feature.key, { deploy: true });
 
                     if (!merged.merged) {
                       throw new Error(said.attention.putOnlineFailed);
+                    }
+
+                    const mergedVersion = merged.version?.version ?? null;
+                    const onlineVersion = merged.deployment?.success ? mergedVersion : null;
+
+                    // update any turn that left this draft so its card confirms it is now online
+                    for (const turn of known.current) {
+                      if (turn.result?.feature === feature.key) {
+                        keepTurn(key, {
+                          ...turn,
+                          result: {
+                            ...turn.result,
+                            feature: null,
+                            featureName: null,
+                            preview: null,
+                            version: mergedVersion,
+                            online: onlineVersion,
+                            deployed: onlineVersion != null,
+                            before: previous,
+                          },
+                        });
+                      }
+                    }
+
+                    if (onlineVersion != null) {
+                      toast(said.results.online, 'success');
                     }
                   });
                 }

@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'Vazgeç',
   publish: 'Son değişikliği yayına al',
   deployed: 'Tamamlandı. Ziyaretçiler artık en son değişikliği görüyor.',
+  restored: 'Tamamlandı. Ziyaretçiler artık önceki değişikliği görüyor.',
   refused: 'Değişiklik yayına alınamadı',
   refusedText: 'Çalışmasını engelleyen bir sorun var. Önceden yayında olan hâlâ yayında.',
   fixRefused: 'En son değişikliğin çalışmasını engelleyen sorunu düzeltin ve yayına alın.',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: 'Önceden yayında olanı yeniden yayına alın.',
   behindText: 'Bu taslak başlatıldıktan sonra uygulamanızda değişiklik yapıldı. En son değişiklikleri içermesi için önce taslağı güncelleyin. Bunu sizin için ajan yapabilir.',
   mergeText: 'Bu işlem şu anda yayında olanın yerini alır. Tüm kayıtlı veriler korunur.',
-  mergeUndo: 'Genel bakıştan istediğiniz zaman geri dönebilirsiniz.',
+  mergeUndo: 'Geçmiş’ten istediğiniz zaman geri dönebilirsiniz.',
+  missingDraftText: 'Ya yayına alındı ya da silindi. Yayınlanan değişiklikler için Geçmiş’e bakın.',
+  delete: 'Uygulamayı sil',
+  deleteTitle: 'Bu uygulama silinsin mi?',
+  deleteFailed: 'Bu uygulama silinemedi.',
+  changing: 'Ajan bu uygulamayı güncelliyor',
   profiles: {
     cloud: {
       premiumText:

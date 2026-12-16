@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'Batal',
   publish: 'Jadikan perubahan terbaru online',
   deployed: 'Selesai. Pengunjung kini melihat perubahan terbaru.',
+  restored: 'Selesai. Pengunjung kini melihat perubahan sebelumnya.',
   refused: 'Perubahan tidak dapat dijadikan online',
   refusedText: 'Ada masalah yang menghalanginya berjalan. Yang sebelumnya online tetap aktif.',
   fixRefused: 'Perbaiki masalah yang menghalangi perubahan terbaru berjalan, lalu jadikan online.',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: 'Jadikan yang sebelumnya online kembali online.',
   behindText: 'Aplikasi Anda berubah setelah draf ini dimulai. Perbarui draf terlebih dahulu agar menyertakan perubahan terbaru. Agen dapat melakukannya untuk Anda.',
   mergeText: 'Ini akan menggantikan yang sedang online saat ini. Semua data tersimpan tetap utuh.',
-  mergeUndo: 'Anda selalu dapat beralih kembali dari ringkasan.',
+  mergeUndo: 'Anda selalu dapat beralih kembali dari Riwayat.',
+  missingDraftText: 'Draf tersebut telah dijadikan online atau dibuang. Periksa Riwayat untuk melihat perubahan yang dipublikasikan.',
+  delete: 'Hapus aplikasi',
+  deleteTitle: 'Hapus aplikasi ini?',
+  deleteFailed: 'Gagal menghapus aplikasi ini.',
+  changing: 'Agen sedang memperbarui aplikasi ini',
   profiles: {
     cloud: {
       premiumText:

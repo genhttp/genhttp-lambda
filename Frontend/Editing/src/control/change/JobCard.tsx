@@ -21,20 +21,22 @@ export function JobCard({ control, job, choice, onAgain }: { control: Control; j
   const ran = ranOn(offer, job.options ?? { ...(job.model ? { model: job.model } : {}), ...(job.effort ? { effort: job.effort } : {}) });
   const given = job.feature ? control.features.find((f) => f.key === job.feature) : undefined;
 
+  const metaParts = [
+    given ? said.inFeature(given.name) : null,
+    // only while the run is under way: once finished, Outcome says what happened
+    // (and a plain question or merged draft was not "saved as a draft to review")
+    running ? (job.deploy ? said.goesOnline : said.review) : null,
+    ran || null,
+    !running && job.seconds > 0 ? said.took(span(job.seconds, shared)) : null,
+  ].filter((part): part is string => Boolean(part));
+
   // stopping it is the box's, under the card: the button that sent it stops it
   return (
     <article className="surface" aria-busy={running}>
       <RunHeader
         label={said.asked}
         prompt={job.prompt}
-        meta={
-          <>
-            {given && `${said.inFeature(given.name)} · `}
-            {job.deploy ? said.goesOnline : said.review}
-            {ran && ` · ${ran}`}
-            {!running && job.seconds > 0 && ` · ${said.took(span(job.seconds, shared))}`}
-          </>
-        }
+        meta={metaParts.length > 0 ? metaParts.join(' · ') : undefined}
       />
 
       {(job.attachments?.length ?? 0) > 0 && (

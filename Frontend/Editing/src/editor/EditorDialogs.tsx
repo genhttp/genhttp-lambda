@@ -226,7 +226,7 @@ export function EditorDialogs({
       />
 
       <Dialog
-        title={said.deleteTitle}
+        title={simple ? t.simple.deleteTitle : said.deleteTitle}
         open={removing}
         onClose={onCloseRemoving}
         footer={
@@ -278,11 +278,28 @@ function RenameDialog({
   }, [open, current]);
 
   async function submit() {
+    const normalized = value.trim().toLowerCase();
+
+    if (normalized.length < 3 || normalized.length > 40) {
+      setError(said.renameLength);
+      return;
+    }
+
+    if (!/^[a-z0-9-]+$/.test(normalized)) {
+      setError(said.renameChars);
+      return;
+    }
+
+    if (normalized.startsWith('-') || normalized.endsWith('-')) {
+      setError(said.renameDash);
+      return;
+    }
+
     setWorking(true);
     setError(null);
 
     try {
-      onRenamed(await api.changeKey(privateKey, value.trim()));
+      onRenamed(await api.changeKey(privateKey, normalized));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : said.renameFailed);
     } finally {
@@ -313,6 +330,7 @@ function RenameDialog({
       <div className="flex items-center gap-2">
         {before && <span className="shrink-0 font-mono text-sm text-slate-500">{before}</span>}
         <input
+          autoFocus
           value={value}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => event.key === 'Enter' && submit()}

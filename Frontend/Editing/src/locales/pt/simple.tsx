@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'Cancelar',
   publish: 'Colocar a última mudança no ar',
   deployed: 'Pronto. Agora os visitantes veem a última mudança.',
+  restored: 'Pronto. Agora os visitantes veem essa mudança anterior.',
   refused: 'A mudança não pôde entrar no ar',
   refusedText: 'Há um problema que impede o funcionamento dela. O que estava antes continua no ar.',
   fixRefused: 'Corrija o problema que impede a última mudança de funcionar e coloque-a no ar.',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: 'Colocar de volta no ar o que estava antes.',
   behindText: 'Seu app mudou depois que este rascunho começou. Atualize o rascunho primeiro para incluir as últimas mudanças. O agente pode fazer isso por você.',
   mergeText: 'Isso substitui o que está no ar agora. Todos os dados salvos continuam intactos.',
-  mergeUndo: 'Você sempre pode voltar atrás pela visão geral.',
+  mergeUndo: 'Você sempre pode voltar atrás pelo Histórico.',
+  missingDraftText: 'Foi colocado no ar ou descartado. Confira as mudanças publicadas no Histórico.',
+  delete: 'Excluir app',
+  deleteTitle: 'Excluir este app?',
+  deleteFailed: 'Não foi possível excluir este app.',
+  changing: 'O agente está atualizando este app',
   profiles: {
     cloud: {
       premiumText:

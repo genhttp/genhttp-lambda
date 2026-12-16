@@ -126,6 +126,8 @@ export const workspace: KitMessages['workspace'] = {
     created: (name) => `新しいアプリを作成しました：${name}`,
     draft: '下書きで試せる状態です',
     draftBroken: 'この下書きはまだ正しく動作しません',
+    draftGone: 'この下書きはもう有効ではありません',
+    draftGoneNote: '公開または破棄されました。',
     saved: '変更を保存しました（まだ公開されていません）',
     putOnline: '公開する',
     earlier: '以前のバージョンに戻しました',

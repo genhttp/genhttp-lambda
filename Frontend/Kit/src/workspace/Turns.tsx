@@ -5,7 +5,7 @@ import { classifyChangeOutcome, type Verdict } from '../agent/outcome';
 import type { AgentStep, BuildResult, ChangeResult, Feature, RunBlocker, RunFile } from '../api';
 import { FileList, RunBlockers, RunFiles, RunLog, RunOutcome, RunProgress, type ProgressWords, type Run } from '../components/AgentRun';
 import { IconCheck, IconExternal, IconSpark } from '../components/Icons';
-import { tagOf, useLanguage, useT } from '../i18n';
+import { rememberLanguage, tagOf, useLanguage, useT } from '../i18n';
 import { Link } from '../i18n/links';
 import { useLifetimes } from '../site';
 import { useCopy } from '../ui/copy';
@@ -261,6 +261,7 @@ function failedNotes(result: BuildResult | null | undefined, said: ReturnType<ty
 function EditorLink({ result }: { result: BuildResult }) {
   const t = useT();
   const said = t.buildBox;
+  const language = useLanguage();
   const { offlineDays, retentionDays, expires } = useLifetimes();
   const [copied, copy] = useCopy(result.editorUrl ?? '');
 
@@ -271,7 +272,13 @@ function EditorLink({ result }: { result: BuildResult }) {
   return (
     <div className="ml-10 rounded-xl border border-dashed border-grey-300 px-4 py-3 text-sm dark:border-ink-700">
       <span className="block text-xs font-medium text-grey-700 dark:text-grey-400">{said.further}</span>
-      <a href={result.editorUrl} target="_blank" rel="noreferrer" className="mt-1 block truncate font-mono text-[13px] text-accent-600 underline underline-offset-4 dark:text-accent-400">
+      <a
+        href={result.editorUrl}
+        target="_blank"
+        rel="noreferrer"
+        onClick={() => rememberLanguage(language)}
+        className="mt-1 block truncate font-mono text-[13px] text-accent-600 underline underline-offset-4 dark:text-accent-400"
+      >
         {result.editorUrl}
       </a>
       <p className="mt-2 text-grey-700 dark:text-grey-400">
@@ -301,6 +308,8 @@ export interface AppHand {
   active?: number | null;
   /** The drafts open now. */
   features: Feature[];
+  /** Whether the current list of drafts has been fetched from the server. */
+  featuresLoaded?: boolean;
   /** Whether something is being done to the app already. */
   busy: boolean;
   deploy: (version?: number) => void;
@@ -416,7 +425,7 @@ export function ChangeAnswer({ turn, following, app, onAgain, newest = false }: 
     );
   }
 
-  const { tone, headline, notes } = verdict(turn, said.results);
+  const judged = verdict(turn, said.results);
 
   const version = result?.version ?? null;
   const online = result?.online ?? null;
@@ -424,8 +433,18 @@ export function ChangeAnswer({ turn, following, app, onAgain, newest = false }: 
 
   // what is offered depends on how things are now, not on how the change
   // left them: once the owner has put the old version back, there is nothing
-  // left to undo, and a draft put online is no draft any more
+  // left to undo, and a draft put online or discarded elsewhere is no draft any more
   const draft = result?.feature ? app.features.find((feature) => feature.key === result.feature) : undefined;
+  const draftGone =
+    app.featuresLoaded === true &&
+    result?.feature != null &&
+    !draft &&
+    version == null &&
+    (result.ok || turn.state === 'cancelled');
+
+  const { tone, headline, notes } = draftGone
+    ? { tone: 'quiet' as const, headline: said.results.draftGone, notes: [said.results.draftGoneNote] }
+    : judged;
   const live = online != null && app.active === online;
   const undoable = live && before != null && before !== online;
   const deployable = version != null && online == null && result?.compiles !== false && app.active !== version;

@@ -126,6 +126,8 @@ export const workspace: KitMessages['workspace'] = {
     created: (name) => `Novo app criado: ${name}`,
     draft: 'Pronto para testar em um rascunho',
     draftBroken: 'Este rascunho ainda não está funcionando',
+    draftGone: 'Este rascunho não está mais aberto',
+    draftGoneNote: 'Foi colocado no ar ou descartado.',
     saved: 'Mudança salva (ainda não está no ar)',
     putOnline: 'Colocar no ar',
     earlier: 'Versão anterior restaurada',

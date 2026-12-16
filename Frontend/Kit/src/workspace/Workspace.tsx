@@ -9,7 +9,7 @@ import { askPlatform } from '../site';
 import { AppChat } from './AppChat';
 import { NewApp } from './NewApp';
 import { Sidebar } from './Sidebar';
-import { sorted, useWorkspace, type KnownApp } from './store';
+import { describe, sorted, useWorkspace, type KnownApp } from './store';
 
 /**
  * /build: a workspace for having apps built and talking to the agent about
@@ -37,7 +37,21 @@ export function Workspace({ intro, after }: { intro: ReactNode; after?: ReactNod
 
   const [params, setParams] = useSearchParams();
   const wanted = params.get('app');
-  const selected = (wanted && apps.find((app) => app.publicKey === wanted)) || null;
+  // bridges the sync store update and the router transition when an app's public
+  // address changed in another tab, so AppChat does not unmount while ?app= updates
+  const [renamed, setRenamed] = useState<{ from: string; privateKey: string } | null>(null);
+
+  useEffect(() => {
+    if (renamed && wanted !== renamed.from) {
+      setRenamed(null);
+    }
+  }, [renamed, wanted]);
+
+  const selected =
+    (wanted &&
+      (apps.find((app) => app.publicKey === wanted) ??
+        (renamed && renamed.from === wanted ? apps.find((app) => app.privateKey === renamed.privateKey) : null))) ||
+    null;
 
   const [drawer, setDrawer] = useState(false);
   const [working, setWorking] = useState<Set<string>>(new Set());
@@ -59,6 +73,11 @@ export function Workspace({ intro, after }: { intro: ReactNode; after?: ReactNod
 
   const open = (app: KnownApp) => setParams({ app: app.publicKey });
   const start = () => setParams({});
+  const onRenamed = (privateKey: string, from: string, to: string) => {
+    setRenamed({ from, privateKey });
+    describe(privateKey, { publicKey: to });
+    setParams({ app: to }, { replace: true });
+  };
 
   const markWorking = (privateKey: string, busy: boolean) =>
     setWorking((was) => {
@@ -121,6 +140,7 @@ export function Workspace({ intro, after }: { intro: ReactNode; after?: ReactNod
             app={selected}
             onLeft={(left, perDay) => setLeft({ left, perDay })}
             onWorking={(busy) => markWorking(selected.privateKey, busy)}
+            onRenamed={(from, to) => onRenamed(selected.privateKey, from, to)}
             onForgotten={start}
           />
         ) : (

@@ -252,7 +252,7 @@ export function EditorSidebar({
                   {!demo && (
                     <button type="button" role="menuitem" className={`${menuItem} text-red-500`}
                             onClick={() => { close(); onRemove(); }}>
-                      {said.delete}
+                      {simple ? t.simple.delete : said.delete}
                     </button>
                   )}
                 </>

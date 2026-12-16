@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'キャンセル',
   publish: '最新の変更を公開する',
   deployed: '完了しました。訪問者には最新の変更が表示されています。',
+  restored: '完了しました。訪問者には以前の変更が表示されています。',
   refused: '変更を公開できませんでした',
   refusedText: '動作を妨げる問題が見つかりました。以前に公開されていたものが、引き続き公開されています。',
   fixRefused: '最新の変更が動作しない原因を修正し、公開してください。',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: '以前に公開されていたものを再び公開します。',
   behindText: 'この下書きを始めた後に、アプリが変更されました。最新の変更を取り込むため、まず下書きを更新してください。エージェントに任せることもできます。',
   mergeText: '現在公開中のものを置き換えます。保存されたデータはそのまま残ります。',
-  mergeUndo: '概要からいつでも元の状態に戻せます。',
+  mergeUndo: '履歴からいつでも元の状態に戻せます。',
+  missingDraftText: '公開または破棄されました。公開済みの変更は履歴で確認してください。',
+  delete: 'アプリを削除',
+  deleteTitle: 'このアプリを削除しますか？',
+  deleteFailed: 'このアプリを削除できませんでした。',
+  changing: 'エージェントがこのアプリを更新しています',
   profiles: {
     cloud: {
       premiumText:

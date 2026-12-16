@@ -92,6 +92,10 @@ export const frame = {
   open: (address: string) => `Open ${address} in a new tab`,
   copyAddress: 'Copy address',
   renameFailed: 'Could not change the address.',
+  /** Validation messages in the Change address dialog when the typed address does not match the allowed format. */
+  renameLength: 'The address must be between 3 and 40 characters long.',
+  renameChars: 'The address may only contain lowercase letters, digits, and dashes.',
+  renameDash: 'The address must not start or end with a dash.',
   moveIt: 'Update address',
   renameText: 'The old address stops working immediately, so update any links pointing to it.',
   changing: 'Agent is updating this lambda',

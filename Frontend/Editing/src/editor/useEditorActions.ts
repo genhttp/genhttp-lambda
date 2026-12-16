@@ -83,7 +83,18 @@ export function useEditorActions({
           return false;
         }
 
-        toast(simple ? t.simple.deployed : said.online(result.lambda?.activeVersion ?? version ?? ''), 'success');
+        const active = result.lambda?.activeVersion ?? version;
+        const latest = result.lambda?.latestVersion;
+        const isLatest = active == null || latest == null || active === latest;
+
+        toast(
+          simple
+            ? isLatest
+              ? t.simple.deployed
+              : t.simple.restored
+            : said.online(active ?? ''),
+          'success',
+        );
         return true;
       } catch (error) {
         toast(error instanceof ApiError ? error.message : said.deployFailed, 'error');
@@ -190,7 +201,7 @@ export function useEditorActions({
     [setFeatures, refresh, toast, t, onDirty, navigate, featurePath],
   );
 
-  /** A feature became a version: show the version. */
+  /** A feature became a version: show it in history (simple view) or versions (full view). */
   const onFeatureMerged = useCallback(
     (result: FeatureMerge) => {
       setMerging(null);
@@ -200,13 +211,15 @@ export function useEditorActions({
 
       if (result.deployment && !result.deployment.success) {
         setRejection({ version, diagnostics: result.deployment.diagnostics });
+      } else if (simple) {
+        toast(result.deployment ? t.simple.deployed : t.simple.results.saved(version ?? 0), 'success');
       } else {
         toast(result.deployment ? t.features.mergedOnline(version ?? '') : t.features.merged(version ?? ''), 'success');
       }
 
-      navigate(`${base}/versions${version != null ? `?version=${version}` : ''}`);
+      navigate(simple ? `${base}/history` : `${base}/versions${version != null ? `?version=${version}` : ''}`);
     },
-    [refresh, toast, t, navigate, base],
+    [refresh, toast, t, navigate, base, simple],
   );
 
   const onFeatureDeleted = useCallback(
@@ -236,9 +249,9 @@ export function useEditorActions({
       // the front page belongs to the site, not to the editor
       window.location.replace(localize(language, '/'));
     } catch (error) {
-      toast(error instanceof ApiError ? error.message : said.deleteFailed, 'error');
+      toast(error instanceof ApiError ? error.message : simple ? t.simple.deleteFailed : said.deleteFailed, 'error');
     }
-  }, [privateKey, language, toast, said]);
+  }, [privateKey, language, toast, said, simple, t]);
 
   return {
     busy,

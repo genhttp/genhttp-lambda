@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'Cancelar',
   publish: 'Poner en línea el último cambio',
   deployed: 'Listo. Los visitantes ya ven el último cambio.',
+  restored: 'Listo. Los visitantes ya ven ese cambio anterior.',
   refused: 'El cambio no pudo ponerse en línea',
   refusedText: 'Hay un problema que le impide funcionar. Lo que estaba en línea antes sigue activo.',
   fixRefused: 'Corrige el problema que impide que el último cambio funcione y ponlo en línea.',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: 'Volver a poner en línea lo que había antes.',
   behindText: 'Tu app cambió después de empezar este borrador. Actualízalo primero para que incluya los últimos cambios. El agente puede hacerlo por ti.',
   mergeText: 'Esto sustituye lo que está en línea ahora. Todos los datos guardados se mantienen intactos.',
-  mergeUndo: 'Siempre puedes volver atrás desde la vista general.',
+  mergeUndo: 'Siempre puedes volver atrás desde el Historial.',
+  missingDraftText: 'Se puso en línea o se descartó. Consulta el Historial para ver los cambios publicados.',
+  delete: 'Eliminar app',
+  deleteTitle: '¿Eliminar esta app?',
+  deleteFailed: 'No se pudo eliminar esta app.',
+  changing: 'El agente está actualizando esta app',
   profiles: {
     cloud: {
       premiumText:

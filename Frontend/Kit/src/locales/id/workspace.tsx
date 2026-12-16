@@ -118,6 +118,8 @@ export const workspace: KitMessages['workspace'] = {
     created: (name) => `Aplikasi baru dibuat: ${name}`,
     draft: 'Siap dicoba di draf',
     draftBroken: 'Draf ini belum berfungsi',
+    draftGone: 'Draf ini tidak lagi terbuka',
+    draftGoneNote: 'Draf tersebut telah dijadikan online atau dibuang.',
     saved: 'Perubahan tersimpan (belum online)',
     putOnline: 'Jadikan online',
     earlier: 'Versi sebelumnya dipulihkan',

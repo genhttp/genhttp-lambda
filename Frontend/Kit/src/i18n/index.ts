@@ -187,6 +187,19 @@ function subscribe(changed: () => void) {
 }
 
 /**
+ * Remembers the language of a localized page the visitor is reading so pages
+ * without a language prefix (such as the editor) open in that same language.
+ */
+export function syncLanguage(language: Language): void {
+  rememberLanguage(language);
+
+  if (preferred !== language) {
+    preferred = language;
+    listeners.forEach((changed) => changed());
+  }
+}
+
+/**
  * Takes a language the visitor chose: remembered for the addresses without a
  * prefix, here and on the server, and applied at once to a page that has no
  * language of its own, like the editor.
