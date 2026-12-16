@@ -79,18 +79,49 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    env:
+      # absent where a pull request comes from a fork: the analysis is skipped there
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
     steps:
 
+      # the whole history, so SonarCloud can tell new code from old
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
 
+      # the build that has to pass: every warning an error
       - name: Build
         run: dotnet build GenHTTP.Lambda.slnx -c Release
+
+      - name: Restore tools
+        if: env.SONAR_TOKEN != ''
+        run: dotnet tool restore
+
+      # the scanner turns TreatWarningsAsErrors off for the build it wraps, so
+      # it gets a build of its own after the one above; the analysis of the
+      # front end's sources rides along, its coverage left out
+      - name: Begin analysis
+        if: env.SONAR_TOKEN != ''
+        run: |
+          version=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)
+          dotnet sonarscanner begin \
+            /k:"GenHTTP.Lambda" /o:"kaliumhexacyanoferrat" /v:"$version" \
+            /d:sonar.host.url="https://sonarcloud.io" /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
+            /d:sonar.dotnet.excludeTestProjects=true \
+            /d:sonar.exclusions="**/bin/**,**/obj/**,**/bundle/**,**/node_modules/**,TestResults/**" \
+            /d:sonar.coverage.exclusions="Frontend/**,deploy/**,docs/**,Testing/**"
+
+      - name: Build for the analysis
+        if: env.SONAR_TOKEN != ''
+        run: dotnet build GenHTTP.Lambda.slnx -c Release --no-incremental
 
       # a server for the tests of the PostgreSQL integration, which are
       # inconclusive without one; room for the pools of the lambdas of every
@@ -102,10 +133,18 @@ jobs:
 
       # the tests compile and run lambdas, so they need the Roslyn reference
       # assemblies that ship with the SDK - no extra setup beyond the build
+      # with the coverage of the platform's assemblies, for SonarCloud
       - name: Test
         env:
           LAMBDA_TEST_POSTGRES: Host=localhost;Username=postgres;Password=postgres
-        run: dotnet test GenHTTP.Lambda.slnx --no-build -c Release --logger "console;verbosity=normal"
+        run: >-
+          dotnet test GenHTTP.Lambda.slnx --no-build -c Release --logger "console;verbosity=normal"
+          --collect "XPlat Code Coverage" --results-directory TestResults
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      - name: End analysis
+        if: env.SONAR_TOKEN != ''
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
       # verify every composable project packs cleanly
       - name: Pack

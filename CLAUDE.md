@@ -623,6 +623,11 @@ dotnet test GenHTTP.Lambda.slnx -c Release
 cd Frontend && npm run build   # type checks and builds every bundle; CI runs it too
 ```
 
+CI hands the tests' coverage (coverlet) and an analysis to SonarCloud (project
+`GenHTTP.Lambda`, the README's badge) where the `SONAR_TOKEN` secret is there.
+The scanner turns `TreatWarningsAsErrors` off for the build it wraps, so the
+plain build before it stays the gate: never merge the two.
+
 **A host started for development runs with `LAMBDA_USAGE_REPORTS=false`
 (owner)** - by hand, for a page or a screenshot, every time
 ([usage-reports.md](docs/steering/usage-reports.md)).

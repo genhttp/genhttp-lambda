@@ -28,6 +28,9 @@ project.lock.json
 project.fragment.lock.json
 artifacts/
 
+# Test results and coverage (dotnet test --results-directory TestResults)
+TestResults/
+
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
 
