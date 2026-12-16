@@ -108,7 +108,6 @@ internal static class LambdaCompiler
         foreach (var node in roots)
         {
             rejections.AddRange(CodeGuard.Inspect(node, declared, request.Gate.Connects));
-            rejections.AddRange(WithheldDiagnostics.InspectNamespaces(node, request.Gate));
         }
 
         if (rejections.Count > 0)
@@ -146,7 +145,7 @@ internal static class LambdaCompiler
         // Entity Framework that is not on the lambda's connection - and,
         // where it may not connect, what would fetch from another server on
         // its behalf
-        var constructed = CodeGuard.InspectCompilation(compilation, request.Gate.Connects);
+        var constructed = CodeGuard.InspectCompilation(compilation, request.Gate);
 
         if (constructed.Count > 0)
         {

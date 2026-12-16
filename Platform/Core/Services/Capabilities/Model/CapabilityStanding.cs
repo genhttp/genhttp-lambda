@@ -32,9 +32,11 @@ namespace GenHTTP.Lambda.Services.Capabilities.Model;
 /// <param name="Uses">Whether the code it was asked about uses it, where code was given</param>
 /// <param name="Quota">Today's UTC daily quota usage and allowance, for quota-governed capabilities such as <c>agent</c></param>
 /// <param name="Disclosure">Provider disclosure (where prompts and attachments are sent), for <c>agent</c></param>
+/// <param name="Chooses">What the lambda's code chooses of what it reaches through it, from its surface; nothing where that is fixed</param>
 public sealed record CapabilityStanding(string Capability, CapabilityInfo Info, CapabilityState State, CapabilityRule Rule, bool Stateful, bool? On,
                                         DataStoreInfo? Data, CapabilityGrantStatus? Status, DateTime? Changed, string? Purpose, string? Note,
-                                        IReadOnlyList<LambdaTier> Elsewhere, bool? Uses, CapabilityQuota? Quota = null, AgentDisclosure? Disclosure = null)
+                                        IReadOnlyList<LambdaTier> Elsewhere, bool? Uses, CapabilityQuota? Quota = null, AgentDisclosure? Disclosure = null,
+                                        string? Chooses = null)
 {
 
     /// <summary>

@@ -177,6 +177,15 @@ public sealed class CapabilityDoorTests
         Assert.AreEqual("The orders of the shop: `await Orders.CountAsync()`.", described.Guide, "the REST API reads the same");
         Assert.AreEqual("Ask", described.Tiers["Sandbox"]);
 
+        // the orders are what they are; where the lambda connects is its code's to choose
+        Assert.IsNull(read["chooses"]?.GetValue<string>(), "a capability that reaches what is fixed says it chooses nothing");
+
+        var connects = await ToolAsync(fixture, "read_capability", new JsonObject { ["capability"] = "connectivity" });
+
+        Assert.Contains("which servers it connects to", connects["chooses"]!.GetValue<string>(), "one through which the lambda chooses what it reaches says what");
+        Assert.AreEqual(connects["chooses"]!.GetValue<string>(), (await JsonAsync<CapabilityResponse>(fixture, "/api/v1/capabilities/connectivity")).Chooses,
+                        "the REST API says the same");
+
         var listed = (await ListAsync(fixture)).Single(c => c.Id == OrdersCapability.Key);
 
         Assert.IsNull(listed.Guide, "the listing leaves the guides out, which are long");

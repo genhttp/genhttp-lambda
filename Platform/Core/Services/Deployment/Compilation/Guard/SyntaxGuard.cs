@@ -67,9 +67,15 @@ internal static class SyntaxGuard
     /// for, and the entries of the change tracker. Its Infrastructure,
     /// Storage, Internal and the rest stay out - that is where the services
     /// and the options of a context are, and with them another connection.
+    ///
+    /// The contracts lambdas compile against are theirs: what of them a
+    /// capability claims - the agent's, say - is refused to a lambda that may
+    /// not use it as the compiler resolves it (<see cref="SurfaceGuard"/>).
     /// </remarks>
     private static readonly HashSet<string> AllowedNamespaces = new(StringComparer.Ordinal)
     {
+        typeof(GenHTTP.Lambda.Capabilities.ILambdaResources).Namespace!,
+        typeof(GenHTTP.Lambda.Capabilities.Agent.ILambdaAgent).Namespace!,
         "System.Security.Cryptography",
         "Microsoft.Data.Sqlite",
         "Microsoft.EntityFrameworkCore",
@@ -461,7 +467,8 @@ internal static class SyntaxGuard
         // accept a tree and therefore stay available
         // Assets is no longer among these: a lambda ships its own resources
         // now, and Resources.Tree() is the thing it reaches them with
-        Add("use Workspace.Tree() or Resources.Tree() to serve files", "FromFile", "FromDirectory", "FromWeb", "FromAssembly");
+        // FromWeb is connectivity's, which claims it as resolved
+        Add("use Workspace.Tree() or Resources.Tree() to serve files", "FromFile", "FromDirectory", "FromAssembly");
 
         Add("outbound proxying is disabled", "Proxy", "ReverseProxy");
 

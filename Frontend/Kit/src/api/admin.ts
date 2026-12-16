@@ -45,6 +45,8 @@ export interface AdminCapability {
   /** Whether some tier allows it or lets its lambdas ask; one no tier offers is disabled. */
   offered: boolean;
   counted?: CapabilityCount | null;
+  /** What a lambda allowed it chooses of what it reaches through it - "which servers it connects to …" - whatever its request says. */
+  chooses?: string | null;
 }
 
 /** A lambda's request for a capability, or what the operator decided about one. */

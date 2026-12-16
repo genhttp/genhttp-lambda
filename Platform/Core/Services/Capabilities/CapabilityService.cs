@@ -337,7 +337,7 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
         var disclosure = capability.Id == CapabilityIds.Agent ? agentProvider?.Capabilities.Disclosure : null;
 
         return new CapabilityStanding(capability.Id, capability.Info, state, rule, stateful, stateful ? on : null, kept, status, decided?.Changed, decided?.Purpose,
-                                      decided?.Note, elsewhere, uses, quota, disclosure);
+                                      decided?.Note, elsewhere, uses, quota, disclosure, capability.Compilation.Surface.Chooses);
     }
 
     /// <summary>
@@ -345,7 +345,7 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
     /// </summary>
     private CapabilityDescription Describe(ICapability capability, string? guide)
         => new(capability.Id, capability.Info, capability is IStatefulCapability, (capability as IStatefulCapability)?.EnabledByDefault,
-               limits.TiersWhere(p => !p.ReadOnly).ToDictionary(t => t, t => rules.RuleOf(capability.Id, t)), guide);
+               limits.TiersWhere(p => !p.ReadOnly).ToDictionary(t => t, t => rules.RuleOf(capability.Id, t)), guide, capability.Compilation.Surface.Chooses);
 
     #endregion
 
@@ -503,7 +503,8 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
         var stateful = capability as IStatefulCapability;
 
         return new CapabilitySetting(capability.Id, capability.Info, CapabilityIds.IsBuiltIn(capability.Id), stateful != null, stateful?.EnabledByDefault,
-                                     set.Rules, set.Saved, [.. TierPolicies.All.Where(t => limits.PolicyOf(t).Asks)], rules.IsOffered(capability.Id));
+                                     set.Rules, set.Saved, [.. TierPolicies.All.Where(t => limits.PolicyOf(t).Asks)], rules.IsOffered(capability.Id),
+                                     capability.Compilation.Surface.Chooses);
     }
 
     /// <summary>

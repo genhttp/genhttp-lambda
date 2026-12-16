@@ -1208,7 +1208,8 @@ a member that is not a capitalized identifier, is one of the platform's own
 names or is also a namespace a lambda imports; a contract that is not an
 interface, or lives in an assembly of GenHTTP's, of the host's or of the
 framework - a contract lives in an assembly of its own; a member without what
-sets it in an exported project; and anything another capability claimed.
+sets it in an exported project; a file an exported project carries of its own;
+anything another capability claimed; and a surface that is wrong (below).
 
 What a capability must say of itself, since nothing else is assumed:
 
@@ -1216,6 +1217,28 @@ What a capability must say of itself, since nothing else is assumed:
   contract's): a lambda is handed those where it is granted, and nothing they
   need in turn - a client of the system behind the capability is no lambda's
   to name.
+- **Its surface** (`Compilation.Surface`, a `CapabilitySurface`): what of its
+  own assemblies a lambda granted it may use - an assembly whole only where
+  every public type in it is meant for lambdas, otherwise namespaces (not
+  those below them) or types; its contract always. What it claims of the
+  assemblies every lambda has (`CapabilityClaim`: namespaces, types, members
+  by overload) - a client .NET or GenHTTP ships that reaches what the
+  capability governs - is refused to a lambda that may not use it. Members
+  to refuse even where it is granted (`Refused`), and what a lambda's code
+  chooses of what it reaches through it (`Chooses`, a phrase completing
+  "the lambda's code chooses …"), shown to whoever decides.
+  `CapabilitySurface.Contract` is a contract and nothing else. A surface only
+  narrows: what the platform refuses stays refused inside it. Refused as it
+  compiles, a claim of one withheld is `LAMBDA0004` - `LAMBDA0003` for
+  connectivity - as is what a granted one does not offer or refuses; decided
+  on what the code resolves to. The platform does not start where a surface
+  names what is not there or not the capability's - an assembly, namespace
+  or type offered outside its own assemblies, a claim inside a capability's,
+  anything two claim, a refused member it neither offers nor claims - or
+  where its contract hands over, through any member and as deep as it leads
+  into what is the capability's, a type of another capability, one its
+  surface does not offer, or one the platform refuses wherever it turns up;
+  the message names the member.
 - **What it keeps** (`UsageAsync`, a `CapabilityUsage`): the bytes used, the
   items, the room left and at most how many, where it limits them. It is asked
   while the capability is on, and while off where the lambda may switch it on,
@@ -1256,12 +1279,17 @@ it is allowed.
   type of something else. The code guard refuses the names and namespaces with
   `LAMBDA0003` and a message that says how to ask, rather than leaving the
   compiler to say a type is missing; and what other assemblies would fetch on
-  the code's behalf - the keys of a bearer token's issuer, `Resource.FromWeb`,
-  a mail client - is asked of the compilation (`ConnectivityGuard`,
-  `HostGuard`). XML or a `DataSet` read from an address is refused outright
-  (`LAMBDA0001`), even where the lambda may connect, since an address may be
-  a file of the host: it is fetched with `HttpClient` and loaded from the
-  stream. What shares a name with them stays: an address family, a mail
+  the code's behalf - the keys of a bearer token's issuer, `Resource.FromWeb`
+  and `WebResource`, a mail client, the resolvers of XML and every reader of
+  XML or a `DataSet` that takes an address - is claimed by the capability's
+  surface and refused as the code resolves it. XML or a `DataSet` read from
+  an address is refused (`LAMBDA0001`) even where the lambda may connect,
+  since an address may be a file of the host - without connectivity, with
+  `LAMBDA0003` beside it: it is fetched with `HttpClient` and loaded from the
+  stream. With connectivity a lambda is offered those assemblies but pipes
+  and the machine's network interfaces, which reach the host. The operator
+  deciding is told that its code chooses which servers it connects to,
+  whatever its request said. What shares a name with them stays: an address family, a mail
   address, XML parsed from a string or a stream, a name of the lambda's own.
   It is governance like the rest of the guard, not a sandbox.
 - **Part of the build.** Whether a lambda may connect is compiled in

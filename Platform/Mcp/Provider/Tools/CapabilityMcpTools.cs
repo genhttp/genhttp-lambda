@@ -34,7 +34,7 @@ internal sealed class CapabilityMcpTools(McpToolRunner runner, ICapabilityServic
     #region Tools
 
     [Tool("read_capability", Title = "Read what a capability offers", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Summary("What a capability offers and how a lambda uses it - its contract, in Markdown - and what each tier allows of it: yes, ask or no. Needs no lambda and no permission: read it to tell whether one fits what the user wants, and what to say asking for it, before request_capability. platform_guide, capabilities lists them; read_lambda says where each stands for a lambda.")]
+    [Summary("What a capability offers and how a lambda uses it - its contract, in Markdown - what each tier allows of it: yes, ask or no - and, where the lambda chooses what it reaches through it, what (chooses). Needs no lambda and no permission: read it to tell whether one fits what the user wants, and what to say asking for it, before request_capability. platform_guide, capabilities lists them; read_lambda says where each stands for a lambda.")]
     public ValueTask<object> ReadCapability(IRequest request, [Summary("Its id, as platform_guide or read_lambda lists it: 'database', 'connectivity', …"), MaxLength(40)] string capability)
         => runner.RecordingAsync(request, "read_capability", RunSteps.Of("guide"), _ => ReadAsync(capability, RequestOrigin.Of(request)));
 
@@ -73,6 +73,8 @@ internal sealed class CapabilityMcpTools(McpToolRunner runner, ICapabilityServic
             // what each tier allows while nothing was decided about a lambda
             tiers = read.Rules.ToDictionary(r => LambdaTierNames.Name(r.Key), r => CapabilityRuleNames.Name(r.Value)),
             requestHint = read.Info.RequestHint,
+            // where the lambda chooses what it reaches through it: which servers, what it asks
+            chooses = read.Chooses,
             guide = read.Guide
         }));
     }

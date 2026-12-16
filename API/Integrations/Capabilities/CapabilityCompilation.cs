@@ -14,11 +14,16 @@ namespace GenHTTP.Lambda.Api.Capabilities;
 /// What the code of the lambda may name without importing it, and what tells the platform, where code that may
 /// not use the capability names it, which capability it is missing
 /// </param>
+/// <param name="Surface">
+/// What of it a lambda may use once granted it, and what of what every lambda is compiled against belongs to it -
+/// its contract is part of it, but the types the contract exposes are not, unless the surface names them
+/// </param>
 /// <param name="Binding">
 /// The member the code reaches the capability by, or nothing for one that is only what the lambda is compiled with
 /// </param>
 public sealed record CapabilityCompilation(
     IReadOnlyList<Assembly> Assemblies,
     IReadOnlyList<string> Namespaces,
+    CapabilitySurface Surface,
     CapabilityBinding? Binding = null
 );

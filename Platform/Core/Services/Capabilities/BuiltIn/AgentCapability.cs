@@ -40,6 +40,11 @@ public sealed class AgentCapability(AgentTaskExecutor executor) : ICapability
     public CapabilityCompilation Compilation { get; } = new(
         [],
         ["GenHTTP.Lambda.Capabilities.Agent"],
+        // the contract and what it takes and returns are in the assembly of
+        // the contracts every lambda is handed: claimed, they are refused to
+        // a lambda that may not use the agent
+        new CapabilitySurface([], [], [], new CapabilityClaim(["GenHTTP.Lambda.Capabilities.Agent"], [], []), [],
+                              "what the installation's agent is asked, and how often - a visitor's words included, where it hands them on"),
         new CapabilityBinding(LambdaSurface.Agent, typeof(ILambdaAgent))
     );
 

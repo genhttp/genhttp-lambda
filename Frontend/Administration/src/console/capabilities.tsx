@@ -61,6 +61,8 @@ export interface Decided {
   granted: boolean;
   purpose?: string | null;
   uses: boolean;
+  /** What the lambda's code chooses of what it reaches through it, whatever its request says. */
+  chooses?: string | null;
 }
 
 /**
@@ -150,8 +152,8 @@ export function DecisionDialog({ token, target, allow, room, onClose, onDecided,
 
       <p className="text-sm text-slate-600 dark:text-slate-400">
         {allow
-          ? target?.id === 'connectivity'
-            ? 'Takes effect on the next request. Code will be allowed to connect to any external host, not only those named in the request. Draft previews rebuild automatically.'
+          ? target?.chooses
+            ? `Takes effect on the next request. Whatever the request says, the lambda’s code then chooses ${target.chooses}. Draft previews rebuild automatically.`
             : 'Takes effect on the next request. Draft previews rebuild automatically.'
           : target?.uses
             ? 'Takes effect on the next request. Because this lambda’s code uses it, the code stops compiling and running until it no longer does. Data it keeps is never deleted.'

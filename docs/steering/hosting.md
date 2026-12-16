@@ -114,9 +114,10 @@ decided as every capability is - see [capabilities.md](capabilities.md).
   operator allows or declines in the panel with a note.
 - **Refused as it compiles, not filtered as it runs.** Without it, the
   connecting assemblies are not handed to the compiler (`ReferenceProvider`,
-  `Network`); the code guard refuses their names with `LAMBDA0003` and binds
-  what other assemblies fetch on the code's behalf (a bearer issuer,
-  `Resource.FromWeb`, mail clients; `ConnectivityGuard`, `HostGuard`). XML
+  `Network`); the code guard refuses their names with `LAMBDA0003`, and what
+  other assemblies fetch on the code's behalf (a bearer issuer,
+  `Resource.FromWeb`, mail clients) as connectivity's surface claims it
+  ([surfaces.md](surfaces.md)). XML
   from an address is refused even where the lambda may connect, since an
   address may be a file of the host: it is fetched, then loaded from the
   stream ([guard.md](guard.md)).
