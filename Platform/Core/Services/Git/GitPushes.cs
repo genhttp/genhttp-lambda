@@ -472,14 +472,8 @@ public sealed class GitPushes(GitStore store, GitHistory history, ILambdaCatalog
     {
         var result = await features.DeployAsync(lambda.PrivateKey, feature.Key);
 
-        if (result.Success)
-        {
-            logger.LogInformation("Deployed feature '{Feature}' of lambda {Lambda}", feature.Name, lambda.PublicKey);
-        }
-        else
-        {
-            logger.LogInformation("Failed to deploy feature '{Feature}' of lambda {Lambda}", feature.Name, lambda.PublicKey);
-        }
+        logger.LogInformation(result.Success ? "Deployed feature '{Feature}' of lambda {Lambda}" : "Failed to deploy feature '{Feature}' of lambda {Lambda}",
+                              feature.Name, lambda.PublicKey);
 
         if (!result.Success)
         {
@@ -573,14 +567,8 @@ public sealed class GitPushes(GitStore store, GitHistory history, ILambdaCatalog
 
     private async ValueTask DeployedAsync(GitLambda lambda, DeploymentResult result, int version, Said said)
     {
-        if (result.Success)
-        {
-            logger.LogInformation("Deployed lambda {Lambda} version {Version}", lambda.PublicKey, version);
-        }
-        else
-        {
-            logger.LogInformation("Failed to deploy lambda {Lambda} version {Version}", lambda.PublicKey, version);
-        }
+        logger.LogInformation(result.Success ? "Deployed lambda {Lambda} version {Version}" : "Failed to deploy lambda {Lambda} version {Version}",
+                              lambda.PublicKey, version);
 
         if (result.Success)
         {

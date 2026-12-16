@@ -14,7 +14,7 @@ const KEYWORDS = new Set([
 ]);
 
 // one pass, alternation ordered so a keyword inside a string is never seen
-const TOKENS = /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)/g;
+const TOKENS = /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)/g;
 
 // Visual Studio's defaults, so the example looks like the editor it opens
 const CLASS: Record<string, string> = {

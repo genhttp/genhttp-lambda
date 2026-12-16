@@ -172,9 +172,7 @@ public sealed class ConsoleTee(TextWriter inner, bool error) : TextWriter
 
     public override Task FlushAsync() => inner.FlushAsync();
 
-    protected override void Dispose(bool disposing)
-    {
-        // the console owns the streams; this only watches them
-    }
+    // the console owns the streams; this only watches them
+    protected override void Dispose(bool disposing) { }
 
 }
