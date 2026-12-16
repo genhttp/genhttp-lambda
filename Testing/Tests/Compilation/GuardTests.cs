@@ -454,6 +454,20 @@ public sealed class GuardTests
             }
         }
 
+        // Evolve made in a file beside lambda.cs is judged as in lambda.cs
+        foreach (var (locations, accepted) in new[] { ("[Resources.Root + \"migrations\"]", true), ("[\"/etc\"]", false) })
+        {
+            var migrations = "public static class Migrations\n{\n    public static async Task RunAsync()\n    {\n        await using var connection = await Database.GetConnectionAsync();\n"
+                           + $"        new Evolve(connection) {{ Locations = {locations} }}.Migrate();\n    }}\n}}";
+
+            var outcome = await fixture.Deployments.ValidateAsync([.. LambdaFixture.Snippet("await Migrations.RunAsync();\nreturn Inline.Create();"), VersionFile.FromText("Migrations.cs", migrations)]);
+
+            if (outcome.Success != accepted || (!accepted && !outcome.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.File == "Migrations.cs")))
+            {
+                wrong.Add($"Evolve made beside lambda.cs on {locations}: {(accepted ? "not accepted" : "not refused in its file")} - {Describe(outcome)}");
+            }
+        }
+
         foreach (var (code, what) in Accepted)
         {
             var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code));
