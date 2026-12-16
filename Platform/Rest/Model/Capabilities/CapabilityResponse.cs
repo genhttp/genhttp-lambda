@@ -29,13 +29,15 @@ public sealed record CapabilityResponse(
     [Summary("What each tier whose lambdas have owners allows of it while nothing was decided about a lambda: `Allow`, `Ask` (its owner asks the operator) or `Deny`, by tier")]
     Dictionary<string, string> Tiers,
     [Summary("What it offers and how a lambda uses it, in Markdown - where one capability was read")]
-    string? Guide
+    string? Guide,
+    [Summary("What a lambda that may use it chooses of what it reaches through it - which servers it connects to, what it asks - for whoever decides whether it may; absent where what it reaches is fixed")]
+    string? Chooses
 )
 {
 
     public static CapabilityResponse Of(CapabilityDescription capability)
         => new(capability.Capability, capability.Info.Name, capability.Info.Summary, capability.Info.SimpleName, capability.Info.SimpleSummary,
                capability.Info.RequestHint, capability.Info.BuiltIn, capability.Stateful, capability.EnabledByDefault,
-               capability.Rules.ToDictionary(r => LambdaTierNames.Name(r.Key), r => CapabilityRuleNames.Name(r.Value)), capability.Guide);
+               capability.Rules.ToDictionary(r => LambdaTierNames.Name(r.Key), r => CapabilityRuleNames.Name(r.Value)), capability.Guide, capability.Chooses);
 
 }

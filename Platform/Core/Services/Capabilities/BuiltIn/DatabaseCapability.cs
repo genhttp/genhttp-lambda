@@ -36,11 +36,23 @@ public sealed class DatabaseCapability(IDatabaseVault vault, IDatabaseProvider p
         Defaults: BuiltInRules.Everywhere
     );
 
-    public CapabilityCompilation Compilation => _compilation ??= new(
-        [.. BuiltInAssemblies.Load(provider.Binding.Assemblies)],
-        provider.Binding.Namespaces,
-        new CapabilityBinding("Database", typeof(ILambdaDatabase<>).MakeGenericType(provider.Binding.Connection))
-    );
+    public CapabilityCompilation Compilation => _compilation ??= Compile();
+
+    /// <remarks>
+    /// The client library of the database is the capability's, whole: a
+    /// lambda names its connection, its exceptions and its types, and the
+    /// code guard keeps it on the connection it is handed - one it opens
+    /// itself is refused (<c>DatabaseGuard</c>).
+    /// </remarks>
+    private CapabilityCompilation Compile()
+    {
+        var assemblies = BuiltInAssemblies.Load(provider.Binding.Assemblies).ToList();
+
+        return new(assemblies,
+                   provider.Binding.Namespaces,
+                   new CapabilitySurface(assemblies, [], [], CapabilityClaim.Nothing, []),
+                   new CapabilityBinding("Database", typeof(ILambdaDatabase<>).MakeGenericType(provider.Binding.Connection)));
+    }
 
     public CapabilityExport Export => BuiltInExports.Database;
 

@@ -43,6 +43,7 @@ export function CapabilitiesCard({ token, detail, onChanged, deny }: {
     granted: c.state === 'Active' || c.state === 'Available',
     purpose: c.purpose,
     uses: c.uses === true,
+    chooses: c.chooses,
   });
 
   return (

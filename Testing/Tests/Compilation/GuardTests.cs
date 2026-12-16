@@ -379,6 +379,8 @@ public sealed class GuardTests
         ("System.Net.Http.HttpMessageHandler held = new System.Net.Http.SocketsHttpHandler();\nNewtonsoft.Json.JsonConvert.PopulateObject(\"{}\", held);\nreturn Inline.Create();", "a handler hidden as its base class, then filled"),
         ("var held = Hide(new System.Net.Http.SocketsHttpHandler());\nNewtonsoft.Json.JsonConvert.PopulateObject(\"{}\", held);\nreturn Inline.Create();\n\nstatic System.Net.Http.HttpMessageHandler Hide(System.Net.Http.HttpMessageHandler handler) => handler;", "a handler hidden by a method of the lambda's own, then filled"),
         ("var inner = new Wrapping(new System.Net.Http.SocketsHttpHandler()).InnerHandler;\nNewtonsoft.Json.JsonConvert.PopulateObject(\"{}\", inner);\nreturn Inline.Create();\n\nclass Wrapping(System.Net.Http.SocketsHttpHandler handler) : System.Net.Http.DelegatingHandler(handler);", "a handler handed to the framework, which hands it back as its base class"),
+        // connectivity claims it, and the platform refuses it all the same: it reads files too
+        ("var reader = System.Xml.XmlReader.Create(new System.IO.StringReader(\"<a/>\"), new System.Xml.XmlReaderSettings { XmlResolver = new System.Xml.XmlUrlResolver() });\nreturn Inline.Create();", "a reader of XML handed a resolver, which reads the host's files as well"),
         ("Holder holder = new Filling();\nholder.Take(new System.Net.Http.SocketsHttpHandler());\nreturn Inline.Create();\n\nclass Filling : Holder { public override void Take(System.Net.Http.HttpMessageHandler handler) => Newtonsoft.Json.JsonConvert.PopulateObject(\"{}\", handler); }\nclass Holder { public virtual void Take(System.Net.Http.HttpMessageHandler handler) { } }", "a handler handed to a method the lambda overrides")
     ];
 
@@ -390,7 +392,20 @@ public sealed class GuardTests
     [
         // found judging the published apps (linux-machines): the handler is
         // used as what it is, not filled
-        ("var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) });\nreturn Inline.Create();", "a handler handed to HttpClient as the class it takes")
+        ("var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) });\nreturn Inline.Create();", "a handler handed to HttpClient as the class it takes"),
+        // its namespace is the network interfaces', which connectivity does
+        // not offer: it is offered by the assembly it is in
+        ("var ping = new System.Net.NetworkInformation.Ping();\nreturn Inline.Create();", "a ping")
+    ];
+
+    /// <summary>
+    /// What connectivity does not offer, even to a lambda that may connect:
+    /// it reaches the host rather than another server.
+    /// </summary>
+    private static readonly (string Code, string What)[] UnofferedConnecting =
+    [
+        ("var cards = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces();\nreturn Inline.Create();", "the network interfaces of the host"),
+        ("var listening = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners();\nreturn Inline.Create();", "the ports the host listens on")
     ];
 
     /// <summary>
@@ -399,7 +414,9 @@ public sealed class GuardTests
     private static readonly (string Code, string What)[] Connecting =
     [
         ("var FromWeb = 0;\nreturn Content.From(GenHTTP.Modules.IO.Resource.FromWeb(\"http://agent:8401/\"));", "a resource fetched from another server"),
-        ("var mail = new System.Net.Mail.SmtpClient(\"smtp.example.com\");\nreturn Inline.Create();", "a mail client")
+        ("var mail = new System.Net.Mail.SmtpClient(\"smtp.example.com\");\nreturn Inline.Create();", "a mail client"),
+        // what connectivity claims, decided on what the code resolves to
+        ("System.Func<string, GenHTTP.Modules.IO.Web.WebResourceBuilder> fetch = GenHTTP.Modules.IO.Resource.FromWeb;\nreturn Inline.Create();", "a fetching method named, not called")
     ];
 
     #endregion
@@ -508,6 +525,14 @@ public sealed class GuardTests
             var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code), settings: connects);
 
             Assert.IsTrue(outcome.Success, $"{what}: accepted where the lambda may connect - {Describe(outcome)}");
+        }
+
+        foreach (var (code, what) in UnofferedConnecting)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code), settings: connects);
+
+            Assert.IsTrue(outcome.Diagnostics.Any(d => d.Id == "LAMBDA0004" && d.Line == 1 && d.Message.Contains("is not among what the capability 'connectivity'")),
+                          $"{what}: not offered where the lambda may connect - {Describe(outcome)}");
         }
 
         // where it may connect, what reaches the host is refused all the same

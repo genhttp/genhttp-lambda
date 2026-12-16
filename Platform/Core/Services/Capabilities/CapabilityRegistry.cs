@@ -80,7 +80,7 @@ public sealed partial class CapabilityRegistry : ICapabilityCatalog
 
         foreach (var capability in all)
         {
-            Check(capability, claimed);
+            Check(capability, all, claimed);
 
             _byId[capability.Id] = capability;
         }
@@ -130,8 +130,9 @@ public sealed partial class CapabilityRegistry : ICapabilityCatalog
     [GeneratedRegex(@"^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\.cs$")]
     private static partial Regex FilePattern();
 
-    /// <param name="claimed">What the capabilities checked before take: ids, members, assemblies and files, by what took them</param>
-    private void Check(ICapability capability, Dictionary<string, string> claimed)
+    /// <param name="installed">Every capability there is, this one among them</param>
+    /// <param name="claimed">What the capabilities checked before take: ids, members, assemblies, files and claims, by what took them</param>
+    private void Check(ICapability capability, IReadOnlyList<ICapability> installed, Dictionary<string, string> claimed)
     {
         var id = capability.Id;
 
@@ -219,6 +220,11 @@ public sealed partial class CapabilityRegistry : ICapabilityCatalog
             }
 
             Claim(claimed, "file " + file.Path.ToLowerInvariant(), capability);
+        }
+
+        if (SurfaceCheck.Inspect(capability, installed, claimed) is { Count: > 0 } problems)
+        {
+            throw Refused(capability, string.Join("; ", problems));
         }
     }
 

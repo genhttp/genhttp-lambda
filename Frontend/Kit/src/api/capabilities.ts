@@ -86,6 +86,8 @@ export interface LambdaCapability {
   requestHint?: string | null;
   /** Whether the code uses it - the newest version's, or the draft's. */
   uses?: boolean | null;
+  /** What the lambda's code chooses of what it reaches through it - "which servers it connects to …" - whatever its request said. */
+  chooses?: string | null;
   /** Today's UTC daily quota usage and allowance, for quota-governed capabilities. */
   quota?: CapabilityQuota | null;
   /** Provider disclosure showing which agent system backs this capability and where task data is sent. */

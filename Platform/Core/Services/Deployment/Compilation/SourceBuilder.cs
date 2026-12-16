@@ -117,10 +117,7 @@ internal static class SourceBuilder
             builder.AppendLine($"using {import};");
         }
 
-        foreach (var import in root.Usings)
-        {
-            builder.AppendLine(import.NormalizeWhitespace().ToFullString());
-        }
+        AppendUsings(builder, text, root, name);
 
         builder.AppendLine($"using static {scope}.{ScopeType};");
 
@@ -168,10 +165,7 @@ internal static class SourceBuilder
             builder.AppendLine($"using {import};");
         }
 
-        foreach (var import in root.Usings)
-        {
-            builder.AppendLine(import.NormalizeWhitespace().ToFullString());
-        }
+        AppendUsings(builder, text, root, UserFile);
 
         // types declared in lambda.cs sit outside the entry class, so they
         // need the import as much as the other files do
@@ -314,6 +308,29 @@ internal static class SourceBuilder
     /// <summary>
     /// Copies a member of one of the other files over, mapped onto that file.
     /// </summary>
+    /// <summary>
+    /// Copies the imports of the author over where they wrote them, so what
+    /// the compiler and the code guard say of one is said of their line.
+    /// </summary>
+    /// <remarks>
+    /// The scaffolding that follows is mapped back to nothing, so it is not
+    /// taken for what the author wrote (<see cref="CodeReach.IsWritten"/>).
+    /// </remarks>
+    private static void AppendUsings(StringBuilder builder, SourceText text, CompilationUnitSyntax root, string file)
+    {
+        if (root.Usings.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var import in root.Usings)
+        {
+            AppendFrom(builder, text, import, file);
+        }
+
+        builder.AppendLine("#line default");
+    }
+
     private static void AppendFrom(StringBuilder builder, SourceText text, SyntaxNode member, string file)
         => Append(builder, text, member.Span, text.ToString(member.Span), file);
 

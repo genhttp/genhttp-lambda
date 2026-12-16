@@ -439,17 +439,6 @@ internal static partial class HostGuard
         ["GenHTTP.Api.Infrastructure.IEndPointCollection"] = []
     };
 
-    /// <summary>
-    /// What connects to other servers in an assembly every lambda is handed,
-    /// refused where the lambda may not connect.
-    /// </summary>
-    private static readonly Dictionary<string, string> Connecting = new(StringComparer.Ordinal)
-    {
-        ["System.Net.Mail.SmtpClient"] = "'SmtpClient' connects to other servers",
-        ["GenHTTP.Modules.IO.Web.WebResource"] = "'WebResource' fetches the resource from another server",
-        ["GenHTTP.Modules.IO.Web.WebResourceBuilder"] = "'WebResourceBuilder' fetches the resource from another server"
-    };
-
     #endregion
 
     #region Functionality
@@ -458,8 +447,8 @@ internal static partial class HostGuard
     /// Judges what the code reaches, and returns a refusal for everything it
     /// may not.
     /// </summary>
-    /// <param name="connectivity">Whether the lambda may connect to other servers</param>
-    internal static IReadOnlyList<CompilationDiagnostic> Inspect(Microsoft.CodeAnalysis.Compilation compilation, IReadOnlyList<Reach> reached, bool connectivity)
+    /// <param name="surfaces">What the lambda may reach of the capabilities, asked after the policy</param>
+    internal static IReadOnlyList<CompilationDiagnostic> Inspect(Microsoft.CodeAnalysis.Compilation compilation, IReadOnlyList<Reach> reached, SurfaceGuard surfaces)
     {
         var findings = new List<CompilationDiagnostic>();
 
@@ -472,7 +461,7 @@ internal static partial class HostGuard
 
         foreach (var reach in reached)
         {
-            if (Judge(compilation, reach, connectivity, broken, making) is not var (id, reason, found, through))
+            if (Judge(compilation, reach, surfaces, broken, making) is not var (id, reason, found, through))
             {
                 continue;
             }
@@ -484,7 +473,8 @@ internal static partial class HostGuard
             var what = shown != null ? $"'{Display(shown)}' is not available inside a lambda ({reason})"
                      : $"'{Excerpt(reach.Location)}' is not available inside a lambda ({reason})";
 
-            var message = id == ConnectivityGuard.Id ? $"{reason}, {ConnectivityGuard.Message}"
+            // what a surface refuses it says whole
+            var message = id != "LAMBDA0001" ? reason
                         : reason == Late ? FeatureGuard.Message("'dynamic'", "use a type, or JsonElement and JsonNode for JSON of no fixed shape")
                         : through != null ? $"{what} - reached here without being named: what is handed '{Display(through)}' here may make and fill it by reflection, as a serializer does."
                         : reach.Kind == ReachKind.Implicit ? $"{what} - reached here without being named."
@@ -497,6 +487,14 @@ internal static partial class HostGuard
             {
                 findings.Add(new CompilationDiagnostic("Error", id, message, line, column, span.HasMappedPath ? span.Path : null));
             }
+
+            // what the platform refuses may be a capability's as well - XML
+            // loaded from an address, which may be a file - and is said to be:
+            // asking for the capability alone would not do
+            if (id == "LAMBDA0001" && reach.Symbol != null && surfaces.Wanting(reach.Symbol) is var (wanting, said) && seen.Add((line, column, said)))
+            {
+                findings.Add(new CompilationDiagnostic("Error", wanting, said, line, column, span.HasMappedPath ? span.Path : null));
+            }
         }
 
         return findings;
@@ -506,7 +504,7 @@ internal static partial class HostGuard
 
     #region Judging
 
-    private static (string Id, string Reason, ISymbol? What, ITypeSymbol? Through)? Judge(Microsoft.CodeAnalysis.Compilation compilation, Reach reach, bool connectivity, Lazy<bool> broken, Making making)
+    private static (string Id, string Reason, ISymbol? What, ITypeSymbol? Through)? Judge(Microsoft.CodeAnalysis.Compilation compilation, Reach reach, SurfaceGuard surfaces, Lazy<bool> broken, Making making)
     {
         if (!CodeReach.IsWritten(reach.Location))
         {
@@ -535,9 +533,9 @@ internal static partial class HostGuard
             return ("LAMBDA0001", why, found, through);
         }
 
-        if (!connectivity && reach.Symbol != null && Connects(reach.Symbol) is { } connects)
+        if (reach.Symbol != null && surfaces.Judge(reach.Symbol) is var (id, said))
         {
-            return (ConnectivityGuard.Id, connects, null, null);
+            return (id, said, null, null);
         }
 
         return null;
@@ -768,21 +766,48 @@ internal static partial class HostGuard
         => Assessed.TryGetValue(FullName(owner.OriginalDefinition), out var members) && members.Contains(member.Name);
 
     /// <summary>
-    /// What connects to other servers on the code's behalf, or nothing.
+    /// Why a type of .NET is refused wherever it turns up, by the lists alone,
+    /// or nothing where it is not - with its type arguments, elements and
+    /// outer types, as <see cref="Refused(Microsoft.CodeAnalysis.Compilation, ITypeSymbol, bool)"/>
+    /// judges what the code reaches.
     /// </summary>
-    private static string? Connects(ISymbol symbol)
+    internal static string? RefusedAnywhere(Type type)
     {
-        var type = symbol as INamedTypeSymbol ?? OwnerOf(Normalize(symbol));
-
-        for (var current = type; current != null; current = current.ContainingType)
+        if (type.IsByRef || type.IsArray)
         {
-            if (Connecting.TryGetValue(FullName(current.OriginalDefinition), out var what))
-            {
-                return what;
-            }
+            return RefusedAnywhere(type.GetElementType()!);
         }
 
-        return null;
+        if (type.IsPointer || type.IsFunctionPointer)
+        {
+            return Native;
+        }
+
+        if (type.IsGenericParameter)
+        {
+            return null;
+        }
+
+        var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+
+        if (Anywhere.TryGetValue(definition.FullName ?? string.Empty, out var always))
+        {
+            return always;
+        }
+
+        var outermost = definition;
+
+        while (outermost.DeclaringType != null)
+        {
+            outermost = outermost.DeclaringType;
+        }
+
+        if (AnywhereNamespaces.Any(n => Contains(n, outermost.Namespace ?? string.Empty)))
+        {
+            return Reflection;
+        }
+
+        return type.IsGenericType ? type.GetGenericArguments().Select(RefusedAnywhere).FirstOrDefault(r => r != null) : null;
     }
 
     #endregion
@@ -944,7 +969,7 @@ internal static partial class HostGuard
 
     private static bool Contains(string outer, string space) => space == outer || space.StartsWith(outer + ".", StringComparison.Ordinal);
 
-    private static string Display(ISymbol symbol) => symbol.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
+    internal static string Display(ISymbol symbol) => symbol.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
 
     /// <summary>
     /// What the author wrote where something is reached, shortened to a line.

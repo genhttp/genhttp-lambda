@@ -90,6 +90,8 @@ public sealed class HostCapabilityTests
 
         Assert.AreEqual("5 orders", await ServedAsync(fixture, lambda.PublicKey), "and asks it as it is now");
 
+        await WhatItsSurfaceDoesNotOfferIsRefusedAsync(fixture);
+
         await ADraftWorksOnACopyAsync(fixture, orders, lambda, id);
 
         await AnExportCarriesWhatTheCodeUsesAsync(fixture, lambda);
@@ -427,6 +429,42 @@ public sealed class HostCapabilityTests
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, $"{path}: {said}");
 
         return said;
+    }
+
+    /// <summary>
+    /// A lambda that may use a capability uses what its surface offers of its
+    /// assemblies, and nothing else of them.
+    /// </summary>
+    private static async Task WhatItsSurfaceDoesNotOfferIsRefusedAsync(LambdaFixture fixture)
+    {
+        var settings = fixture.Rules.SettingsFor(LambdaTier.Sandbox);
+
+        var offered = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("return Inline.Create().Get(() => OrderFormat.Of(2));"), settings: settings);
+
+        Assert.IsTrue(offered.Success, "what the surface offers compiles: " + Said(offered));
+
+        // the ledger is in the same assembly, which the surface does not offer
+        var ledger = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("return Inline.Create().Get(() => Acme.Orders.Ledger.Books.Total);"), settings: settings);
+
+        var unoffered = ledger.Diagnostics.FirstOrDefault(d => d.Id == "LAMBDA0004");
+
+        Assert.IsNotNull(unoffered, "what the surface does not offer is refused as the capability's: " + Said(ledger));
+        Assert.Contains("is not among what the capability 'orders'", unoffered.Message, "saying the capability does not offer it");
+        Assert.AreEqual(1, unoffered.Line, "where it was written");
+
+        // a member it refuses, of a type it offers
+        var raw = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("return Inline.Create().Get(() => OrderFormat.Raw(2));"), settings: settings);
+
+        Assert.IsTrue(raw.Diagnostics.Any(d => d.Id == "LAMBDA0004" && d.Message.Contains("even one that may use the capability 'orders'")),
+                      "a member the surface refuses is refused where the capability may be used: " + Said(raw));
+
+        // and the platform's own policy holds inside it all the same
+        var host = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("return Inline.Create().Get(() => OrderFormat.Of(System.IO.File.ReadAllText(\"/etc/hostname\").Length));"),
+                                                           settings: settings);
+
+        Assert.IsTrue(host.Diagnostics.Any(d => d.Id == "LAMBDA0001"), "a capability does not allow what the platform refuses: " + Said(host));
+
+        static string Said(CompilationOutcome outcome) => string.Join("; ", outcome.Diagnostics.Select(d => $"{d.Id} {d.Line}:{d.Column} {d.Message}"));
     }
 
     private static async Task<DeploymentOutcomeResponse> DeployAsync(LambdaFixture fixture, string privateKey, string? code)

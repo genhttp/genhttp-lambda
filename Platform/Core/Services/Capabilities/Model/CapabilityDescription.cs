@@ -18,5 +18,6 @@ namespace GenHTTP.Lambda.Services.Capabilities.Model;
 /// <param name="EnabledByDefault">Whether a lambda has it switched on until its owner decides, for one that keeps data</param>
 /// <param name="Rules">What each tier whose lambdas have owners allows of it</param>
 /// <param name="Guide">What it offers and how it is used, in Markdown, where it was asked for</param>
+/// <param name="Chooses">What a lambda that may use it chooses of what it reaches through it, from its surface; nothing where that is fixed</param>
 public sealed record CapabilityDescription(string Capability, CapabilityInfo Info, bool Stateful, bool? EnabledByDefault,
-                                           IReadOnlyDictionary<LambdaTier, CapabilityRule> Rules, string? Guide);
+                                           IReadOnlyDictionary<LambdaTier, CapabilityRule> Rules, string? Guide, string? Chooses);

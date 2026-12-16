@@ -74,18 +74,30 @@ public static class CodeGuard
     public static IReadOnlyList<CompilationDiagnostic> Unavailable(SyntaxNode root) => FeatureGuard.Inspect(root);
 
     /// <summary>
-    /// Inspects what needs the compiler to tell: a connection made without
-    /// naming its type, a task waited for rather than awaited, a context of
-    /// Entity Framework that is not on the lambda's connection - and, where
-    /// the lambda may not connect, what would fetch from another server on
-    /// its behalf.
+    /// Inspects what needs the compiler to tell: what the code reaches, by the
+    /// platform's policy and the surfaces of the capabilities, a connection
+    /// made without naming its type, a task waited for rather than awaited, a
+    /// context of Entity Framework that is not on the lambda's connection.
     /// </summary>
-    /// <param name="connectivity">Whether the lambda may connect to other servers</param>
-    public static IReadOnlyList<CompilationDiagnostic> InspectCompilation(Microsoft.CodeAnalysis.Compilation compilation, bool connectivity)
-        => [.. HostGuard.Inspect(compilation, CodeReach.Of(compilation), connectivity),
+    /// <param name="gate">What the lambda may use of the capabilities, and what it may not</param>
+    internal static IReadOnlyList<CompilationDiagnostic> InspectCompilation(Microsoft.CodeAnalysis.Compilation compilation, CapabilityGate gate)
+    {
+        var surfaces = SurfaceGuard.Of(gate);
+
+        return [.. HostGuard.Inspect(compilation, CodeReach.Of(compilation), surfaces), .. surfaces.InspectImports(compilation),
             .. DatabaseGuard.InspectConstruction(compilation), .. WaitingGuard.Inspect(compilation),
-            .. DatabaseGuard.InspectEntityFramework(compilation), .. DatabaseGuard.InspectMigrations(compilation),
-            .. (connectivity ? [] : ConnectivityGuard.Inspect(compilation))];
+            .. DatabaseGuard.InspectEntityFramework(compilation), .. DatabaseGuard.InspectMigrations(compilation)];
+    }
+
+    /// <summary>
+    /// Why a type is refused to a lambda wherever it turns up - as what a
+    /// call returns too - by the platform's policy, or nothing where it is not.
+    /// </summary>
+    /// <remarks>
+    /// For what a capability's contract hands the code, which it names
+    /// nowhere: checked as the platform starts, where nothing is compiled.
+    /// </remarks>
+    internal static string? RefusedAnywhere(Type type) => HostGuard.RefusedAnywhere(type);
 
     /// <summary>
     /// Whether the code of a version reaches for what connects to other
@@ -100,6 +112,12 @@ public static class CodeGuard
     /// its database and whatever it may use: empty while the lists are up to
     /// date with what lambdas compile against.
     /// </summary>
+    /// <summary>
+    /// Every entry of the surfaces of these capabilities that resolves to
+    /// nothing lambdas granted them compile against, or to something else.
+    /// </summary>
+    public static IReadOnlyList<string> Unresolved(IReadOnlyList<GenHTTP.Lambda.Api.Capabilities.ICapability> capabilities) => SurfaceGuard.Unresolved(capabilities);
+
     public static IReadOnlyList<string> Unresolved()
         => HostGuard.Unresolved(Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("policy", references: ReferenceProvider.Resolve()));
 

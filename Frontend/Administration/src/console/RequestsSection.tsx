@@ -71,6 +71,7 @@ export function RequestsSection({ access }: { access: Access }) {
     granted: entry.granted,
     purpose: entry.purpose,
     uses: entry.uses,
+    chooses: entry.chooses,
   });
 
   return (

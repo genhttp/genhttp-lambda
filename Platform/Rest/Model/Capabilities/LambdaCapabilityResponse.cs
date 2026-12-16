@@ -47,7 +47,9 @@ public sealed record LambdaCapabilityResponse(
     [Summary("Today's UTC daily quota usage and allowance, for quota-governed capabilities such as `agent`")]
     CapabilityQuotaResponse? Quota = null,
     [Summary("Provider disclosure showing which agent system backs this capability and where task data is sent")]
-    CapabilityDisclosureResponse? Disclosure = null
+    CapabilityDisclosureResponse? Disclosure = null,
+    [Summary("What the lambda's code chooses of what it reaches through it - which servers it connects to, what it asks - whatever its request said; absent where what it reaches is fixed")]
+    string? Chooses = null
 )
 {
 
@@ -57,6 +59,6 @@ public sealed record LambdaCapabilityResponse(
                standing.Data != null ? DataStoreResponse.Of(standing.Data) : null, CapabilityGrantStatusNames.Name(standing.Status), standing.Changed,
                standing.Purpose, standing.Note, [.. standing.Elsewhere.Select(LambdaTierNames.Name)], standing.Info.RequestHint, standing.Uses,
                standing.Quota != null ? CapabilityQuotaResponse.Of(standing.Quota) : null,
-               standing.Disclosure != null ? CapabilityDisclosureResponse.Of(standing.Disclosure) : null);
+               standing.Disclosure != null ? CapabilityDisclosureResponse.Of(standing.Disclosure) : null, standing.Chooses);
 
 }

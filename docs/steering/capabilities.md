@@ -20,13 +20,11 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   variable adds or removes one. A capability has no `PrepareAsync` and is not
   disposed **(owner)**: what it holds lives as long as the platform.
 - **Refused as it is installed, not as a lambda runs into it.** The registry
-  stops the start where a capability would break lambdas: an id that is no
-  id; a member that is no identifier, is reserved, or is hidden by a
-  namespace a lambda imports (other files reach members through a using
-  static, where a namespace comes first); a contract that is no interface or
-  lives in an assembly of GenHTTP's, the host's or the framework's; anything
-  claimed twice; a member without `LocalSetup`; a file the packer writes
-  itself; `BuiltIn` on one not the platform's.
+  stops the start where a capability would break lambdas - its id, member,
+  contract, export, anything claimed twice, `BuiltIn` on one not the
+  platform's, its surface ([surfaces.md](surfaces.md)); the reference says
+  which. A member is refused where a namespace a lambda imports hides it:
+  other files reach members through a using static, where it comes first.
 - **What a capability exports is read when a project is packed**, not held
   as long as it is installed.
 
@@ -106,9 +104,9 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   `Resources.*`, `Agent.*` (auto-importing `GenHTTP.Lambda.Capabilities.Agent`
   when granted), and SQLite for old code. Existing lambdas compile unchanged.
 - **Said, not left to the compiler**: a name, namespace or type of a
-  capability withheld is reported as `LAMBDA0004` with the capability, what it
-  is and its request hint. Connectivity keeps `LAMBDA0003` from the code
-  guard, which also refuses what fetches on the code's behalf.
+  capability withheld is `LAMBDA0004` with the capability, what it is and its
+  request hint - `LAMBDA0003` for connectivity; what its surface claims or
+  does not offer is decided as resolved ([surfaces.md](surfaces.md)).
 - **Part of the build** (`BuildSettings`: the grants, and the capabilities
   switched off). Granting more does not build what is online again; taking
   one away, or switching one, does on the next request.

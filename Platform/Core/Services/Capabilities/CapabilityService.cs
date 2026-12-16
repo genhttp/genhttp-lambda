@@ -334,10 +334,12 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
             };
 
         IReadOnlyList<LambdaTier> elsewhere = state == CapabilityState.Unavailable ? rules.OfferedIn(capability.Id, tier) : [];
-        var disclosure = capability.Id == CapabilityIds.Agent ? agentProvider?.Capabilities.Disclosure : null;
+        // what a task sends, not what a build run does: the app's code, its
+        // records and the web are a run's, never a task's
+        var disclosure = capability.Id == CapabilityIds.Agent ? agentProvider?.Tasks?.TaskCapabilities.Disclosure ?? agentProvider?.Capabilities.Disclosure : null;
 
         return new CapabilityStanding(capability.Id, capability.Info, state, rule, stateful, stateful ? on : null, kept, status, decided?.Changed, decided?.Purpose,
-                                      decided?.Note, elsewhere, uses, quota, disclosure);
+                                      decided?.Note, elsewhere, uses, quota, disclosure, capability.Compilation.Surface.Chooses);
     }
 
     /// <summary>
@@ -345,7 +347,7 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
     /// </summary>
     private CapabilityDescription Describe(ICapability capability, string? guide)
         => new(capability.Id, capability.Info, capability is IStatefulCapability, (capability as IStatefulCapability)?.EnabledByDefault,
-               limits.TiersWhere(p => !p.ReadOnly).ToDictionary(t => t, t => rules.RuleOf(capability.Id, t)), guide);
+               limits.TiersWhere(p => !p.ReadOnly).ToDictionary(t => t, t => rules.RuleOf(capability.Id, t)), guide, capability.Compilation.Surface.Chooses);
 
     #endregion
 
@@ -486,7 +488,8 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
                             .Select(l => new CapabilityGrantListing(l.Lambda.Id, l.Lambda.PublicKey, LambdaTierNames.Name(l.Lambda.Tier), l.Lambda.ActiveVersion,
                                                                     l.Lambda.Blocked, rules.Describe(l.Grant.Capability, l.Lambda.Tier, l.Grant),
                                                                     catalog.Find(l.Grant.Capability)!.Info, catalog.Find(l.Grant.Capability) is IStatefulCapability,
-                                                                    Uses(l.Lambda.Id, l.Grant.Capability, l.Lambda.ActiveVersion)))];
+                                                                    Uses(l.Lambda.Id, l.Grant.Capability, l.Lambda.ActiveVersion),
+                                                                    catalog.Find(l.Grant.Capability)!.Compilation.Surface.Chooses))];
     }
 
     #endregion
@@ -503,7 +506,8 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
         var stateful = capability as IStatefulCapability;
 
         return new CapabilitySetting(capability.Id, capability.Info, CapabilityIds.IsBuiltIn(capability.Id), stateful != null, stateful?.EnabledByDefault,
-                                     set.Rules, set.Saved, [.. TierPolicies.All.Where(t => limits.PolicyOf(t).Asks)], rules.IsOffered(capability.Id));
+                                     set.Rules, set.Saved, [.. TierPolicies.All.Where(t => limits.PolicyOf(t).Asks)], rules.IsOffered(capability.Id),
+                                     capability.Compilation.Surface.Chooses);
     }
 
     /// <summary>

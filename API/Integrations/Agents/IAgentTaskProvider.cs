@@ -16,8 +16,8 @@ public interface IAgentTaskProvider
 {
 
     /// <summary>
-    /// Task-specific capabilities and limits declared by this provider.
-    /// Provider-level options and privacy disclosure come from
+    /// Task-specific capabilities, limits and disclosure declared by this
+    /// provider. Provider-level options come from
     /// <see cref="IAgentProvider.Capabilities"/> without duplication.
     /// </summary>
     AgentTaskCapabilities TaskCapabilities { get; }

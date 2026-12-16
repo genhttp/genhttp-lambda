@@ -39,7 +39,7 @@ public sealed class WorkspaceCapability(IWorkspaceVault vault, IDatabaseVault da
     /// resources, so the member alone is what a lambda that may not keep files
     /// goes without.
     /// </remarks>
-    public CapabilityCompilation Compilation { get; } = new([], [], new CapabilityBinding("Workspace", typeof(ILambdaWorkspace)));
+    public CapabilityCompilation Compilation { get; } = new([], [], CapabilitySurface.Contract, new CapabilityBinding("Workspace", typeof(ILambdaWorkspace)));
 
     public CapabilityExport Export => BuiltInExports.Workspace;
 

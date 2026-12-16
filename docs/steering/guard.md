@@ -30,9 +30,9 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   author's keeps. `HostGuard` judges it.
 - **`SyntaxGuard` reads the text before anything compiles**, for early
   messages. It may refuse more; it never decides that something is allowed,
-  and a rule only it holds is moved onto the account. Moving every pass onto
-  it - connectivity, the database, waiting, `LAMBDA0004`, `CapabilityUse` -
-  is the next step.
+  and a rule only it holds is moved onto the account. What capabilities
+  claim and offer is on it ([surfaces.md](surfaces.md)); moving the rest -
+  connectivity's names, the database, waiting, `CapabilityUse` - is next.
 - **Fail closed**: what the compiler bound to nothing the account can
   classify while the code compiles otherwise is refused. What does not
   compile is left to the compiler, which says what is wrong.
@@ -114,8 +114,8 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   constructor assessed to keep it to itself (`Keeping`: `HttpClient`'s); one
   that still shows it (a `SqliteConnection` as a `DbConnection`) where it is
   handed on.
-- **What only connects** (`WebResource`, `SmtpClient`) is `LAMBDA0003`
-  where the lambda may not connect - [hosting.md](hosting.md).
+- **What a capability claims** (`SmtpClient`, `FromWeb`) is `LAMBDA0003`
+  or `LAMBDA0004`, after the policy - [surfaces.md](surfaces.md).
 - **The scaffolding**: what the platform generates around the code is
   unreachable but for its properties (`Workspace`, `Database`, the
   capabilities' members) and `UseDatabase`; its fields are not.

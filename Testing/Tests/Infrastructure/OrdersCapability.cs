@@ -67,6 +67,23 @@ public sealed class OrdersCapability(bool enabledByDefault = true, bool bound = 
         public static class OrderFormat
         {
             public static string Of(int count) => count == 1 ? "1 order" : $"{count} orders";
+
+            /// <summary>The number as the order system keeps it, which its surface refuses.</summary>
+            public static string Raw(int count) => count.ToString();
+        }
+
+        """;
+
+    /// <summary>
+    /// What the assembly of the formatting holds besides, which the surface of
+    /// the capability does not offer.
+    /// </summary>
+    private const string LedgerSource = """
+        namespace Acme.Orders.Ledger;
+
+        public static class Books
+        {
+            public static int Total => 3;
         }
 
         """;
@@ -93,8 +110,15 @@ public sealed class OrdersCapability(bool enabledByDefault = true, bool bound = 
     public CapabilityInfo Info { get; } = new("Orders", "The orders of the shop, as its order system keeps them.", RequestHint: "which orders the app shows, and to whom");
 
     public CapabilityCompilation Compilation => bound
-        ? new([Formatting.Value], ["Acme.Orders", "Acme.Orders.Formatting"], new CapabilityBinding("Orders", typeof(IOrders)))
-        : new([Formatting.Value], ["Acme.Orders.Formatting"]);
+        ? new([Formatting.Value], ["Acme.Orders", "Acme.Orders.Formatting"], Surface, new CapabilityBinding("Orders", typeof(IOrders)))
+        : new([Formatting.Value], ["Acme.Orders.Formatting"], Surface);
+
+    /// <summary>
+    /// The formatting, and not the ledger beside it in its assembly; nor the
+    /// number as the order system keeps it.
+    /// </summary>
+    private static CapabilitySurface Surface => new([], ["Acme.Orders.Formatting"], [], CapabilityClaim.Nothing,
+                                                    [Formatting.Value.GetType("Acme.Orders.Formatting.OrderFormat")!.GetMethod("Raw")!]);
 
     public CapabilityExport Export => bound
         ? new([], [new CapabilityFile("Orders/IOrders.cs", ContractSource), new CapabilityFile("Orders/LocalOrders.cs", LocalSource),
@@ -152,7 +176,7 @@ public sealed class OrdersCapability(bool enabledByDefault = true, bool bound = 
                                                                                       .Where(p => Path.GetFileName(p) is "System.Runtime.dll" or "System.Private.CoreLib.dll")
                                                                                       .Select(p => MetadataReference.CreateFromFile(p));
 
-        var emitted = CSharpCompilation.Create("Acme.Orders.Formatting", [CSharpSyntaxTree.ParseText(FormattingSource)], references,
+        var emitted = CSharpCompilation.Create("Acme.Orders.Formatting", [CSharpSyntaxTree.ParseText(FormattingSource), CSharpSyntaxTree.ParseText(LedgerSource)], references,
                                                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
                                        .Emit(file);
 

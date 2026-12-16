@@ -116,6 +116,8 @@ public sealed class AgentCapabilityTests
             Assert.IsNotNull(agentCap["quota"], "quota populated for agent capability");
             Assert.IsNotNull(agentCap["disclosure"], "disclosure populated for agent capability");
             Assert.AreEqual("Test agent", agentCap["disclosure"]!["agent"]!.GetValue<string>());
+            Assert.AreEqual("Only what a task carries.", agentCap["disclosure"]!["destinations"]![0]!["what"]!.GetValue<string>(),
+                            "what a task sends, not what a build run does");
         }
 
         // Removing the agent integration later degrades gracefully through every door.
@@ -173,6 +175,19 @@ public sealed class AgentCapabilityTests
             settings: sandboxWithheld);
         Assert.IsTrue(usingRef.Diagnostics.Any(d => d.Id == "LAMBDA0004" && d.Message.Contains("'agent'")),
             "explicit GenHTTP.Lambda.Capabilities.Agent namespace withheld: " + FormatDiagnostics(usingRef));
+
+        // decided on what the name resolves to, however it is written
+        foreach (var (code, how) in new[]
+                 {
+                     ("var r = new global::GenHTTP.Lambda.Capabilities.Agent.AgentRequest(\"hi\");\nreturn Inline.Create().Get(() => r.Prompt);", "named from the global namespace"),
+                     ("var Agent = 0;\nvar r = new GenHTTP.Lambda.Capabilities.Agent.AgentRequest(\"hi\");\nreturn Inline.Create().Get(() => r.Prompt + Agent);", "named beside a variable of the lambda's own called Agent"),
+                     ("using GenHTTP.Lambda.Capabilities;\nvar r = new Agent.AgentRequest(\"hi\");\nreturn Inline.Create().Get(() => r.Prompt);", "named from the namespace of the contracts")
+                 })
+        {
+            var written = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code), settings: sandboxWithheld);
+
+            Assert.IsTrue(written.Diagnostics.Any(d => d.Id == "LAMBDA0004" && d.Message.Contains("'agent'")), $"the agent's types {how}, withheld: " + FormatDiagnostics(written));
+        }
 
         // 2. Granted (Production = Allow in Community): compiles with ZERO extra using directives
         var productionGranted = fixture.Rules.SettingsFor(LambdaTier.Production);

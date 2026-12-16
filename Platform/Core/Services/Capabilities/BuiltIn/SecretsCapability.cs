@@ -28,7 +28,7 @@ public sealed class SecretsCapability(ISecretVault vault, ISecretProvider provid
         Defaults: BuiltInRules.Everywhere
     );
 
-    public CapabilityCompilation Compilation { get; } = new([], [], new CapabilityBinding("Secret", typeof(ILambdaSecrets)));
+    public CapabilityCompilation Compilation { get; } = new([], [], CapabilitySurface.Contract, new CapabilityBinding("Secret", typeof(ILambdaSecrets)));
 
     /// <remarks>
     /// Environment variables of the same names in a project, whose values are

@@ -66,7 +66,15 @@ public sealed class ColleaguesCapability : ICapability
                                                   [LambdaTier.Production] = CapabilityRule.Ask
                                               });
 
+    /// <remarks>
+    /// What lambdas may use of it is its surface: the namespace of the
+    /// contract and of what it returns, which is all its assembly holds.
+    /// Nothing else is offered of it, and it claims nothing of what every
+    /// lambda is handed; a lambda chooses nothing it reaches through it
+    /// beyond whom it looks up, so it names nothing it chooses.
+    /// </remarks>
     public CapabilityCompilation Compilation { get; } = new([typeof(IColleagues).Assembly], ["Acme.Colleagues"],
+                                                            new CapabilitySurface([], ["Acme.Colleagues"], [], CapabilityClaim.Nothing, []),
                                                             new CapabilityBinding("Colleagues", typeof(IColleagues)));
 
     /// <remarks>

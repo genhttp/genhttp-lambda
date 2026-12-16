@@ -41,7 +41,7 @@ internal static partial class HostGuard
             }
         }
 
-        foreach (var type in Anywhere.Keys.Concat(Types.Keys).Concat(Connecting.Keys).Concat(LookedUp))
+        foreach (var type in Anywhere.Keys.Concat(Types.Keys).Concat(LookedUp))
         {
             if (TypesOf(compilation, type).Count == 0)
             {

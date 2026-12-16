@@ -86,6 +86,10 @@ reading it.
   of each. Above all: the operator or the tier grants, the owner or an agent
   switches on; fail closed; taking a grant away never deletes **(owner)**.
 
+- [**Capability surfaces**](docs/steering/surfaces.md) - what of a capability
+  a lambda may reach: `CapabilitySurface`, claims, `SurfaceGuard`. Above all:
+  a surface only narrows; decided by identity, as `LAMBDA0004`/`0003`.
+
 - [**The code guard**](docs/steering/guard.md) - what a lambda may reach as
   it compiles: `CodeGuard`, `CodeReach`, `HostGuard`, the corpus. Above all:
   decided on what the code resolves to, never its spelling; a bypass becomes

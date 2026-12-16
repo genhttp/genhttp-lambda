@@ -22,10 +22,11 @@ namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 /// <param name="Namespaces">What every file imports of what it may use</param>
 /// <param name="Handed">The assemblies of what it may use, by where they are, handed to the compiler where the process has not</param>
 /// <param name="Taken">The simple names of the assemblies of what it may not use, taken away from what it is handed</param>
-/// <param name="Withheld">What it may not use, to say what code that uses it needs</param>
+/// <param name="Granted">What it may use, whose surfaces say what of it the code reaches</param>
+/// <param name="Withheld">What it may not use, to say what code that uses it needs, and whose claims are refused</param>
 /// <param name="Connects">Whether it may connect to other servers, which the code guard checks too</param>
 internal sealed record CapabilityGate(IReadOnlyList<LambdaMember> Members, IReadOnlyList<string> Namespaces, IReadOnlyList<string> Handed,
-                                      IReadOnlySet<string> Taken, IReadOnlyList<ICapability> Withheld, bool Connects)
+                                      IReadOnlySet<string> Taken, IReadOnlyList<ICapability> Granted, IReadOnlyList<ICapability> Withheld, bool Connects)
 {
 
     #region Functionality
@@ -35,7 +36,7 @@ internal sealed record CapabilityGate(IReadOnlyList<LambdaMember> Members, IRead
     /// resources alone, and what every lambda is compiled against.
     /// </summary>
     internal static CapabilityGate Nothing { get; } = new([new(LambdaSurface.Resources, typeof(ILambdaResources))], [], [],
-                                                          new HashSet<string>(StringComparer.OrdinalIgnoreCase), [], false);
+                                                          new HashSet<string>(StringComparer.OrdinalIgnoreCase), [], [], false);
 
     /// <summary>
     /// The gate of a lambda with these settings among these capabilities.
@@ -74,7 +75,7 @@ internal sealed record CapabilityGate(IReadOnlyList<LambdaMember> Members, IRead
 
         var namespaces = granted.SelectMany(c => c.Compilation.Namespaces).Distinct(StringComparer.Ordinal).ToList();
 
-        return new CapabilityGate(members, namespaces, handed, taken, withheld, settings.Grants(Capabilities.CapabilityIds.Connectivity));
+        return new CapabilityGate(members, namespaces, handed, taken, granted, withheld, settings.Grants(Capabilities.CapabilityIds.Connectivity));
     }
 
     /// <summary>

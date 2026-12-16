@@ -32,13 +32,15 @@ public sealed record AdminCapability(
     [Summary("Whether some tier allows it or lets its lambdas ask. One no tier offers is disabled: agents are not told about it, and owners not offered it.")]
     bool Offered,
     [Summary("How many lambdas have it and ask for it, the demos left out")]
-    CapabilityCensus? Counted
+    CapabilityCensus? Counted,
+    [Summary("What a lambda that may use it chooses of what it reaches through it - which servers it connects to, what it asks - whatever its request says; absent where what it reaches is fixed")]
+    string? Chooses
 )
 {
 
     public static AdminCapability Of(CapabilitySetting setting, CapabilityCensus? counted)
         => new(setting.Id, setting.Info.Name, setting.Info.Summary, setting.Info.RequestHint, setting.BuiltIn, setting.Stateful, setting.EnabledByDefault,
                setting.Rules.ToDictionary(r => LambdaTierNames.Name(r.Key), r => CapabilityRuleNames.Name(r.Value)),
-               [.. setting.Askable.Select(LambdaTierNames.Name)], setting.Saved, setting.Offered, counted);
+               [.. setting.Askable.Select(LambdaTierNames.Name)], setting.Saved, setting.Offered, counted, setting.Chooses);
 
 }

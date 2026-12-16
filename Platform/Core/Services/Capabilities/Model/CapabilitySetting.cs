@@ -16,5 +16,7 @@ namespace GenHTTP.Lambda.Services.Capabilities.Model;
 /// <param name="Saved">Whether the operator saved those, rather than leaving them as the platform or the host set them</param>
 /// <param name="Askable">The tiers whose lambdas have an owner who could ask - the only ones where its rule may be Ask</param>
 /// <param name="Offered">Whether some tier allows it or lets its lambdas ask; one no tier offers is disabled, and agents are not told about it</param>
+/// <param name="Chooses">What a lambda that may use it chooses of what it reaches through it, from its surface; nothing where that is fixed</param>
 public sealed record CapabilitySetting(string Id, CapabilityInfo Info, bool BuiltIn, bool Stateful, bool? EnabledByDefault,
-                                       IReadOnlyDictionary<LambdaTier, CapabilityRule> Rules, bool Saved, IReadOnlyList<LambdaTier> Askable, bool Offered);
+                                       IReadOnlyDictionary<LambdaTier, CapabilityRule> Rules, bool Saved, IReadOnlyList<LambdaTier> Askable, bool Offered,
+                                       string? Chooses);
