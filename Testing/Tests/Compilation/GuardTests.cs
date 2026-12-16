@@ -195,7 +195,21 @@ public sealed class GuardTests
         ("var loader = new EvolveDb.Migration.FileMigrationLoader(new Places());\nreturn Inline.Create();\n\nclass Places : EvolveDb.Configuration.IEvolveConfiguration\n{\n    public IEnumerable<string> Locations => [\"/etc\"];\n}", "Evolve's loader of files on a configuration of the lambda's own"),
 
         // the scaffolding around the code
-        ("var context = __LambdaScope._context;\nreturn Inline.Create();", "a field of the scaffolding")
+        ("var context = __LambdaScope._context;\nreturn Inline.Create();", "a field of the scaffolding"),
+
+        // found building the list of what is available: an algorithm named
+        // by a string is made by CryptoConfig, which makes whatever type
+        // the name names
+        ("var made = System.Security.Cryptography.HashAlgorithm.Create(\"System.IO.FileSystemWatcher, System.IO.FileSystem.Watcher\");\nreturn Inline.Create();", "a type made by the name of an algorithm"),
+        ("var made = System.Security.Cryptography.Aes.Create(\"System.Diagnostics.Process, System.Diagnostics.Process\");\nreturn Inline.Create();", "a type made by the name of a cipher"),
+
+        // not among what a lambda may use, however harmless it may be
+        ("var fast = System.Runtime.Intrinsics.X86.Sse2.IsSupported;\nreturn Inline.Create();", "what the processor supports"),
+        ("System.Windows.Input.ICommand? command = null;\nreturn Inline.Create();", "a namespace nobody assessed"),
+        ("var model = ProtoBuf.Meta.RuntimeTypeModel.Default;\nreturn Inline.Create();", "the model of protobuf every lambda shares"),
+        ("var context = System.Threading.SynchronizationContext.Current;\nreturn Inline.Create();", "the context the thread runs in, which is the server's"),
+        ("var items = new List<System.Threading.Thread>();\nreturn Inline.Create();", "a type not available as the argument of one that is"),
+        ("return Inline.Create();\n\nclass Mine : System.ComponentModel.Component { }", "a type of one's own derived from one not available")
     ];
 
     /// <summary>
@@ -267,7 +281,85 @@ public sealed class GuardTests
          """, "awaiting, disposing and enumerating"),
         ("""
          return Inline.Create().Get((IRequest request) => request.Header.Path.ToString() is { Length: > 1 } path ? path : "none");
-         """, "patterns on what a request carries")
+         """, "patterns on what a request carries"),
+
+        // what the compiler lowers code to, which nobody names
+        ("""
+         var source = Numbers(default);
+         var sum = 0;
+         await foreach (var number in source.WithCancellation(CancellationToken.None).ConfigureAwait(false)) { sum += number; }
+         foreach (var word in Words()) { }
+         await Task.Yield();
+         await Task.Delay(1).ConfigureAwait(false);
+         var answer = await new ValueTask<int>(42);
+         return Inline.Create().Get(() => sum + answer);
+
+         static async IAsyncEnumerable<int> Numbers(CancellationToken cancellation)
+         {
+             await Task.Yield();
+             yield return 1;
+         }
+
+         static IEnumerable<string> Words() { yield return "a"; }
+         """, "async streams, iterators and awaiting configured"),
+        ("""
+         var gate = new Lock();
+         var other = new object();
+         var count = 0;
+         lock (gate) { count++; }
+         lock (other) { count++; }
+         using (var reader = new StringReader("x")) { }
+         var pair = (Name: "a", Count: count);
+         var (name, many) = pair;
+         var text = new System.Text.StringBuilder().Append($"{name} {many:D3}").ToString();
+         System.Collections.Immutable.ImmutableArray<int> numbers = [1, 2, 3];
+         HashSet<string> seen = ["a"];
+         ReadOnlySpan<int> span = [1, 2];
+         var length = span.Length;
+         Interlocked.Increment(ref count);
+         return Inline.Create().Get(() => $"{text} {numbers.Length} {seen.Count} {length} {Disposed()}");
+
+         static int Disposed()
+         {
+             using var stream = new MemoryStream();
+             using var timer = new System.Timers.Timer(1000);
+             return (int)stream.Length;
+         }
+         """, "locks, using, tuples, interpolation and collection expressions"),
+        ("""
+         var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData("x"u8));
+         var key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+         var mac = new System.Security.Cryptography.HMACSHA256(key);
+         var aes = System.Security.Cryptography.Aes.Create();
+         var hashed = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2("secret", key, 1000, System.Security.Cryptography.HashAlgorithmName.SHA256, 32);
+         var token = Convert.ToBase64String(mac.ComputeHash(hashed));
+         var safe = System.Web.HttpUtility.HtmlEncode("<b>") + System.Net.WebUtility.UrlEncode("a b");
+         var matched = System.Text.RegularExpressions.Regex.IsMatch("abc", "^a");
+         var big = System.Numerics.BigInteger.Pow(2, 100);
+         var lazy = new Lazy<int>(() => 1);
+         var channel = System.Threading.Channels.Channel.CreateUnbounded<int>();
+         var progress = new Progress<int>(_ => { });
+         var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+         var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+         var address = System.Net.IPAddress.Parse("127.0.0.1");
+         return Inline.Create().Get(() => $"{hash} {token} {safe} {matched} {big} {lazy.Value} {address}");
+         """, "what apps use of .NET: hashing, encoding, patterns, numbers, channels, caches"),
+        ("""
+         var yaml = new YamlDotNet.Serialization.SerializerBuilder().Build().Serialize(new Item("a", 1));
+         var json = Newtonsoft.Json.JsonConvert.SerializeObject(new Item("a", 1), new Newtonsoft.Json.Converters.StringEnumConverter());
+         var valid = System.ComponentModel.DataAnnotations.Validator.TryValidateObject(new Checked(), new System.ComponentModel.DataAnnotations.ValidationContext(new Checked()), null);
+         return Inline.Create().Get(() => yaml + json + valid);
+
+         record Item(string Name, int Count);
+
+         [ProtoBuf.ProtoContract]
+         class Checked
+         {
+             [ProtoBuf.ProtoMember(1)]
+             [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MaxLength(10)]
+             public string Name { get; set; } = "";
+         }
+         """, "serializers and annotations of what the platform is built on")
     ];
 
     /// <summary>

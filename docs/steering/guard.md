@@ -19,20 +19,15 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   waiting to happen (`var File = 0;` went around the first guard).
 - **One account of what code reaches** (`CodeReach`): an operation walk over
   the author's code - what the line directives map onto their files; the
-  scaffolding is the platform's. It records every member called, read,
-  written or subscribed to (with the type it is reached on), operators and
-  conversions, what the compiler calls without a name (the enumerator of a
-  `foreach`, the awaiter of an `await`, `Dispose` of a `using`, `Deconstruct`,
-  a record's clone for `with`, a collection's builder, list and slice
-  patterns), the type of every expression and what it is used for, and the
-  types a declaration names: locals, `typeof`, patterns, `catch`, generic
-  arguments, signatures, base types, constraints, what a type of the
-  author's keeps. `HostGuard` judges it.
+  scaffolding is the platform's. Every member reached and the type it is
+  reached on, operators and conversions, what the compiler calls without a
+  name (`foreach`, `await`, `using`, `with`, patterns), the type of every
+  expression and what it is used for, every type a declaration names (the
+  reference lists them). `HostGuard` judges it.
 - **`SyntaxGuard` reads the text before anything compiles**, for early
-  messages. It may refuse more; it never decides that something is allowed,
-  and a rule only it holds is moved onto the account. What capabilities
-  claim and offer is on it ([surfaces.md](surfaces.md)); moving the rest -
-  connectivity's names, the database, waiting, `CapabilityUse` - is next.
+  messages. It may refuse more, never allow; a rule only it holds is moved
+  onto the account - connectivity's names, the database, waiting,
+  `CapabilityUse` are next.
 - **Fail closed**: what the compiler bound to nothing the account can
   classify while the code compiles otherwise is refused. What does not
   compile is left to the compiler, which says what is wrong.
@@ -52,22 +47,38 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
 - **Nullable annotations are on in every lambda** (`Annotations`, without
   nullable warnings), since `#nullable` is not **(open)**.
 
+## What a lambda may use (owner)
+
+- **Types and namespaces are an allow-list, members a deny-list**
+  (`HostGuard.Available.cs`): what nobody assessed is not available,
+  however harmless. Whole: the assemblies a lambda is built on (GenHTTP,
+  Entity Framework, Evolve, the contracts, the database's client) and the
+  namespaces all of which is fine - that namespace, not those below it.
+  Type by type: those only some of which is (`System`, `System.IO`,
+  `System.Threading`, cryptography, …); a type .NET adds to one fails the
+  tests until it is listed or refused as considered (`Unlisted`). Within
+  it, what the next section names is refused, per overload and accessor.
+- **Asked of what the code names and calls** - a type, a member's owner, a
+  generic argument - not of an expression's type; what a type inherits is
+  judged by the type it is reached through (a connection disposed of as
+  the `Component` it derives from). A capability's own assemblies and what
+  it claims are its surface's ([surfaces.md](surfaces.md)).
+
 ## What it refuses (`HostGuard`)
 
 - **Reflection, however it is come by**: what reflection hands out
-  (`System.Reflection`, `System.Runtime.Loader`, runtime handles,
-  `IServiceProvider`) is refused as the type of any expression - a
-  delegate's `Method`, an exception's `TargetSite`; of `Type` only what
-  describes it (its name, what it is, its generic arguments);
-  `object.GetType()`, `Activator`, `TypeDescriptor`, `CryptoConfig`,
-  `RuntimeHelpers`, `DynamicInvoke`; `TypeNameHandling` anywhere;
-  `Microsoft.CSharp` and `System.Dynamic`; a delegate never becomes `object`.
+  (`System.Reflection`, runtime handles, `IServiceProvider`) is refused as
+  the type of any expression - a delegate's `Method`, an exception's
+  `TargetSite`; of `Type` only what describes it (its name, what it is, its
+  generic arguments); `object.GetType()`, `Activator`, `CryptoConfig` and
+  the algorithms it makes by a name (`Create(string)`), `RuntimeHelpers`,
+  `DynamicInvoke`; `TypeNameHandling` anywhere; a delegate never becomes
+  `object`.
 - **The host**: `Environment`, `AppContext`, `AppDomain`, `GC`, threads,
-  named handles, `System.Diagnostics` (but `CodeAnalysis`),
-  `Microsoft.VisualBasic` (`Interaction.Shell`, `Environ`, its file system),
-  native code and memory (`InteropServices`, `Unsafe`, pointers), the
-  attributes that change loading and calling (module initializers, unsafe
-  accessors, interceptors, method and collection builders).
+  named handles, `System.Diagnostics`, `Microsoft.VisualBasic`, native code
+  and memory (`InteropServices`, `Unsafe`, pointers), the attributes that
+  change loading and calling (module initializers, unsafe accessors,
+  interceptors, method and collection builders).
 - **Files of the host through any API that takes a path or an address**:
   `File` and its kind; `Path` but for its work on strings (`Assessed`, an
   allow-list within a refused type); the overloads whose first parameter is
@@ -88,32 +99,24 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   `object`, are never kept by a type of the lambda's and are never the
   argument of a generic method not GenHTTP's: a serializer reading public
   getters walks from them into the platform.
-- **Databases of its own**: the connection string (read too), changing the
-  database, SQLite's extensions and pools, factories and data sources,
-  `UseSqlite` without the lambda's connection, EF's doors to its services and
-  options extensions, Npgsql's clones and builders - beside what
-  [data.md](data.md) lists. Evolve reads the lambda's resources only: every
-  Evolve is made with its `Locations`, each `Resources.Root` and a relative
-  path without `..`, set nowhere else (`DatabaseGuard.InspectMigrations`) -
-  a host path otherwise, its default the server's directory; its loader of
-  files is refused.
+- **Databases of its own**: the connection string, another database, what
+  makes or clones a connection (the reference lists it), beside
+  [data.md](data.md). Evolve reads the lambda's resources only: made with
+  its `Locations`, each `Resources.Root` and a relative path without `..`,
+  set nowhere else (`DatabaseGuard.InspectMigrations`); its loader of files
+  is refused.
 - **Listening and sockets of the machine**, even where the lambda connects:
   listeners, `Bind`/`Listen`/`Accept`, a port taken by `UdpClient`, Unix
   domain sockets, `SocketAddress`, a socket made of a handle.
 - **What reflection makes and fills of what it is handed**: a serializer
-  given a type (`Deserialize<T>`, `typeof(T)`), a generic method with
-  `new T()`, `PopulateObject` given a value, GenHTTP binding a handler's
-  arguments from a request - each makes values and sets their public
-  members, so what it could make (public constructors) or set (public
-  setters and fields, and what those hold) of that type is judged as if
-  written, to any depth and through the lambda's own types (their public
-  members, and those an attribute marks). `Deserialize<SqliteConnection>`
-  opened any database file. A value converted to a type that shows
-  nothing of what could be filled of it (a connection as `IDisposable` or
-  `object`) is judged where it is converted - unless handed to a
-  constructor assessed to keep it to itself (`Keeping`: `HttpClient`'s); one
-  that still shows it (a `SqliteConnection` as a `DbConnection`) where it is
-  handed on.
+  given a type, a generic method with `new T()`, `PopulateObject`, GenHTTP
+  binding a handler's arguments - what it could make or set of that type
+  is judged as if written, to any depth and through the lambda's own types
+  (`HostGuard.Making.cs`; the reference says how far).
+  `Deserialize<SqliteConnection>` opened any database file. A value
+  converted to a type that shows nothing of what could be filled of it (a
+  connection as `object`) is judged where it is converted, unless a
+  constructor assessed to keep it to itself takes it (`Keeping`).
 - **What a capability claims** (`SmtpClient`, `FromWeb`) is `LAMBDA0003`
   or `LAMBDA0004`, after the policy - [surfaces.md](surfaces.md).
 - **The scaffolding**: what the platform generates around the code is
@@ -131,8 +134,8 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   in the same way. The corpus is run whole and reports every entry it gets
   wrong at once.
 - **Every entry of the guard's lists resolves** to what lambdas compile
-  against (`EveryEntryOfThePolicyResolves…`): one naming nothing refuses
-  nothing. What no lambda is handed is `ReferenceProvider`'s to keep out;
+  against, and every type of a namespace listed type by type is assessed
+  (`EveryEntryOfThePolicyResolves…`): one naming nothing refuses nothing. What no lambda is handed is `ReferenceProvider`'s to keep out;
   interceptors need a feature of the compiler never switched on.
 - **Before a guard that refuses more is released, the lambdas online are
   judged by it**: `InstalledLambdasTests`, run by the operator with
@@ -178,5 +181,6 @@ The threat model: what a lambda can still do, and why that is accepted.
   compiled by the guard of the running release on its first request, and one
   it refuses answers with a server error (tried again a minute later) while
   it stays online in the records - nothing is deleted or rolled back.
-- **The first pass's limits on Entity Framework's namespaces** are still
-  decided by name; what in them reaches the host is decided on the account.
+- **The first pass's limits on namespaces** are still decided by name (a
+  qualified `System.Diagnostics.CodeAnalysis` is refused); what reaches the
+  host is decided on the account.
