@@ -406,6 +406,46 @@ public sealed class LocalLogTests
     }
 
     [TestMethod]
+    public async Task WhatIdentifiesAnEventKeepsItApartFromTheOthers()
+    {
+        var log = Log(b => b.Repeats(TimeSpan.FromMinutes(5)));
+
+        var lambda = new LogLambda(7, "shop");
+
+        LogEvent[] distinct =
+        [
+            Request("/probe", 404, "203.0.113.7"),
+            Request("/probe", 200, "203.0.113.7"),
+            Request("/other", 404, "203.0.113.7"),
+            Request("/probe", 404, "203.0.113.7", level: LogLevel.Warning),
+            Request("/probe", 404, "203.0.113.7") with { Method = "POST" },
+            Request("/probe", 404, "203.0.113.7") with { Lambda = lambda },
+            Request("/probe", 404, "203.0.113.7") with { Lambda = lambda with { FeatureId = 3 } },
+            Request("/probe", 404, "203.0.113.7") with { Caller = new LogCaller("203.0.113.7", "curl/8", Domain: "shop.example.com") },
+            Said("Started"),
+            Said("Started", category: "Other"),
+            Said("Started", error: new LogError("TimeoutException", "late", "")),
+            Printed("Started"),
+            Printed("Started", lambda),
+            Printed("Started") with { StandardError = true }
+        ];
+
+        // each of them twice, the second folded into the first
+        foreach (var entry in distinct.Concat(distinct))
+        {
+            log.Write(entry);
+        }
+
+        // and what only measures an event, or describes its caller, does not make it another
+        log.Write(Request("/probe", 404, "203.0.113.7", took: TimeSpan.FromSeconds(3)));
+        log.Write(Request("/probe", 404, "203.0.113.7", country: "CH"));
+
+        var page = await log.ReadAsync(new LogQuery(0, LogLevel.Trace, 5000));
+
+        Assert.HasCount(distinct.Length, page.Entries, "an event that differs in what identifies it is kept on its own, a repeat is not");
+    }
+
+    [TestMethod]
     public async Task NothingIsFoldedWhenTheWindowIsZero()
     {
         var log = Log();
