@@ -42,7 +42,7 @@ public sealed class ZipEntryContent(string archive, string entry, long length, s
         return new(hash);
     }
 
-    public async ValueTask WriteAsync(IResponseSink target)
+    public async ValueTask WriteAsync(IResponseSink sink)
     {
         using var zip = ZipFile.OpenRead(archive);
 
@@ -50,7 +50,7 @@ public sealed class ZipEntryContent(string archive, string entry, long length, s
 
         await using var source = found.Open();
 
-        await source.CopyToAsync(target.Stream);
+        await source.CopyToAsync(sink.Stream);
     }
 
 }

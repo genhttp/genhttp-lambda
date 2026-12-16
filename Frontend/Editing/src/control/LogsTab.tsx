@@ -92,7 +92,7 @@ export function LogsTab() {
       }
     }
 
-    poll();
+    void poll();
 
     const timer = window.setInterval(() => document.visibilityState === 'visible' && poll(), 3000);
 

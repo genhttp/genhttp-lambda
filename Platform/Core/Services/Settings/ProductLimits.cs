@@ -1,6 +1,5 @@
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Configuration;
-using GenHTTP.Lambda.Data.Entities;
 
 namespace GenHTTP.Lambda.Services.Settings;
 

@@ -70,7 +70,7 @@ export function CapabilitiesCard({ token, detail, onChanged, deny }: {
                     {c.quota && (
                       <>
                         {' · '}
-                        today: {c.quota.used} / {c.quota.limit == null ? 'unlimited' : c.quota.limit}
+                        today: {c.quota.used} / {c.quota.limit ?? 'unlimited'}
                         {c.quota.own && ' (own limit)'}
                       </>
                     )}

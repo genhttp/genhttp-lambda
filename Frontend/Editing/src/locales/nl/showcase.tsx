@@ -31,7 +31,7 @@ export const showcase: EditorMessages['showcase'] = {
   add: 'Toevoegen aan showcase',
   takeOff: 'Verwijderen uit showcase',
   needs: (missing) =>
-    `Voeg eerst ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} en ${missing[missing.length - 1]}` : missing[0]} toe.`,
+    `Voeg eerst ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} en ${missing.at(-1)}` : missing[0]} toe.`,
   tooLong: 'Een of meer velden zijn langer dan toegestaan.',
   allSaved: 'Alle wijzigingen opgeslagen.',
   preview: 'Voorbeeld',

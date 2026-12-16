@@ -4,14 +4,12 @@ using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Api.Logging;
 using GenHTTP.Lambda.Services.Capabilities;
-using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Logging;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Meta.Model;
-using GenHTTP.Lambda.Services.Settings;
 
 using Microsoft.EntityFrameworkCore;
 

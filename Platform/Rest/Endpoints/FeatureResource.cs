@@ -10,7 +10,6 @@ using GenHTTP.Lambda.Api.Logging;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment.Model;
-using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Features;
 using GenHTTP.Lambda.Services.Logging;
 using GenHTTP.Lambda.Services.Meta;

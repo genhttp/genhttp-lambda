@@ -9,7 +9,6 @@ using Microsoft.Extensions.Logging;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Protection;
-using GenHTTP.Lambda.Services.Settings;
 
 namespace GenHTTP.Lambda.Execution;
 

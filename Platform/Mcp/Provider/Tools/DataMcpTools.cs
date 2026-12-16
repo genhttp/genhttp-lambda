@@ -5,8 +5,6 @@ using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Mcp;
 
-using GenHTTP.Lambda.Infrastructure;
-using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Features;

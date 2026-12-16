@@ -238,7 +238,7 @@ export function ShowcaseTab() {
             onSubmit={(event) => {
               event.preventDefault();
               if (ready && !saving) {
-                save();
+                void save();
               }
             }}
           >
@@ -246,7 +246,7 @@ export function ShowcaseTab() {
               <input
                 id="showcase-title"
                 value={title}
-                onChange={(event) => setTitle(event.target.value.replace(/\n/g, ' '))}
+                onChange={(event) => setTitle(event.target.value.replaceAll('\n', ' '))}
                 placeholder={said.titlePlaceholder}
                 className="field"
                 autoComplete="off"

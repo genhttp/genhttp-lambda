@@ -41,11 +41,11 @@ public sealed class PlatformLoggerProvider(ILogService log) : ILoggerProvider
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
-        public bool IsEnabled(LogLevel level) => level != LogLevel.None;
+        public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None;
 
-        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? error, Func<TState, Exception?, string> format)
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            if (!IsEnabled(level))
+            if (!IsEnabled(logLevel))
             {
                 return;
             }
@@ -69,9 +69,9 @@ public sealed class PlatformLoggerProvider(ILogService log) : ILoggerProvider
                 }
             }
 
-            log.Write(new LogRecord(DateTimeOffset.UtcNow, level, LambdaOutput.Ambient?.Lambda, Caller.Ambient?.Log,
-                                    category, id.Id, format(state, error), template, properties,
-                                    error != null ? LogError.Of(error) : null));
+            log.Write(new LogRecord(DateTimeOffset.UtcNow, logLevel, LambdaOutput.Ambient?.Lambda, Caller.Ambient?.Log,
+                                    category, eventId.Id, formatter(state, exception), template, properties,
+                                    exception != null ? LogError.Of(exception) : null));
         }
 
         /// <summary>

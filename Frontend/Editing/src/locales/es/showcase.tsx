@@ -31,7 +31,7 @@ export const showcase: EditorMessages['showcase'] = {
   add: 'Añadir a la galería',
   takeOff: 'Retirar de la galería',
   needs: (missing) =>
-    `Añade ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} y ${missing[missing.length - 1]}` : missing[0]}.`,
+    `Añade ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} y ${missing.at(-1)}` : missing[0]}.`,
   tooLong: 'Uno o más campos superan el límite de longitud.',
   allSaved: 'Todos los cambios guardados.',
   preview: 'Vista previa',

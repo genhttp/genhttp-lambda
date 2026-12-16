@@ -89,7 +89,7 @@ export function brief(client: string): string {
 
   const groups = claim.split(':').filter((g) => g !== '');
 
-  return groups.length > 3 ? `${groups[0]}:${groups[1]}…${groups[groups.length - 1]}` : claim;
+  return groups.length > 3 ? `${groups[0]}:${groups[1]}…${groups.at(-1)}` : claim;
 }
 
 /** The time of day, which is what a log is read by. */

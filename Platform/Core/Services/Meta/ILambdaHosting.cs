@@ -1,5 +1,4 @@
 using GenHTTP.Lambda.Api;
-using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Meta.Model;
 
 namespace GenHTTP.Lambda.Services.Meta;

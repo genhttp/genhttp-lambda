@@ -72,9 +72,9 @@ public static class SvgImage
 
             named = reader.NamespaceURI == Namespace;
 
-            // the rest of it, so a drawing that is cut off is none either
             while (reader.Read())
             {
+                // the rest of it, so a drawing that is cut off is none either
             }
 
             return true;

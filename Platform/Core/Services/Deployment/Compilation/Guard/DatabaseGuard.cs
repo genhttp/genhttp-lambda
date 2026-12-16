@@ -305,7 +305,7 @@ internal static class DatabaseGuard
 
     private static bool Relative(string path)
         => !path.StartsWith('/') && !path.StartsWith('\\') && !path.Contains(':')
-        && !path.Split('/', '\\').Any(part => part == "..");
+        && !path.Split(['/', '\\']).Any(part => part == "..");
 
     private static IOperation Unwrap(IOperation operation)
     {

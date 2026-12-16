@@ -81,7 +81,11 @@ public sealed class PrerenderFile(string file)
 
             foreach (var (language, shapes) in own.Showcase)
             {
-                var into = showcase.TryGetValue(language, out var existing) ? existing : showcase[language] = [];
+                if (!showcase.TryGetValue(language, out var into))
+                {
+                    into = [];
+                    showcase[language] = into;
+                }
 
                 foreach (var (shape, page) in shapes)
                 {

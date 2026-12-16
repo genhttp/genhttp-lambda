@@ -31,7 +31,7 @@ export const showcase: EditorMessages['showcase'] = {
   add: 'Zum Showcase hinzufügen',
   takeOff: 'Aus dem Showcase entfernen',
   needs: (missing) =>
-    `Bitte ergänzen Sie: ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} und ${missing[missing.length - 1]}` : missing[0]}.`,
+    `Bitte ergänzen Sie: ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} und ${missing.at(-1)}` : missing[0]}.`,
   tooLong: 'Ein oder mehrere Felder überschreiten die zulässige Länge.',
   allSaved: 'Alle Änderungen gespeichert.',
   preview: 'Vorschau',

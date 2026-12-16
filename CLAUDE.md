@@ -120,8 +120,8 @@ reading it.
 - [**Usage reports**](docs/steering/usage-reports.md) - `Services/UsageReports`,
   `docs/telemetry.md`. Above all: how an installation runs, never what it runs.
 
-- [**Images, backups, releases**](docs/steering/docker.md) - Dockerfiles,
-  `deploy/cloud`, `release.yml`. Above all: both images chiseled, no shell
+- [**Images, CI, backups, releases**](docs/steering/docker.md) - Dockerfiles,
+  `deploy/cloud`, the workflows. Above all: both images chiseled, no shell
   **(owner)**; published on a `v*` tag or by hand only.
 
 ## What this is
@@ -623,10 +623,11 @@ dotnet test GenHTTP.Lambda.slnx -c Release
 cd Frontend && npm run build   # type checks and builds every bundle; CI runs it too
 ```
 
-CI hands the tests' coverage (coverlet) and an analysis to SonarCloud (project
-`GenHTTP.Lambda`, the README's badge) where the `SONAR_TOKEN` secret is there.
-The scanner turns `TreatWarningsAsErrors` off for the build it wraps, so the
-plain build before it stays the gate: never merge the two.
+**A pull request passes SonarCloud's quality gate (owner)**: no new issue,
+every new security hotspot reviewed, 80% of new code covered (90% the aim).
+Only the owner merges below it; an issue or hotspot an agent thinks wrong is
+named in the PR, never accepted. How CI runs it:
+[docker.md](docs/steering/docker.md).
 
 **A host started for development runs with `LAMBDA_USAGE_REPORTS=false`
 (owner)** - by hand, for a page or a screenshot, every time

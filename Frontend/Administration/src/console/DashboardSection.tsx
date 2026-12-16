@@ -155,7 +155,7 @@ function StorageGlance({ storage, disk }: { storage: AdminStorage | null; disk: 
       <Fact label="Used by this installation">
         {ours === null ? '…' : <>{bytes(ours)}{storage?.measured && <span className="text-slate-500"> · measured {since(storage.measured)} ago</span>}</>}
       </Fact>
-      {storage && storage.largest[0] && (
+      {storage?.largest[0] && (
         <Fact label="Largest lambda">
           <Link to={lambdaPage(storage.largest[0].publicKey)} className="font-mono text-accent-600 hover:underline dark:text-accent-400">
             {storage.largest[0].publicKey}
@@ -243,7 +243,7 @@ function needs(overview: AdminOverview, storage: AdminStorage | null): ReactNode
   // operator looks at, and the expiring ones go by themselves unless used
   if (lambdas.createdDay > 0) {
     // named, as the failing ones are: which they are is what decides whether to look
-    const today = overview.newest.filter((lambda) => Date.now() - new Date(lambda.created).getTime() < 24 * 3600_000);
+    const today = overview.newest.filter((lambda) => Date.now() - new Date(lambda.created).getTime() < 24 * 3_600_000);
 
     info.push(
       <Notice key="new" tone="info" title={`${plural(lambdas.createdDay, 'lambda', 'lambdas')} created today`} to={lambdasWhere({ created: '1' })} action="View">

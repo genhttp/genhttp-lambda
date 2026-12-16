@@ -106,7 +106,7 @@ export function taskSystemPromptOf(appSystemPrompt, { attachments = [], outputSc
     );
   }
 
-  if (appSystemPrompt && appSystemPrompt.trim()) {
+  if (appSystemPrompt?.trim()) {
     parts.push(
       '',
       '## Application Instructions',
@@ -469,7 +469,7 @@ export function settleTask(task, snapshot) {
 
 /** Runs an isolated task container and streams its output into the task stream state. */
 export async function runTaskContainer(config, task, { stream, spawnFn = spawn }) {
-  const box = `task-${randomUUID().replace(/-/g, '').slice(0, 24)}`;
+  const box = `task-${randomUUID().replaceAll('-', '').slice(0, 24)}`;
   task.box = box;
 
   const { args, env, stdinPayload } = taskDockerCommandOf(config, task, { box });

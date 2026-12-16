@@ -40,7 +40,7 @@ const COMMON = new Set(['com', 'net', 'org', 'info', 'biz', 'name', 'pro', 'edu'
   'church', 'school', 'academy', 'travel', 'asia', 'mobi', 'berlin', 'hamburg', 'koeln', 'wien', 'swiss', 'paris',
   'london', 'nyc', 'tokyo', 'amsterdam', 'brussels', 'gmbh', 'ltd', 'inc', 'llc', 'run', 'build', 'works', 'social']);
 
-const NAME = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.){1,10}[\p{L}][\p{L}\p{N}-]{0,61}$/u;
+const NAME = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.){1,10}\p{L}[\p{L}\p{N}-]{0,61}$/u;
 
 const ADDRESS = /^(?:\d{1,3}\.){3}\d{1,3}$/;
 

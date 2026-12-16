@@ -97,7 +97,7 @@ export function FileGroup({ group, title, exposure, files, all, active, faulty, 
       return;
     }
 
-    const folder = selected != null && selected.includes('/') ? selected.slice(0, selected.lastIndexOf('/') + 1) : '';
+    const folder = selected?.includes('/') ? selected.slice(0, selected.lastIndexOf('/') + 1) : '';
 
     const added: LambdaFile[] = [];
 

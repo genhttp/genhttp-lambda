@@ -110,7 +110,7 @@ export function Segments({ parts, dark, label, unit = (n) => count(n) }: {
  */
 function ink(fill: string): string {
   const [r, g, b] = [1, 3, 5].map((at) => {
-    const channel = parseInt(fill.slice(at, at + 2), 16) / 255;
+    const channel = Number.parseInt(fill.slice(at, at + 2), 16) / 255;
 
     return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });

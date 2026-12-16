@@ -40,14 +40,14 @@ public sealed class DataService(IDbContextFactory<LambdaDbContext> databases, IL
 
         var switches = await ReadAsync(id, cancellation);
 
-        var stores = new List<DataStoreInfo>();
+        var described = new List<DataStoreInfo>();
 
         foreach (var capability in kept)
         {
-            stores.Add(await DescribeAsync(id, capability, switches[capability.Id], featureId, cancellation));
+            described.Add(await DescribeAsync(id, capability, switches[capability.Id], featureId, cancellation));
         }
 
-        return stores;
+        return described;
     }
 
     public async ValueTask<IReadOnlyDictionary<string, bool>> SwitchedOnAsync(long lambdaId, CancellationToken cancellation = default)

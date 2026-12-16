@@ -52,7 +52,7 @@ export function Compare({ from, to, file, onPick, onBack }: {
   }, [control.privateKey, from, to, said]);
 
   // what is shown is what was read for these two, never the two before them
-  const current = sides != null && sides.from === from && sides.to === to ? sides : null;
+  const current = sides?.from === from && sides.to === to ? sides : null;
 
   const changed = useMemo(() => (current ? compare(current.before, current.after).filter((d) => d.status !== 'same') : []), [current]);
 

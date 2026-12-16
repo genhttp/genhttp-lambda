@@ -72,10 +72,10 @@ public sealed class LambdaDbContext(DbContextOptions<LambdaDbContext> options) :
     /// PostgreSQL keeps a time with its zone and refuses one that has none;
     /// SQLite writes the same text either way.
     /// </remarks>
-    protected override void ConfigureConventions(ModelConfigurationBuilder builder)
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        builder.Properties<DateTime>().HaveConversion<UtcConverter>();
-        builder.Properties<DateTime?>().HaveConversion<NullableUtcConverter>();
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcConverter>();
     }
 
     private sealed class UtcConverter() : ValueConverter<DateTime, DateTime>(
@@ -92,6 +92,6 @@ public sealed class LambdaDbContext(DbContextOptions<LambdaDbContext> options) :
     /// a new table is a new entity and its mapping beside the others, rather
     /// than more lines in a method that maps all of them.
     /// </remarks>
-    protected override void OnModelCreating(ModelBuilder builder) => builder.ApplyConfigurationsFromAssembly(typeof(LambdaDbContext).Assembly);
+    protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.ApplyConfigurationsFromAssembly(typeof(LambdaDbContext).Assembly);
 
 }

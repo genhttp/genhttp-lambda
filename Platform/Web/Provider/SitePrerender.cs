@@ -112,7 +112,7 @@ public sealed partial class SitePrerender
         // to whom it speaks
         var prerendered = read?.For(profile, brand.Own);
 
-        if (prerendered == null || read == null || !markup.Contains(Root, StringComparison.Ordinal))
+        if (read == null || prerendered == null || !markup.Contains(Root, StringComparison.Ordinal))
         {
             return markup;
         }

@@ -1,10 +1,6 @@
 using GenHTTP.Lambda.Api;
-using GenHTTP.Api.Content.Documentation;
 
-using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Data.Entities;
-using GenHTTP.Lambda.Services.Capabilities;
-using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Settings;
 
 namespace GenHTTP.Lambda.Rest.Model;

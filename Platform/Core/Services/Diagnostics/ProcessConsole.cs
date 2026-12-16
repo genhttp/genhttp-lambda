@@ -62,7 +62,9 @@ public sealed class ProcessConsole : TextWriter
         }
     }
 
-    // the console owns the streams; this only writes to them
-    protected override void Dispose(bool disposing) { }
+    protected override void Dispose(bool disposing)
+    {
+        // the console owns the streams; this only writes to them
+    }
 
 }

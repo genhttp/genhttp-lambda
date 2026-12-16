@@ -196,7 +196,7 @@ export function BrandingSection({ access }: { access: Access }) {
       const response = await fetch(picture.versionedPath);
 
       if (!response.ok) {
-        throw new Error();
+        throw new Error(`The shared file answered ${response.status}.`);
       }
 
       takePicture(await response.blob(), picture.name);
@@ -225,7 +225,7 @@ export function BrandingSection({ access }: { access: Access }) {
         const there = shared.files.find((one) => one.name.toLowerCase() === called.toLowerCase());
 
         // shared already, as it is: it is that one that was meant
-        if (there && there.kind === 'font' && (await isSame(file, there))) {
+        if (there?.kind === 'font' && (await isSame(file, there))) {
           added.push(there);
           continue;
         }
@@ -578,7 +578,7 @@ function lacking(languages: string[]): string | null {
   }
 
   const called = languages.map((language) => LANGUAGES[language] ?? language);
-  const listed = called.length === 1 ? called[0] : `${called.slice(0, -1).join(', ')} and ${called[called.length - 1]}`;
+  const listed = called.length === 1 ? called[0] : `${called.slice(0, -1).join(', ')} and ${called.at(-1)}`;
 
   return `Letters missing for ${listed}: those are drawn in another font, in the middle of a word. Add the file that has them.`;
 }
@@ -596,7 +596,7 @@ const LANGUAGES: Record<string, string> = {
 function monogram(name: string, plate: string, ink: string): string {
   const letter = [...new Intl.Segmenter().segment(name)].map((s) => s.segment).find((s) => /[\p{L}\p{N}]/u.test(s)) ?? name.slice(0, 1) ?? '?';
 
-  const escaped = letter.toLocaleUpperCase('en').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escaped = letter.toLocaleUpperCase('en').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${plate}"/><text x="32" y="32" dy=".35em" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="36" font-weight="600" fill="${ink}">${escaped}</text></svg>`;
 

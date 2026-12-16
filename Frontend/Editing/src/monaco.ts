@@ -435,6 +435,6 @@ export function showDiagnostics(model: monaco.editor.ITextModel, diagnostics: Di
   monaco.editor.setModelMarkers(model, 'lambda', markers);
 }
 
-const escape = (text: string) => text.replace(/\\/g, '\\\\').replace(/\$/g, '\\$');
+const escape = (text: string) => text.replaceAll('\\', '\\\\').replaceAll('$', '\\$');
 
 export { monaco };

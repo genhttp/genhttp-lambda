@@ -2,7 +2,6 @@ using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Api.Secrets;
 using GenHTTP.Lambda.Capabilities;
-using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Secrets;
 

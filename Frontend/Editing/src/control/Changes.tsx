@@ -138,7 +138,7 @@ function useColoured(code: string, language: string, theme: Theme): string[] | n
         // the theme is global to monaco; the code view sets it the same way
         monaco.editor.setTheme(theme === 'dark' ? 'lambda-dark' : 'lambda-light');
 
-        return monaco.editor.colorize(code.replace(/\r\n/g, '\n'), language, { tabSize: 4 });
+        return monaco.editor.colorize(code.replaceAll('\r\n', '\n'), language, { tabSize: 4 });
       })
       .then((html) => alive && setLines(html.split('<br/>')))
       .catch(() => {

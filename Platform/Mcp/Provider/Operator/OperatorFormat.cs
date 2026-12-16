@@ -1,4 +1,3 @@
-using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Operator.Model;
 

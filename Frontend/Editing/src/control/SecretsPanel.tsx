@@ -12,7 +12,7 @@ import { Ago } from '@genhttp-lambda/kit/ui/ui';
 import { Loading } from '@genhttp-lambda/kit/ui/Loading';
 
 /** What a secret may be called: the name of an environment variable, which is where an exported lambda reads it. */
-const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+const NAME = /^[A-Za-z_]\w{0,127}$/;
 
 /** What the dialog is doing: adding a new secret, or giving one a value by the name it has. */
 type Editing = { name?: string; replacing: boolean } | null;
@@ -446,7 +446,7 @@ function SecretDialog({ open, editing, existing, draft, simple, switchesOn, onCl
             if (event.key === 'Enter' && (event.ctrlKey || event.metaKey || !value.includes('\n'))) {
               if (!event.shiftKey) {
                 event.preventDefault();
-                submit();
+                void submit();
               }
             }
           }}

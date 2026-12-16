@@ -48,8 +48,8 @@ public sealed class OperatorOverview(ICensusService census, IAddressBlocks block
                               .Take(FailingShown)
                               .ToList();
 
-        var disk = census.Disk() is var (size, free) && size != null && free != null
-            ? (size.Value, free.Value)
+        var disk = census.Disk() is ({ } size, { } free)
+            ? (size, free)
             : ((long, long)?)null;
 
         return new InstallationOverview(

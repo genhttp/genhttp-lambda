@@ -160,11 +160,8 @@ public sealed class IgnoredPaths
 
             var negated = line.StartsWith('!');
 
-            if (negated)
-            {
-                line = line[1..];
-            }
-            else if (line.StartsWith("\\!", StringComparison.Ordinal) || line.StartsWith("\\#", StringComparison.Ordinal))
+            // the ! of a negation, or the backslash that escapes a leading ! or #
+            if (negated || line.StartsWith("\\!", StringComparison.Ordinal) || line.StartsWith("\\#", StringComparison.Ordinal))
             {
                 line = line[1..];
             }

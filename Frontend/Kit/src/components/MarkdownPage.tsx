@@ -21,7 +21,7 @@ export function MarkdownPage({ html, holder, onOpen }: {
       return;
     }
 
-    const page = link.getAttribute('data-page');
+    const page = link.dataset.page;
 
     if (page) {
       event.preventDefault();

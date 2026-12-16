@@ -68,7 +68,7 @@ export function Project() {
 
   const latest = project?.versions[0]?.version ?? project?.source.latestVersion ?? null;
   const asked = Number(params.get('version'));
-  const version = project && project.versions.some((v) => v.version === asked) ? asked : latest;
+  const version = project?.versions.some((v) => v.version === asked) ? asked : latest;
 
   const [tree, setTree] = useState<SourceTree | null>(null);
   const [treeFailure, setTreeFailure] = useState<string | null>(null);
@@ -252,7 +252,7 @@ function Header({ project, ticketAt, version, tree }: {
               root={tree?.root ?? null}
               bytes={tree?.bytes ?? null}
               gitUrl={absoluteAddress(project.gitPath)}
-              oldest={project.versions[project.versions.length - 1]?.version ?? version}
+              oldest={project.versions.at(-1)?.version ?? version}
               newest={project.versions[0]?.version ?? version}
             />
             {source.online && (

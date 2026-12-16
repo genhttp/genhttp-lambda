@@ -71,7 +71,7 @@ public sealed class BuildResource(IAgentService agents, ILogger<BuildResource> l
         // the one argument logged in full however long it is: what people ask
         // to have built is what the operator most needs to know
         logger.LogInformation("Started build {Build} options {Options} attachments {Attachments} prompt {Prompt}",
-                              started.Id, OptionsOf(started.Options), body?.Attachments?.Count ?? 0, body?.Prompt?.Trim());
+                              started.Id, OptionsOf(started.Options), body.Attachments?.Count ?? 0, body.Prompt?.Trim());
 
         return new Result<BuildStarted>(started).Status(ResponseStatus.Accepted);
     }

@@ -694,8 +694,6 @@ internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
             await using var stream = await response.Content.ReadAsStreamAsync(cancellation);
             using var reader = new StreamReader(stream, Encoding.UTF8);
 
-            var completed = false;
-
             while (true)
             {
                 string? line = null;
@@ -754,16 +752,12 @@ internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
 
                     if (happened is AgentTaskCompleted)
                     {
-                        completed = true;
                         yield break;
                     }
                 }
             }
 
-            if (!completed)
-            {
-                yield return new AgentTaskCompleted(DateTimeOffset.UtcNow, AgentTaskOutcome.Unavailable, [], "The agent stream ended before producing a result.");
-            }
+            yield return new AgentTaskCompleted(DateTimeOffset.UtcNow, AgentTaskOutcome.Unavailable, [], "The agent stream ended before producing a result.");
         }
     }
 

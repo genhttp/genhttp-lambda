@@ -1,7 +1,6 @@
 using GenHTTP.Modules.Git;
 
 using GenHTTP.Lambda.Configuration;
-using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Branding;
 using GenHTTP.Lambda.Services.Deployment;

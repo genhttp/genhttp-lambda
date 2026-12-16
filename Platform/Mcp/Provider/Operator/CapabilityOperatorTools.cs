@@ -9,7 +9,6 @@ using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Capabilities.Model;
 using GenHTTP.Lambda.Services.Census;
-using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Meta;
 
 using GenHTTP.Modules.Mcp;

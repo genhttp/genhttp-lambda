@@ -31,7 +31,7 @@ export const showcase: EditorMessages['showcase'] = {
   add: 'Adicionar à montra',
   takeOff: 'Retirar da montra',
   needs: (missing) =>
-    `Adiciona ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} e ${missing[missing.length - 1]}` : missing[0]}.`,
+    `Adiciona ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} e ${missing.at(-1)}` : missing[0]}.`,
   tooLong: 'Um ou mais campos ultrapassam o limite de caracteres.',
   allSaved: 'Todas as alterações guardadas.',
   preview: 'Pré-visualização',

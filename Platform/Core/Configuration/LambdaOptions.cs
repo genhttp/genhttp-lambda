@@ -1,10 +1,7 @@
 using System.Net;
-using System.Net.Sockets;
 
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Capabilities;
-using GenHTTP.Api.Infrastructure;
-using GenHTTP.Lambda.Data.Entities;
 
 namespace GenHTTP.Lambda.Configuration;
 

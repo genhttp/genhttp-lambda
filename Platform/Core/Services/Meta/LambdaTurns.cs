@@ -37,7 +37,7 @@ public sealed class LambdaTurns
                                .FirstOrDefaultAsync(cancellation)
               ?? throw LambdaException.NotFound("This lambda does not exist (or has been deleted).");
 
-        var turn = await _turns.TakeAsync(id);
+        var turn = await _turns.TakeAsync(id, CancellationToken.None);
 
         try
         {

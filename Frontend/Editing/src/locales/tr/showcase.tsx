@@ -31,7 +31,7 @@ export const showcase: EditorMessages['showcase'] = {
   add: 'Vitrine ekle',
   takeOff: 'Vitrinden kaldır',
   needs: (missing) =>
-    `Lütfen ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} ve ${missing[missing.length - 1]}` : missing[0]} ekleyin.`,
+    `Lütfen ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} ve ${missing.at(-1)}` : missing[0]} ekleyin.`,
   tooLong: 'Bir veya daha fazla alan uzunluk sınırını aşıyor.',
   allSaved: 'Tüm değişiklikler kaydedildi.',
   preview: 'Önizleme',
