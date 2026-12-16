@@ -243,9 +243,33 @@ public sealed class AgentGate(AgentSettingsStore settings, LambdaOptions options
             defaults[name] = value;
         }
 
+        var taskOptions = new Dictionary<string, string>(current.EffectiveTaskOptions, StringComparer.Ordinal);
+
+        foreach (var (rawName, rawValue) in change.TaskOptions ?? new Dictionary<string, string?>())
+        {
+            var name = rawName.Trim().ToLowerInvariant();
+            var option = capabilities?.Option(name) ?? throw LambdaException.Invalid($"There is no option '{name}' here.");
+
+            if (string.IsNullOrWhiteSpace(rawValue))
+            {
+                taskOptions.Remove(name);
+                continue;
+            }
+
+            var value = rawValue.Trim().ToLowerInvariant();
+
+            if (option.Value(value) == null)
+            {
+                throw LambdaException.Invalid($"There is no {option.Label.ToLowerInvariant()} '{value}' here.");
+            }
+
+            taskOptions[name] = value;
+        }
+
         var changed = new AgentSettings(change.Builds ?? current.Builds, change.Changes ?? current.Changes,
                                         access.ToDictionary(a => a.Key, a => (IReadOnlyDictionary<string, OptionAccess>)a.Value, StringComparer.Ordinal),
-                                        defaults, Limit(change.Limits, current.Limits), Limit(change.GuardedLimits, current.GuardedLimits));
+                                        defaults, Limit(change.Limits, current.Limits), Limit(change.GuardedLimits, current.GuardedLimits),
+                                        taskOptions, TaskLimit(change.TaskLimits, current.EffectiveTaskLimits));
 
         foreach (var option in capabilities?.Options ?? [])
         {
@@ -275,6 +299,21 @@ public sealed class AgentGate(AgentSettingsStore settings, LambdaOptions options
         if (change.Seconds is < 0 or > 7 * 24 * 3600 || change.Steps is < 0 or > 100_000)
         {
             throw LambdaException.Invalid("A limit is a number of seconds or steps, zero for none.");
+        }
+
+        return change;
+    }
+
+    private static LimitSetting TaskLimit(LimitSetting? change, LimitSetting current)
+    {
+        if (change == null)
+        {
+            return current;
+        }
+
+        if (change.Seconds is <= 0 or > 3600 || change.Steps is <= 0 or > 100)
+        {
+            throw LambdaException.Invalid("App task limits must be positive (timeout up to 3600 seconds, turns up to 100), or empty for the integration default.");
         }
 
         return change;

@@ -29,8 +29,10 @@ namespace GenHTTP.Lambda.Services.Settings;
 /// Whether what it has online is compiled as the server starts, so that its first visitor after a restart does not
 /// wait for it - rather than on its first request
 /// </param>
+/// <param name="AgentQueriesPerDay">Daily query allowance per lambda for the built-in <c>agent</c> capability (<c>0</c> = disallowed, <c>null</c> = unlimited)</param>
 public sealed record TierPolicy(LambdaTier Tier, string? Label, long MaxVersionBytes, long MaxDataBytes, int AnalyticsDays,
-                                bool OwnDomain, bool ExpiresWhenUnused, bool Installation, bool ReadOnly, bool WarmedUp)
+                                bool OwnDomain, bool ExpiresWhenUnused, bool Installation, bool ReadOnly, bool WarmedUp,
+                                int? AgentQueriesPerDay = null)
 {
 
     /// <summary>

@@ -206,6 +206,15 @@ export interface AdminCensus {
   agentOptions?: Record<string, Record<string, number>> | null;
 }
 
+/** Aggregate usage of the built-in agent capability by deployed lambdas, without naming lambdas or prompts. */
+export interface AgentTaskUsage {
+  queries: number;
+  completed: number;
+  failed: number;
+  seconds: number;
+  lambdas: number;
+}
+
 /** How the agent was used over some days: runs and their time, by option - never what they were about. */
 export interface AgentUsage {
   days: number;
@@ -213,6 +222,7 @@ export interface AgentUsage {
   builds: number;
   seconds: number;
   options: { option: string; values: { value: string; runs: number; seconds: number }[] }[];
+  tasks?: AgentTaskUsage | null;
 }
 
 /** The volume of the data directory. */
@@ -388,6 +398,13 @@ export interface AgentDescription {
   cancels: boolean;
 }
 
+/** App-task execution capabilities of the installation's agent integration. */
+export interface AgentTaskSupport {
+  available: boolean;
+  limits: { time: boolean; steps: boolean; defaultSeconds?: number | null; defaultSteps?: number | null };
+  defaultOptions?: Record<string, string> | null;
+}
+
 /** What the operator decided about the build agent, and how its runner is. */
 export interface AdminAgentSettings {
   /** Whether /build builds new apps, where there is an agent. */
@@ -417,6 +434,12 @@ export interface AdminAgentSettings {
   limitSupport?: { time: boolean; steps: boolean; defaultSeconds?: number | null; defaultSteps?: number | null } | null;
   /** What the agent is and where it sends what; absent without an agent. */
   agent?: AgentDescription | null;
+  /** App-task capabilities of the agent integration for deployed lambdas; absent where unsupported. */
+  taskSupport?: AgentTaskSupport | null;
+  /** Operator-selected default options for app tasks; empty entries use integration defaults. */
+  taskOptions?: Record<string, string> | null;
+  /** Operator-selected maximum timeout (seconds) and turns for app tasks. */
+  taskLimits?: AgentLimits | null;
 }
 
 /** What the operator decides about the build agent; what is left out stays as it is. */
@@ -431,6 +454,8 @@ export interface AdminAgentChange {
   options?: { name: string; values?: { name: string; access: ModelAccess }[]; default?: string }[];
   limits?: AgentLimits;
   guardedLimits?: AgentLimits;
+  taskOptions?: Record<string, string | null>;
+  taskLimits?: AgentLimits;
 }
 
 /** One run of the agent, as the panel lists it. */
@@ -565,6 +590,8 @@ export interface TierLimits {
   analyticsDays: number;
   /** What the pages call the tier, as written in every language; empty for its own name. */
   label?: string | null;
+  /** Daily query allowance for the built-in agent capability (`0` = disallowed, absent = unlimited). */
+  agentQueriesPerDay?: number | null;
 }
 
 /** Every limit of the product, which the panel edits. */
@@ -671,6 +698,11 @@ export const adminCalls = {
     changeDataLimit: (token: string, publicKey: string, bytes: number | null) =>
       request<AdminLambdaDetail>(`/admin/lambdas/${encodeURIComponent(publicKey)}/data-limit`,
         withToken(token, { method: 'PUT', body: JSON.stringify({ bytes }) })),
+
+    /** Gives a lambda its own daily agent query allowance; null gives it its tier's again. */
+    changeAgentLimit: (token: string, publicKey: string, queriesPerDay: number | null) =>
+      request<AdminLambdaDetail>(`/admin/lambdas/${encodeURIComponent(publicKey)}/agent-limit`,
+        withToken(token, { method: 'PUT', body: JSON.stringify({ queriesPerDay }) })),
 
     blocks: (token: string) => request<AddressBlockListing>('/admin/blocks', withToken(token)),
 

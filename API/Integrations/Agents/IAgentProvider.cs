@@ -136,4 +136,17 @@ public interface IAgentProvider : IIntegration
     /// </remarks>
     ValueTask<AgentLoad> LoadAsync(CancellationToken cancellation = default);
 
+    /// <summary>
+    /// Optional task runner for standalone AI tasks executed by deployed lambdas,
+    /// or nothing where this integration only builds and changes apps.
+    /// </summary>
+    /// <remarks>
+    /// Returning a non-null instance indicates that this integration supports app
+    /// tasks regardless of transient reachability: the platform installs the
+    /// built-in <c>agent</c> capability based on this property rather than live
+    /// health so a restart while the runner is briefly unreachable does not
+    /// uninstall the capability or break lambda compilation.
+    /// </remarks>
+    IAgentTaskProvider? Tasks => null;
+
 }

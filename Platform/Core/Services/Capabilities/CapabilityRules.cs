@@ -1,5 +1,6 @@
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Capabilities;
+using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Capabilities.Model;
@@ -26,7 +27,8 @@ namespace GenHTTP.Lambda.Services.Capabilities;
 /// later release changing what a capability comes with changes nothing the
 /// operator decided.
 /// </remarks>
-public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases, ICapabilityCatalog catalog, ILimitsService limits, ILogger<CapabilityRules> logger)
+public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases, ICapabilityCatalog catalog, ILimitsService limits,
+                                    LambdaOptions options, ILogger<CapabilityRules> logger)
     : ICapabilityRules
 {
     private const string Prefix = "capabilities.";
@@ -251,6 +253,10 @@ public sealed class CapabilityRules(IDbContextFactory<LambdaDbContext> databases
             if (stored.TryGetValue(Key(capability.Id, tier), out var value) && CapabilityRuleNames.TryRead(value, out var rule))
             {
                 saved = true;
+            }
+            else if (options.CapabilityDefaults?.TryGetValue(capability.Id, out var hostDefaults) == true && hostDefaults.TryGetValue(tier, out var hostRule))
+            {
+                rule = hostRule;
             }
             else
             {

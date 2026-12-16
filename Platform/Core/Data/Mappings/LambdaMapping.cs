@@ -34,6 +34,7 @@ internal sealed class LambdaMapping : IEntityTypeConfiguration<LambdaEntity>
         lambdas.Property(l => l.Blocked).HasColumnName("blocked");
         lambdas.Property(l => l.BlockReason).HasColumnName("block_reason");
         lambdas.Property(l => l.DataBytes).HasColumnName("data_bytes");
+        lambdas.Property(l => l.AgentQueriesPerDay).HasColumnName("agent_queries_per_day");
 
         lambdas.HasIndex(l => l.PublicKey).IsUnique();
         lambdas.HasIndex(l => l.PrivateKey).IsUnique();

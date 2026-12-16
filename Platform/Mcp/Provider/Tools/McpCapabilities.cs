@@ -58,6 +58,11 @@ internal static class McpCapabilities
             Put("missing", secrets.Missing.Count > 0 ? secrets.Missing : null);
         }
 
+        if (standing.Quota is { } quota)
+        {
+            Put("quota", new { used = quota.Used, limit = quota.Limit, resetsAt = quota.ResetsAt, own = quota.Own });
+        }
+
         Put("offeredIn", standing.State == CapabilityState.Unavailable && standing.Elsewhere.Count > 0
                          ? standing.Elsewhere.Select(LambdaTierNames.Name).ToList()
                          : null);

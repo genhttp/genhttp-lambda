@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { ApiError, api, refusedToken, type AdminLambdaDetail, type CapabilityState, type CapabilityStatus } from '@genhttp-lambda/kit/api';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
-import { IconDatabase, IconFolder, IconGlobe, IconKey, IconLayers, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconDatabase, IconFolder, IconGlobe, IconKey, IconLayers, IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { bytes } from './parts';
 
 /*
@@ -16,7 +16,7 @@ const MB = 1024 * 1024;
 
 /** How a capability is drawn: as the editor draws the platform's own, and any other alike. */
 export function CapabilityIcon({ id, className = 'h-4 w-4' }: { id: string; className?: string }) {
-  const Icon = { database: IconDatabase, workspace: IconFolder, secrets: IconKey, connectivity: IconGlobe }[id] ?? IconLayers;
+  const Icon = { database: IconDatabase, workspace: IconFolder, secrets: IconKey, connectivity: IconGlobe, agent: IconSpark }[id] ?? IconLayers;
 
   return <Icon className={className} />;
 }

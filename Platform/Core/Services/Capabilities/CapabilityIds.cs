@@ -19,11 +19,13 @@ public static class CapabilityIds
 
     public const string Connectivity = "connectivity";
 
+    public const string Agent = "agent";
+
     /// <summary>
     /// Every one of them, in the order they are shown: the data first, the
     /// database leading since records are what most lambdas keep.
     /// </summary>
-    public static IReadOnlyList<string> BuiltIn { get; } = [Database, Workspace, Secrets, Connectivity];
+    public static IReadOnlyList<string> BuiltIn { get; } = [Database, Workspace, Secrets, Connectivity, Agent];
 
     /// <summary>
     /// Whether the platform brings the capability of this id.

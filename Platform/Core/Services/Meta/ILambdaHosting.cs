@@ -48,4 +48,11 @@ public interface ILambdaHosting
     /// </remarks>
     ValueTask<LambdaInfo> ChangeDataLimitAsync(string privateKey, long? bytes, CancellationToken cancellation = default);
 
+    /// <summary>
+    /// Sets a per-lambda daily query allowance override for the built-in <c>agent</c>
+    /// capability (<c>0</c> disallows queries), or clears it with <c>null</c> to
+    /// inherit the tier's limit. Only ever done by an administrator.
+    /// </summary>
+    ValueTask<LambdaInfo> ChangeAgentLimitAsync(string privateKey, int? queriesPerDay, CancellationToken cancellation = default);
+
 }

@@ -123,6 +123,12 @@ public sealed class LambdaEntity
     /// </summary>
     public long? DataBytes { get; set; }
 
+    /// <summary>
+    /// Optional per-lambda daily query allowance for the built-in <c>agent</c>
+    /// capability; <c>null</c> inherits the tier's limit, <c>0</c> disallows queries.
+    /// </summary>
+    public int? AgentQueriesPerDay { get; set; }
+
     public List<DeploymentEntity> Deployments { get; set; } = [];
 
 }

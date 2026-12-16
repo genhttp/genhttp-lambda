@@ -219,6 +219,9 @@ public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, 
             yield return ($"{Prefix}{tier}.build-bytes", Text(values.BuildBytes));
             yield return ($"{Prefix}{tier}.data-bytes", Text(values.DataBytes));
             yield return ($"{Prefix}{tier}.analytics-days", Text(values.AnalyticsDays));
+            // written explicitly as 'unlimited' when null so clearing a cap
+            // survives a restart instead of falling back to the host default
+            yield return ($"{Prefix}{tier}.agent-queries-per-day", values.AgentQueriesPerDay is { } quota ? Text(quota) : Unlimited);
 
             // written empty rather than left out, so a label the operator
             // cleared stays cleared instead of falling back to the host's
@@ -262,7 +265,7 @@ public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, 
     /// </summary>
     private static void Validate(ProductLimits limits)
     {
-        foreach (var (key, value) in Flatten(limits).Where(f => !f.Key.EndsWith(".label") && f.Key != $"{Prefix}default-tier"))
+        foreach (var (key, value) in Flatten(limits).Where(f => !f.Key.EndsWith(".label") && !f.Key.EndsWith(".agent-queries-per-day") && f.Key != $"{Prefix}default-tier"))
         {
             if (!double.TryParse(value, CultureInfo.InvariantCulture, out var number) || number <= 0)
             {
@@ -271,6 +274,11 @@ public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, 
         }
 
         var tiers = Tiers(limits).ToList();
+
+        if (tiers.Any(t => t.Values.AgentQueriesPerDay is < 0 or > 1_000_000))
+        {
+            throw LambdaException.Invalid("Agent queries per day must be zero or greater (at most 1,000,000), or empty for unlimited.");
+        }
 
         if (tiers.Any(t => t.Values.DataBytes < WorkspaceLimits.Block))
         {
@@ -299,7 +307,9 @@ public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, 
         {
             ("build bytes", production.BuildBytes < sandbox.BuildBytes),
             ("data bytes", production.DataBytes < sandbox.DataBytes),
-            ("analytics days", production.AnalyticsDays < sandbox.AnalyticsDays)
+            ("analytics days", production.AnalyticsDays < sandbox.AnalyticsDays),
+            ("agent queries per day", (sandbox.AgentQueriesPerDay == null && production.AgentQueriesPerDay != null)
+                || (sandbox.AgentQueriesPerDay != null && production.AgentQueriesPerDay != null && production.AgentQueriesPerDay < sandbox.AgentQueriesPerDay))
         }.Where(c => c.Smaller).Select(c => c.Name).ToList();
 
         if (smaller.Count > 0)
@@ -337,12 +347,30 @@ public sealed class LimitsService(IDbContextFactory<LambdaDbContext> databases, 
         );
     }
 
+    private const string Unlimited = "unlimited";
+
     private static TierSettings ReadTier(Dictionary<string, string> stored, string tier, TierSettings defaults) => new(
         (long)Number(stored, $"{tier}.build-bytes", Before(stored, tier, "code-characters", "asset-bytes", defaults.BuildBytes)),
         (long)Number(stored, $"{tier}.data-bytes", Before(stored, tier, "workspace-bytes", "database-bytes", defaults.DataBytes)),
         (int)Number(stored, $"{tier}.analytics-days", defaults.AnalyticsDays),
-        stored.TryGetValue(Prefix + $"{tier}.label", out var label) ? (label.Length > 0 ? label : null) : defaults.Label
+        stored.TryGetValue(Prefix + $"{tier}.label", out var label) ? (label.Length > 0 ? label : null) : defaults.Label,
+        ReadQuota(stored, $"{tier}.agent-queries-per-day", defaults.AgentQueriesPerDay)
     );
+
+    private static int? ReadQuota(Dictionary<string, string> stored, string key, int? fallback)
+    {
+        if (!stored.TryGetValue(Prefix + key, out var value))
+        {
+            return fallback;
+        }
+
+        if (string.Equals(value, Unlimited, StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : fallback;
+    }
 
     /// <summary>
     /// What an operator saved of the two allowances one of today's is made

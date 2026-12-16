@@ -160,6 +160,15 @@ export function AgentSection({ access }: { access: Access }) {
             <LimitsCard agent={agent} saving={saving === 'limits'} onSave={(limits, guarded) => save('limits', { limits, guardedLimits: guarded }, 'Run limits saved.')} />
           )}
 
+          {agent.taskSupport?.available && (
+            <TaskSettingsCard
+              agent={agent}
+              options={options}
+              saving={saving === 'tasks'}
+              onSave={(taskOptions, taskLimits) => save('tasks', { taskOptions, taskLimits }, 'App task settings saved.')}
+            />
+          )}
+
           <UsageCard usage={usage} options={options} />
 
           <RunsCard runs={runs} />
@@ -398,6 +407,160 @@ function LimitsCard({ agent, saving, onSave }: { agent: AdminAgentSettings; savi
   );
 }
 
+/* ------------------------------------------------------------ app tasks */
+
+const readTaskLimit = (text: string): number | null | undefined => {
+  if (text.trim() === '') return null;
+  const number = Number(text);
+  if (!Number.isInteger(number) || number < 1) return undefined;
+  return number;
+};
+
+/**
+ * Default provider options and upper limits for the built-in `agent` capability
+ * used by deployed lambdas. Leaving an entry empty uses the integration's own
+ * task default (e.g. Sonnet at medium effort for Claude Code).
+ */
+function TaskSettingsCard({ agent, options, saving, onSave }: {
+  agent: AdminAgentSettings;
+  options: AdminAgentOption[];
+  saving: boolean;
+  onSave: (taskOptions: Record<string, string | null>, taskLimits: AgentLimits) => void;
+}) {
+  const support = agent.taskSupport!;
+
+  const initialOptions = () => {
+    const result: Record<string, string> = {};
+    for (const option of options) {
+      result[option.name] = agent.taskOptions?.[option.name] ?? '';
+    }
+    return result;
+  };
+
+  const initialLimits = () => ({
+    seconds: agent.taskLimits?.seconds == null ? '' : String(agent.taskLimits.seconds),
+    steps: agent.taskLimits?.steps == null ? '' : String(agent.taskLimits.steps),
+  });
+
+  const [optDraft, setOptDraft] = useState<Record<string, string>>(initialOptions);
+  const [limDraft, setLimDraft] = useState(initialLimits);
+
+  const savedKey = JSON.stringify([agent.taskOptions, agent.taskLimits, options.map((o) => o.name)]);
+  useEffect(() => {
+    setOptDraft(initialOptions());
+    setLimDraft(initialLimits());
+  }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const parsedSeconds = readTaskLimit(limDraft.seconds);
+  const parsedSteps = readTaskLimit(limDraft.steps);
+  const valid = parsedSeconds !== undefined && parsedSteps !== undefined;
+  const dirty = JSON.stringify(optDraft) !== JSON.stringify(initialOptions())
+    || JSON.stringify(limDraft) !== JSON.stringify(initialLimits());
+
+  const defaultLabel = (option: AdminAgentOption) => {
+    const def = support.defaultOptions?.[option.name];
+    if (!def) return 'Integration default';
+    const match = option.values.find((v) => v.name === def);
+    return `Integration default (${match?.label ?? def})`;
+  };
+
+  const defaultsHint = `Integration task defaults: ${support.limits.defaultSeconds ? duration(support.limits.defaultSeconds) : 'no time cap'}${
+    support.limits.steps ? ` and ${support.limits.defaultSteps ? plural(support.limits.defaultSteps, 'turn') : 'no turn cap'}` : ''
+  }.`;
+
+  return (
+    <Card
+      title="App tasks (agent capability)"
+      hint={`Controls the defaults and upper limits for tasks executed by deployed lambdas using the built-in agent capability. Leave entries empty to use the integration default. ${defaultsHint}`}
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!valid || !dirty) return;
+          const nextOptions: Record<string, string | null> = {};
+          for (const option of options) {
+            const val = optDraft[option.name]?.trim() ?? '';
+            nextOptions[option.name] = val === '' ? '' : val;
+          }
+          onSave(nextOptions, { seconds: parsedSeconds ?? null, steps: parsedSteps ?? null });
+        }}
+        className="space-y-4"
+      >
+        {options.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {options.map((option) => (
+              <label key={option.name} className="block text-[13px]">
+                <span className="text-slate-500">{option.label}</span>
+                <select
+                  aria-label={`App task ${option.label}`}
+                  value={optDraft[option.name] ?? ''}
+                  disabled={saving}
+                  onChange={(event) => setOptDraft((was) => ({ ...was, [option.name]: event.target.value }))}
+                  className="field mt-1 w-full py-1.5 text-[13px]"
+                >
+                  <option value="">{defaultLabel(option)}</option>
+                  {option.values.map((v) => (
+                    <option key={v.name} value={v.name}>{v.label}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {(support.limits.time || support.limits.steps) && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {support.limits.time && (
+              <label className="block text-[13px]">
+                <span className="text-slate-500">Maximum timeout</span>
+                <span className="mt-1 flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    value={limDraft.seconds}
+                    disabled={saving}
+                    placeholder={support.limits.defaultSeconds ? String(support.limits.defaultSeconds) : 'Default'}
+                    onChange={(event) => setLimDraft((was) => ({ ...was, seconds: event.target.value }))}
+                    className="field w-28 py-1 text-[13px]"
+                  />
+                  <span className="text-xs text-slate-500">seconds</span>
+                </span>
+              </label>
+            )}
+            {support.limits.steps && (
+              <label className="block text-[13px]">
+                <span className="text-slate-500">Maximum turns</span>
+                <span className="mt-1 flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    value={limDraft.steps}
+                    disabled={saving}
+                    placeholder={support.limits.defaultSteps ? String(support.limits.defaultSteps) : 'Default'}
+                    onChange={(event) => setLimDraft((was) => ({ ...was, steps: event.target.value }))}
+                    className="field w-28 py-1 text-[13px]"
+                  />
+                  <span className="text-xs text-slate-500">turns</span>
+                </span>
+              </label>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" disabled={!dirty || !valid || saving} className="btn-primary !px-4 !py-1.5 text-[13px]">
+            {saving && <IconSpinner className="h-3.5 w-3.5" />}
+            Save app task settings
+          </button>
+          {!valid && <span className="text-xs text-red-600 dark:text-red-400">Enter a positive whole number, or leave empty for the default.</span>}
+        </div>
+      </form>
+    </Card>
+  );
+}
+
 /* ------------------------------------------------------------ how it was used */
 
 /** How long a run worked: seconds while it is under a minute, which most answers are. */
@@ -421,6 +584,19 @@ function UsageCard({ usage, options }: { usage: AgentUsage | null; options: Admi
           <Fact label="Total time">{took(usage.seconds)}</Fact>
         </Facts>
       </div>
+
+      {usage.tasks && (
+        <div className="border-t border-grey-300 p-4 dark:border-ink-800">
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">App tasks (aggregate)</p>
+          <Facts>
+            <Fact label="Queries">{count(usage.tasks.queries)}</Fact>
+            <Fact label="Completed">{count(usage.tasks.completed)}</Fact>
+            <Fact label="Failed">{count(usage.tasks.failed)}</Fact>
+            <Fact label="Active lambdas">{count(usage.tasks.lambdas)}</Fact>
+            <Fact label="Task time">{took(usage.tasks.seconds)}</Fact>
+          </Facts>
+        </div>
+      )}
 
       {usage.options.length > 0 && (
         <table className="w-full border-t border-grey-300 text-[13px] dark:border-ink-800">

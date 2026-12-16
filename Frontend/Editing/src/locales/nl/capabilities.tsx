@@ -27,6 +27,13 @@ export const capabilities: EditorMessages['capabilities'] = {
       simpleSummary: 'Laat je app gegevens ophalen bij andere diensten op internet, zoals weer of betalingen.',
       requestHint: 'Met welke diensten de app verbinding maakt, en waarom.',
     },
+    agent: {
+      name: 'Agent',
+      summary: 'Voert AI-agenttaken uit vanuit servercode om tekst, gestructureerde JSON of bestanden te genereren.',
+      simpleName: 'AI-assistent',
+      simpleSummary: 'Laat je app met AI samenvatten, categoriseren, tekst opstellen of bestanden maken.',
+      requestHint: 'Welke taken je app met AI uitvoert, en voor wie.',
+    },
   },
 
   states: {
@@ -99,6 +106,17 @@ export const capabilities: EditorMessages['capabilities'] = {
     notCovered:
       'Verzoeken vanuit de browser zijn niet beperkt: de frontend kan openbare API’s rechtstreeks aanroepen, en binnenkomende verzoeken, webhooks en WebSockets werken altijd. Gebruik bij voorkeur de browser voor openbare API’s waar dat kan.',
   },
+  quota: {
+    today: 'Aanvragen vandaag',
+    unlimited: (used) => `${used} aanvragen vandaag gebruikt (geen daglimiet)`,
+    disallowed: '0 aanvragen per dag toegestaan',
+    resets: 'Wordt dagelijks om 00:00 UTC gereset.',
+  },
+  disclosure: {
+    title: 'AI-aanbieder en gegevensverwerking',
+    poweredBy: (agent) => `Draait op ${agent}.`,
+    poweredByVendor: (agent, vendor) => `Draait op ${agent} (${vendor}).`,
+  },
 
   refused: 'Deze code heeft eerst een mogelijkheid nodig',
   refusedText: 'De code gebruikt iets wat deze lambda nog niet mag gebruiken. Vraag het aan bij de beheerder onder Mogelijkheden.',
@@ -134,5 +152,11 @@ export const capabilities: EditorMessages['capabilities'] = {
     refused: 'Je wijziging heeft eerst toestemming nodig',
     refusedText: 'Er wordt iets gebruikt wat je app nog niet mag gebruiken. Vraag het eerst aan de beheerder.',
     openCapabilities: 'Bekijk wat je app kan',
+    quotaUsed: (used, limit) => `${used} van ${limit} vandaag gebruikt`,
+    quotaUnlimited: (used) => `${used} vandaag gebruikt`,
+    quotaDisallowed: 'Daglimiet is 0',
+    quotaResets: 'Wordt om 00:00 UTC gereset',
+    disclosure: (agent) => `Draait op ${agent}`,
+    disclosureVendor: (agent, vendor) => `Draait op ${agent} (${vendor})`,
   },
 };

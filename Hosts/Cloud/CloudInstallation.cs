@@ -1,4 +1,7 @@
+using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Configuration;
+using GenHTTP.Lambda.Services.Capabilities;
 
 namespace GenHTTP.Lambda.Cloud;
 
@@ -32,8 +35,21 @@ public static class CloudInstallation
         AbuseContact = options.AbuseContact ?? "abuse@genhttp.dev",
         LegalPages = true,
         Profile = InstallationProfile.Cloud,
-        Profiles = []
+        Profiles = [],
+        CapabilityDefaults = AgentDefaults
     };
+
+    private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<LambdaTier, CapabilityRule>> AgentDefaults =
+        new Dictionary<string, IReadOnlyDictionary<LambdaTier, CapabilityRule>>(StringComparer.Ordinal)
+        {
+            [CapabilityIds.Agent] = new Dictionary<LambdaTier, CapabilityRule>
+            {
+                [LambdaTier.Sandbox] = CapabilityRule.Deny,
+                [LambdaTier.Production] = CapabilityRule.Ask,
+                [LambdaTier.System] = CapabilityRule.Deny,
+                [LambdaTier.Demo] = CapabilityRule.Deny
+            }
+        };
 
     /// <summary>
     /// The terms of use of genhttp.dev, which creating a lambda there accepts.

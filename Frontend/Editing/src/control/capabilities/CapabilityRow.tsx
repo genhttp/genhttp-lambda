@@ -102,6 +102,8 @@ export function CapabilityRow({ capability, readOnly, busy, onSwitchOn, onSwitch
 
           {c.stateful && on && c.data && <Held capability={c} />}
 
+          {c.quota && (granted || c.quota.used > 0) && <Quota capability={c} />}
+
           {(c.purpose || c.note) && (
             <dl className={`mt-3 grid max-w-2xl gap-3 text-[13px] ${c.purpose && c.note ? 'sm:grid-cols-2' : ''}`}>
               {c.purpose && <Said label={said.purposeSaid}>{c.purpose}</Said>}
@@ -110,6 +112,8 @@ export function CapabilityRow({ capability, readOnly, busy, onSwitchOn, onSwitch
           )}
 
           {c.id === 'connectivity' && <Connecting />}
+
+          {c.disclosure && <Disclosure disclosure={c.disclosure} />}
 
           {kind && on && (
             <button type="button" onClick={() => control.openData(kind)} className="mt-3 inline-flex items-center gap-1 text-[13px] text-accent-600 hover:underline dark:text-accent-400">
@@ -195,6 +199,50 @@ function Held({ capability }: { capability: LambdaCapability }) {
         <p className="text-[13px] text-slate-600 dark:text-slate-400">{counted}</p>
       )}
     </div>
+  );
+}
+
+/** Today's UTC daily query quota usage and reset for a quota-governed capability. */
+function Quota({ capability }: { capability: LambdaCapability }) {
+  const said = useEditorT().capabilities.quota;
+  const quota = capability.quota!;
+
+  return (
+    <div className="mt-3 max-w-lg">
+      {quota.limit != null && quota.limit > 0 ? (
+        <Meter label={said.today} used={quota.used} of={quota.limit} format={String} />
+      ) : quota.limit === 0 ? (
+        <p className="text-[13px] text-slate-600 dark:text-slate-400">{said.disallowed}</p>
+      ) : (
+        <p className="text-[13px] text-slate-600 dark:text-slate-400">{said.unlimited(quota.used)}</p>
+      )}
+      <p className="mt-1 text-xs text-slate-500">{said.resets}</p>
+    </div>
+  );
+}
+
+/** Provider disclosure for a capability backed by an external or host-configured agent system. */
+function Disclosure({ disclosure }: { disclosure: NonNullable<LambdaCapability['disclosure']> }) {
+  const said = useEditorT().capabilities.disclosure;
+
+  return (
+    <details className="mt-3 max-w-2xl text-[13px]">
+      <summary className="cursor-pointer text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200">
+        {said.title}
+      </summary>
+      <p className="mt-2 text-slate-600 dark:text-slate-400">
+        {disclosure.vendor ? said.poweredByVendor(disclosure.agent, disclosure.vendor) : said.poweredBy(disclosure.agent)}
+      </p>
+      {disclosure.destinations.length > 0 && (
+        <ul className="mt-2 space-y-1 pl-4 text-slate-600 dark:text-slate-400">
+          {disclosure.destinations.map((dest) => (
+            <li key={`${dest.name}-${dest.address}`} className="list-disc">
+              <span className="font-medium">{dest.name}</span> ({dest.address}) — {dest.what}
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }
 

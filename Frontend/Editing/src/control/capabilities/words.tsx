@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { LambdaCapability } from '@genhttp-lambda/kit/api';
-import { IconDatabase, IconFolder, IconGlobe, IconKey, IconLayers } from '@genhttp-lambda/kit/components/Icons';
+import { IconDatabase, IconFolder, IconGlobe, IconKey, IconLayers, IconSpark } from '@genhttp-lambda/kit/components/Icons';
 import { useEditorT } from '../../i18n';
 import { DATA_KINDS } from '../context';
 import { useKindName } from '../DataTab';
@@ -12,6 +12,7 @@ const ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
   workspace: IconFolder,
   secrets: IconKey,
   connectivity: IconGlobe,
+  agent: IconSpark,
 };
 
 export function CapabilityIcon({ id, className }: { id: string; className?: string }) {

@@ -24,7 +24,11 @@ namespace GenHTTP.Lambda.Configuration;
 /// by its own name, which the pages translate. The API and the code use the tier's
 /// name only.
 /// </param>
-public sealed record TierSettings(long BuildBytes, long DataBytes, int AnalyticsDays, string? Label = null)
+/// <param name="AgentQueriesPerDay">
+/// Daily query allowance per lambda for the built-in <c>agent</c> capability: <c>0</c> disallows queries,
+/// <c>null</c> means unlimited.
+/// </param>
+public sealed record TierSettings(long BuildBytes, long DataBytes, int AnalyticsDays, string? Label = null, int? AgentQueriesPerDay = null)
 {
 
     /// <summary>

@@ -41,7 +41,13 @@ public sealed record AgentSettingsResponse(
     [Summary("Which limits the agent holds a run to, and to what by default")]
     AgentLimitSupportResponse? LimitSupport = null,
     [Summary("What the agent is, where it sends what, and what it does; absent without an agent")]
-    AgentDescriptionResponse? Agent = null
+    AgentDescriptionResponse? Agent = null,
+    [Summary("App-task capabilities of the agent integration for deployed lambdas; absent where app tasks are unsupported")]
+    AgentTaskSupportResponse? TaskSupport = null,
+    [Summary("Operator-selected default options for app tasks; empty entries use the integration's task defaults")]
+    IReadOnlyDictionary<string, string>? TaskOptions = null,
+    [Summary("Operator-selected maximum timeout (seconds) and turns for app tasks; absent entries use the integration's task defaults")]
+    AgentLimitsModel? TaskLimits = null
 )
 {
 
@@ -63,6 +69,8 @@ public sealed record AgentSettingsResponse(
         var models = options.FirstOrDefault(o => o.Name == "model");
         var efforts = options.FirstOrDefault(o => o.Name == "effort");
 
+        var taskCaps = agents.TaskCapabilities;
+
         return new AgentSettingsResponse(
             settings.Builds,
             settings.Changes,
@@ -80,7 +88,12 @@ public sealed record AgentSettingsResponse(
             capabilities is { Limits: var support }
                 ? new AgentLimitSupportResponse(support.Time, support.Steps, Seconds(support.Default.Time), support.Default.Steps)
                 : null,
-            capabilities is { } known ? Describe(known) : null
+            capabilities is { } known ? Describe(known) : null,
+            taskCaps != null
+                ? new AgentTaskSupportResponse(true, new AgentLimitSupportResponse(taskCaps.Limits.Time, taskCaps.Limits.Steps, Seconds(taskCaps.Limits.Default.Time), taskCaps.Limits.Default.Steps), taskCaps.DefaultOptions)
+                : null,
+            taskCaps != null ? settings.EffectiveTaskOptions : null,
+            taskCaps != null ? new AgentLimitsModel(settings.EffectiveTaskLimits.Seconds, settings.EffectiveTaskLimits.Steps) : null
         );
     }
 

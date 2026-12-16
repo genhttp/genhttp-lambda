@@ -27,6 +27,13 @@ export const capabilities: EditorMessages['capabilities'] = {
       simpleSummary: 'Permet à votre application de récupérer des données d’autres services sur internet, comme la météo ou les paiements.',
       requestHint: 'À quels services elle se connecte, et pourquoi.',
     },
+    agent: {
+      name: 'Agent',
+      summary: 'Exécute des tâches d’agent IA depuis le code serveur pour générer du texte, du JSON structuré ou des fichiers.',
+      simpleName: 'Assistant IA',
+      simpleSummary: 'Permet à votre application de résumer, classer, rédiger du texte ou créer des fichiers avec l’IA.',
+      requestHint: 'Quelles tâches votre application réalise avec l’IA, et pour qui.',
+    },
   },
 
   states: {
@@ -99,6 +106,17 @@ export const capabilities: EditorMessages['capabilities'] = {
     notCovered:
       'Les requêtes côté navigateur ne sont pas restreintes : le front end peut appeler directement des API publiques, et les requêtes entrantes, les webhooks et les WebSockets fonctionnent toujours. Privilégiez le navigateur pour les API publiques qui l’autorisent.',
   },
+  quota: {
+    today: 'Requêtes aujourd’hui',
+    unlimited: (used) => `Requêtes utilisées aujourd’hui : ${used} (sans limite quotidienne)`,
+    disallowed: '0 requête autorisée par jour',
+    resets: 'Réinitialisation chaque jour à 00:00 UTC.',
+  },
+  disclosure: {
+    title: 'Fournisseur d’IA et traitement des données',
+    poweredBy: (agent) => `Fonctionne avec ${agent}.`,
+    poweredByVendor: (agent, vendor) => `Fonctionne avec ${agent} (${vendor}).`,
+  },
 
   refused: 'Ce code a d’abord besoin d’une capacité',
   refusedText: 'Il utilise quelque chose que cette lambda ne peut pas encore utiliser. Demandez-le à l’opérateur du site dans Capacités.',
@@ -134,5 +152,11 @@ export const capabilities: EditorMessages['capabilities'] = {
     refused: 'Votre modification a d’abord besoin d’une autorisation',
     refusedText: 'Elle utilise quelque chose que votre application ne peut pas encore utiliser. Demandez-le d’abord à l’opérateur du site.',
     openCapabilities: 'Voir ce que votre application sait faire',
+    quotaUsed: (used, limit) => `Utilisations aujourd’hui : ${used} sur ${limit}`,
+    quotaUnlimited: (used) => `Utilisations aujourd’hui : ${used}`,
+    quotaDisallowed: 'Limite quotidienne : 0',
+    quotaResets: 'Remise à zéro à 00:00 UTC',
+    disclosure: (agent) => `Fonctionne avec ${agent}`,
+    disclosureVendor: (agent, vendor) => `Fonctionne avec ${agent} (${vendor})`,
   },
 };

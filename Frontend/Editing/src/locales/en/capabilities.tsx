@@ -42,6 +42,13 @@ export const capabilities = {
       simpleSummary: 'Lets your app fetch data from other services on the internet, such as weather or payments.',
       requestHint: 'Which services it connects to, and why.',
     },
+    agent: {
+      name: 'Agent',
+      summary: 'Runs AI agent tasks from server-side code to generate text, structured JSON, or files.',
+      simpleName: 'AI assistant',
+      simpleSummary: 'Lets your app summarize, classify, draft text, or create files with AI.',
+      requestHint: 'What tasks your app runs with AI, and for whom.',
+    },
   } as Record<string, { name?: string; summary: string; simpleName?: string; simpleSummary: string; requestHint: string }>,
 
   /** The pill beside a capability's name in the full view, by where it stands. */
@@ -132,6 +139,21 @@ export const capabilities = {
       'Browser-side requests aren’t restricted: the front end can call public APIs directly, and incoming requests, webhooks and WebSockets always work. Prefer the browser for public APIs that allow it.',
   },
 
+  /** Daily quota shown in a capability row (such as Agent). */
+  quota: {
+    today: 'Queries today',
+    unlimited: (used: number) => `${used} queries used today (no daily limit)`,
+    disallowed: '0 queries allowed per day',
+    resets: 'Resets daily at 00:00 UTC.',
+  },
+
+  /** Provider disclosure behind a collapsible section in a capability row. */
+  disclosure: {
+    title: 'AI provider and data handling',
+    poweredBy: (agent: string) => `Powered by ${agent}.`,
+    poweredByVendor: (agent: string, vendor: string) => `Powered by ${agent} (${vendor}).`,
+  },
+
   /** In the dialog that says a deployment was refused, where the code uses what the lambda may not. */
   refused: 'This code needs a capability first',
   refusedText: 'It uses something this lambda may not use yet. Request it from the site operator in Capabilities.',
@@ -176,5 +198,12 @@ export const capabilities = {
     refused: 'Your change needs permission first',
     refusedText: 'It uses something your app may not use yet. Ask the site operator for it first.',
     openCapabilities: 'See what your app can do',
+    /** Daily usage and provider note for the AI assistant in the simple view. */
+    quotaUsed: (used: number, limit: number) => `${used} of ${limit} used today`,
+    quotaUnlimited: (used: number) => `${used} used today`,
+    quotaDisallowed: 'Daily limit is 0',
+    quotaResets: 'Resets at 00:00 UTC',
+    disclosure: (agent: string) => `Powered by ${agent}`,
+    disclosureVendor: (agent: string, vendor: string) => `Powered by ${agent} (${vendor})`,
   },
 };

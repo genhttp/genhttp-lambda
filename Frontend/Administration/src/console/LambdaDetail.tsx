@@ -11,7 +11,7 @@ import { AgentMark, Ago, Empty, LevelMark, Meter, Sparkline, StatusBadge, TierBa
 import { clock, ending, millis, origin, percent, span } from '@genhttp-lambda/kit/ui/format';
 import { CHART_COLORS } from '@genhttp-lambda/kit/ui/palette';
 import { BlockAction } from './BlockControl';
-import { CapabilitiesCard, DataAllowanceAction } from './LambdaCapabilities';
+import { AgentAllowanceAction, CapabilitiesCard, DataAllowanceAction } from './LambdaCapabilities';
 import type { Access } from './context';
 import { Action, Actions, Card, Fact, Facts, Notice, Reading, Tile, Tiles, actionButton, bytes, count, plural, share } from './parts';
 import { DayChart, counted, describe, total, zone } from './day';
@@ -545,6 +545,10 @@ export function LambdaDetail({ access, publicKey }: { access: Access; publicKey:
             </Action>
 
             <DataAllowanceAction token={token} detail={detail} onChanged={adopt} deny={deny} />
+
+            {((detail.capabilities ?? []).some((c) => c.id === 'agent') || lambda.agentQueriesPerDay != null) && (
+              <AgentAllowanceAction token={token} detail={detail} onChanged={adopt} deny={deny} />
+            )}
 
             <BlockAction token={token} detail={detail} onChanged={adopt} deny={deny} />
 

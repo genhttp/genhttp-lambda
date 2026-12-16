@@ -15,4 +15,4 @@ namespace GenHTTP.Lambda.Services.UsageReports;
 /// <param name="Runs">The runs of the agent in that time: how many, how long, on which values - never what they were about</param>
 public sealed record UsageActivity(int Days, IReadOnlyDictionary<string, int> Versions, int BuildAgent, IReadOnlyDictionary<string, int> Models,
                                    IReadOnlyDictionary<string, int> Efforts, IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>? Options = null,
-                                   UsageRuns? Runs = null);
+                                   UsageRuns? Runs = null, UsageAgentTasks? AgentTasks = null);

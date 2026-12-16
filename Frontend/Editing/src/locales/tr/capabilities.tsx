@@ -28,6 +28,13 @@ export const capabilities: EditorMessages['capabilities'] = {
       simpleSummary: 'Uygulamanızın internetteki başka hizmetlerden, örneğin hava durumu veya ödemeler gibi, veri almasını sağlar.',
       requestHint: 'Hangi hizmetlere ve neden bağlandığı.',
     },
+    agent: {
+      name: 'Ajan',
+      summary: 'Metin, yapılandırılmış JSON veya dosya üretmek için sunucu tarafı kodundan yapay zeka ajanı görevleri çalıştırır.',
+      simpleName: 'Yapay zeka asistanı',
+      simpleSummary: 'Uygulamanızın yapay zeka ile özet çıkarmasını, sınıflandırma yapmasını, taslak metin yazmasını veya dosya oluşturmasını sağlar.',
+      requestHint: 'Uygulamanızın yapay zeka ile hangi görevleri ve kimler için yürüttüğü.',
+    },
   },
 
   states: {
@@ -100,6 +107,17 @@ export const capabilities: EditorMessages['capabilities'] = {
     notCovered:
       'Tarayıcı tarafındaki istekler kısıtlanmaz: ön yüz herkese açık API’leri doğrudan çağırabilir; gelen istekler, webhook’lar ve WebSocket’ler de her zaman çalışır. İzin veren herkese açık API’ler için tarayıcıyı tercih edin.',
   },
+  quota: {
+    today: 'Bugünkü sorgular',
+    unlimited: (used) => `Bugün ${used} sorgu kullanıldı (günlük sınır yok)`,
+    disallowed: 'Günde 0 sorguya izin verilir',
+    resets: 'Her gün 00:00 UTC’de sıfırlanır.',
+  },
+  disclosure: {
+    title: 'Yapay zeka sağlayıcısı ve veri işleme',
+    poweredBy: (agent) => `${agent} tarafından desteklenir.`,
+    poweredByVendor: (agent, vendor) => `${agent} (${vendor}) tarafından desteklenir.`,
+  },
 
   refused: 'Bu kod için önce bir yetenek gerekiyor',
   refusedText: 'Bu lambda’nın henüz kullanamadığı bir şeyi kullanıyor. Yetenekler bölümünden site operatöründen isteyin.',
@@ -135,5 +153,11 @@ export const capabilities: EditorMessages['capabilities'] = {
     refused: 'Değişikliğiniz için önce izin gerekiyor',
     refusedText: 'Uygulamanızın henüz kullanamadığı bir şeyi kullanıyor. Önce site operatöründen isteyin.',
     openCapabilities: 'Uygulamanızın neler yapabildiğini görün',
+    quotaUsed: (used, limit) => `Bugünkü kullanım: ${used} / ${limit}`,
+    quotaUnlimited: (used) => `Bugün ${used} kez kullanıldı`,
+    quotaDisallowed: 'Günlük sınır 0',
+    quotaResets: '00:00 UTC’de sıfırlanır',
+    disclosure: (agent) => `${agent} tarafından desteklenir`,
+    disclosureVendor: (agent, vendor) => `${agent} (${vendor}) tarafından desteklenir`,
   },
 };

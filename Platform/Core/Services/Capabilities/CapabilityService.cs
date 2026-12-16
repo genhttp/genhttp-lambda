@@ -1,4 +1,5 @@
 using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Agents;
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data;
@@ -29,8 +30,8 @@ namespace GenHTTP.Lambda.Services.Capabilities;
 /// </remarks>
 public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databases, ICapabilityCatalog catalog, ICapabilityRules rules,
                                       ILambdaLookup lambdas, ILambdaVersioning versions, ILambdaHosting hosting, ILimitsService limits, IDataService data,
-                                      LambdaOptions options, IAgentJournal journal,
-                                      ILogger<CapabilityService> logger)
+                                      LambdaOptions options, IAgentJournal journal, AgentTaskQuota agentQuota,
+                                      ILogger<CapabilityService> logger, IAgentProvider? agentProvider = null)
     : ICapabilityService
 {
     private const string Missing = "This lambda does not exist (or has been deleted).";
@@ -75,8 +76,13 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
             ? await Offload.Run(() => CapabilityUse.UsedBy(catalog.Installed, LambdaSource.Compiled(files)), cancellation)
             : version != null ? versions.GetFacts(lambda.Id, version).Capabilities : null;
 
+        var agentStandingQuota = catalog.Find(CapabilityIds.Agent) != null
+            ? await agentQuota.StatusAsync(lambda.Id, lambda.Tier, lambda.AgentQueriesPerDay, cancellation)
+            : null;
+
         return [.. catalog.Installed.Select(c => Stand(c, lambda.Tier, decided.GetValueOrDefault(c.Id), kept.GetValueOrDefault(c.Id)?.Enabled,
-                                                       kept.GetValueOrDefault(c.Id), used?.Contains(c.Id)))
+                                                       kept.GetValueOrDefault(c.Id), used?.Contains(c.Id),
+                                                       quota: c.Id == CapabilityIds.Agent ? agentStandingQuota : null))
                                     .OfType<CapabilityStanding>()];
     }
 
@@ -99,8 +105,13 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
 
         var used = versions.GetFacts(lambda.Id, version).Capabilities;
 
+        var agentStandingQuota = catalog.Find(CapabilityIds.Agent) != null
+            ? await agentQuota.StatusAsync(lambda.Id, lambda.Tier, lambda.AgentQueriesPerDay, cancellation)
+            : null;
+
         return [.. catalog.Installed.Select(c => Stand(c, lambda.Tier, decided.GetValueOrDefault(c.Id), on.TryGetValue(c.Id, out var switched) ? switched : null,
-                                                       null, version != null ? used.Contains(c.Id) : null))
+                                                       null, version != null ? used.Contains(c.Id) : null,
+                                                       quota: c.Id == CapabilityIds.Agent ? agentStandingQuota : null))
                                     .OfType<CapabilityStanding>()];
     }
 
@@ -269,21 +280,22 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
     /// </summary>
     private async ValueTask<CapabilityStanding> StandingAsync(string privateKey, ICapability capability, CancellationToken cancellation)
     {
-        LambdaTier tier;
+        LambdaEntity lambda;
 
         CapabilityGrantEntity? decided;
 
         await using (var database = await databases.CreateDbContextAsync(cancellation))
         {
-            var lambda = await LambdaGuard.RequireAsync(database, privateKey, cancellation);
-
-            tier = lambda.Tier;
+            lambda = await LambdaGuard.RequireAsync(database, privateKey, cancellation);
             decided = await DecidedAsync(database, lambda.Id, capability.Id, cancellation);
         }
 
         var kept = capability is IStatefulCapability ? await data.GetAsync(privateKey, capability.Id, cancellation) : null;
+        var standingQuota = capability.Id == CapabilityIds.Agent
+            ? await agentQuota.StatusAsync(lambda.Id, lambda.Tier, lambda.AgentQueriesPerDay, cancellation)
+            : null;
 
-        return Stand(capability, tier, decided, kept?.Enabled, kept, null, always: true)!;
+        return Stand(capability, lambda.Tier, decided, kept?.Enabled, kept, null, always: true, quota: standingQuota)!;
     }
 
     /// <summary>
@@ -297,7 +309,7 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
     /// </remarks>
     /// <param name="always">Whether to describe it even then</param>
     private CapabilityStanding? Stand(ICapability capability, LambdaTier tier, CapabilityGrantEntity? decided, bool? switched, DataStoreInfo? kept,
-                                      bool? uses, bool always = false)
+                                      bool? uses, bool always = false, CapabilityQuota? quota = null)
     {
         var status = decided?.Status;
 
@@ -322,9 +334,10 @@ public sealed class CapabilityService(IDbContextFactory<LambdaDbContext> databas
             };
 
         IReadOnlyList<LambdaTier> elsewhere = state == CapabilityState.Unavailable ? rules.OfferedIn(capability.Id, tier) : [];
+        var disclosure = capability.Id == CapabilityIds.Agent ? agentProvider?.Capabilities.Disclosure : null;
 
         return new CapabilityStanding(capability.Id, capability.Info, state, rule, stateful, stateful ? on : null, kept, status, decided?.Changed, decided?.Purpose,
-                                      decided?.Note, elsewhere, uses);
+                                      decided?.Note, elsewhere, uses, quota, disclosure);
     }
 
     /// <summary>

@@ -11,5 +11,7 @@ public sealed record TierLimitsModel(
     [Summary("How many days of its analytics its owner is shown, of the year that is kept")]
     int AnalyticsDays,
     [Summary("What the tier is called on the installation's pages, shown as written in every language, up to 24 characters; absent or empty for its own name, which the pages translate")]
-    string? Label = null
+    string? Label = null,
+    [Summary("Daily query allowance per lambda for the built-in `agent` capability (`0` = disallowed, absent or null = unlimited)")]
+    int? AgentQueriesPerDay = null
 );

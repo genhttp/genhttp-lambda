@@ -1042,18 +1042,40 @@ whether they were peppered, so accounts made before still sign in.
 ### Capabilities
 
 What a lambda may use beyond its own code and resources is a capability: its
-database, its workspace, its secrets, connecting to other servers - the four
-the platform brings - or a system of the organization that runs the
+database, its workspace, its secrets, connecting to other servers, and
+conditionally executing AI agent tasks (`agent`, installed automatically when
+the configured `IAgentProvider` exposes `Tasks != null`) - the built-ins the
+platform brings - or a system of the organization that runs the
 installation, which its host adds (`.Capability(X.Create(...))` on
 `LambdaPlatform.Create()`, see [Adding a capability](#adding-a-capability)). A
 capability describes itself (`ICapability` in `GenHTTP.Lambda.Api`): what it is
 called and what it allows in each tier by default (`Info`), what a lambda is
 compiled with to use it (`Compilation`: assemblies, namespaces, and the member
-it is reached by with its contract, such as `Database`), what an exported
+it is reached by with its contract, such as `Database` or `Agent`), what an exported
 project carries for it (`Export`), what agents are told (`Guide`), and what a
 lambda is handed (`Bind`). One that keeps data for each lambda
 (`IStatefulCapability`) is switched on before it is used, copied into a
-feature and deleted when it is switched off.
+feature and deleted when it is switched off. Stateless built-ins such as
+`connectivity` and `agent` are active immediately once granted.
+
+- **Built-in `agent` capability (`ILambdaAgent` / `Agent`).** Installed
+  automatically when `IAgentProvider.Tasks != null` (independent of live runner
+  reachability at startup). Default tier rules: Community and custom hosts
+  default to `Sandbox = Ask`, `Production = Allow`, `System = Deny`,
+  `Demo = Deny`; Cloud (`Hosts/Cloud`) overrides via
+  `LambdaOptions.CapabilityDefaults` to `Production = Ask`,
+  `Sandbox = Deny`, `System = Deny`, `Demo = Deny`. Exposed as `Agent` with
+  namespace `GenHTTP.Lambda.Capabilities.Agent` auto-imported only when
+  granted (`LAMBDA0004` when withheld), async-only (`AskAsync`, `AskAsync<T>`,
+  `RunAsync`, `RunAsync<T>`), with `ISeverable` lifecycle, call-time grant and
+  block verification (fail-closed to `AgentResultStatus.Unavailable`),
+  multi-host-safe DB-persisted UTC daily quotas (`agent_task_usage`) and
+  per-lambda concurrency cap (`agent_task_slots`, default 1 active task per
+  lambda; feature previews share their parent lambda's grant, quota, and
+  concurrency cap). Standalone exports include `Platform/Capabilities/LocalAgent.cs`
+  returning `AgentResultStatus.Unavailable` with local wiring guidance. End-user
+  task prompts, system prompts, attachments, and outputs are never logged and
+  never written to `agent_runs`.
 
 - **Granted by the operator or the tier.** Each tier has a rule per
   capability - `Allow`, `Ask` (its owner may ask the operator) or `Deny` - kept
@@ -3788,7 +3810,7 @@ other's content, and a host that leaves it out has no endpoint.
 | Tools | What the panel does with them |
 |---|---|
 | `list_lambdas`, `read_lambda`, `read_version` | **All lambdas** and a lambda's page: a page of twenty with the panel's filters; one lambda summed up as its page sums it up; a version's files, one file's text at a time |
-| `deploy_lambda`, `undeploy_lambda`, `change_tier`, `change_domain`, `change_data_limit`, `block_lambda`, `unblock_lambda`, `delete_lambda` | a lambda's **Manage** card |
+| `deploy_lambda`, `undeploy_lambda`, `change_tier`, `change_domain`, `change_data_limit`, `change_agent_limit`, `block_lambda`, `unblock_lambda`, `delete_lambda` | a lambda's **Manage** card |
 | `list_capabilities`, `change_capability_rules`, `list_capability_requests`, `decide_capability` | **Capabilities**, **Requests** and a lambda's capabilities |
 | `read_overview`, `read_storage` (`measure`) | **Dashboard**, **Statistics**, **Storage** |
 | `list_address_blocks`, `remove_address_block` | **Blocked addresses** |
@@ -3974,6 +3996,7 @@ in another.
 | Build               | 32 MB    | 128 MB     | 128 MB   | a version: its code - the C#, and everything kept with it - and its resources, together |
 | Data                | 512 MB   | 4 GB       | 4 GB     | what a lambda keeps: its database and its workspace, together |
 | Analytics shown     | 7 days   | 365 days   | 365 days | how far back the owner sees what was counted of their visitors; a year is kept of every lambda, so at most 365 |
+| Agent queries / day | 25       | 500        | unlimited | UTC daily query allowance per lambda for the built-in `agent` capability (`0` = disallowed, empty = unlimited; overridable per lambda via `PUT /admin/lambdas/{publicKey}/agent-limit`) |
 | Offline after       | 720 h    | never      | never    | without visits or edits; the sandbox only |
 | Removed after       | 2160 h   | never      | never    | without visits or edits; the sandbox only |
 
@@ -4086,6 +4109,18 @@ to the next run asked for; a run under way goes on as it was asked for.
   its steps, and the same for a run on a value behind the password. Empty is
   what the agent gives a run (Claude Code: ten minutes and sixty steps), zero
   is none; a run behind the password has none until the operator sets some.
+- **App tasks (`agent` capability)**, where the integration exposes
+  `IAgentProvider.Tasks != null`: optional default provider options
+  (`taskOptions`; empty uses the integration default, Sonnet at medium effort on
+  Claude Code) and maximum task timeout in seconds / maximum turns
+  (`taskLimits`), plus aggregate app-task usage counts (`GET /admin/agent/usage`,
+  `tasks`: queries, completed, failed, aggregate seconds, active lambdas - never
+  prompts or lambda names). Tasks run on the runner (`POST /task`,
+  `DELETE /task/:id`) in isolated offline throwaway containers (no platform MCP,
+  no editor key, no `X-Lambda-Agent`, no bash/FS, no web search or fetch
+  regardless of `AGENT_WEB`/`AGENT_SEARCH`), sharing `AGENT_CONCURRENCY` in an
+  isolated lower-priority bounded queue so heavy app traffic cannot starve
+  interactive builds.
 - **How it was used**: whether it answers and this installation's runs now;
   the last thirty days (runs and time by each value, never what they were
   about); and its newest runs, with their files, what they spent where the

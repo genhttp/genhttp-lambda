@@ -40,7 +40,7 @@ namespace GenHTTP.Lambda.Integrations.ClaudeCode.Provider;
 /// and the credential.
 /// </para>
 /// </remarks>
-internal sealed class ClaudeCodeAgent : IAgentProvider
+internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
 {
 
     /// <summary>
@@ -229,6 +229,54 @@ internal sealed class ClaudeCodeAgent : IAgentProvider
         }
 
         return health;
+    }
+
+    /// <summary>Default attachment policy for app tasks before health is first received.</summary>
+    private static readonly AgentAttachmentPolicy DefaultTaskAttachments = new(
+        [
+            "image/png", "image/jpeg", "image/gif", "image/webp", "text/*", "application/json", "application/pdf",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "application/vnd.oasis.opendocument.text",
+            "application/vnd.oasis.opendocument.spreadsheet",
+            "application/vnd.oasis.opendocument.presentation"
+        ],
+        10 * 1024 * 1024,
+        5);
+
+    /// <summary>
+    /// Always exposed when configured: support for app tasks is a property of
+    /// the integration rather than transient runner reachability at startup.
+    /// </summary>
+    public IAgentTaskProvider? Tasks => this;
+
+    public AgentTaskCapabilities TaskCapabilities
+    {
+        get
+        {
+            var health = Health();
+
+            var options = RunnerCatalog.Options(health.Models?.Keys.ToList(), health.Efforts, health.Labels);
+            var modelOpt = options.FirstOrDefault(o => o.Name == RunnerCatalog.Model);
+            var effortOpt = options.FirstOrDefault(o => o.Name == RunnerCatalog.Effort);
+
+            var defaultModel = health.TaskDefaultModel
+                ?? (modelOpt?.Value("sonnet") != null ? "sonnet" : modelOpt?.Default ?? "sonnet");
+            var defaultEffort = health.TaskDefaultEffort
+                ?? (effortOpt?.Value("medium") != null ? "medium" : effortOpt?.Default ?? "medium");
+
+            return new AgentTaskCapabilities(
+                health.TaskAttachments ?? DefaultTaskAttachments,
+                health.TaskReturnsFiles,
+                health.TaskStructuredOutput,
+                new AgentLimitSupport(true, true, new AgentLimits(TimeSpan.FromSeconds(health.TaskTimeout ?? 120), health.TaskMaxTurns ?? 10)),
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    [RunnerCatalog.Model] = defaultModel,
+                    [RunnerCatalog.Effort] = defaultEffort
+                });
+        }
     }
 
     public async ValueTask<AgentLoad> LoadAsync(CancellationToken cancellation = default)
@@ -535,6 +583,191 @@ internal sealed class ClaudeCodeAgent : IAgentProvider
         catch (HttpRequestException)
         {
             throw new AgentRefusedException(AgentRefusal.Unavailable, "The agent is not answering.");
+        }
+    }
+
+    #endregion
+
+    #region App Tasks
+
+    public async IAsyncEnumerable<AgentTaskEvent> ExecuteTaskAsync(AgentTaskRequest request, [EnumeratorCancellation] CancellationToken cancellation = default)
+    {
+        request.Options.TryGetValue(RunnerCatalog.Model, out var model);
+        request.Options.TryGetValue(RunnerCatalog.Effort, out var effort);
+
+        var body = new JsonObject
+        {
+            ["id"] = request.Id,
+            ["prompt"] = request.Prompt,
+            ["systemPrompt"] = request.SystemPrompt,
+            ["outputSchema"] = request.OutputSchema,
+            ["model"] = string.IsNullOrWhiteSpace(model) ? null : model,
+            ["effort"] = string.IsNullOrWhiteSpace(effort) ? null : effort,
+            ["timeout"] = request.Limits.Time is { } time ? Math.Max(1, (int)Math.Ceiling(time.TotalSeconds)) : null,
+            ["maxTurns"] = request.Limits.Steps is { } steps and > 0 ? steps : null,
+            ["scope"] = request.Scope
+        };
+
+        if (request.Attachments.Count > 0)
+        {
+            body["attachments"] = new JsonArray([.. request.Attachments.Select(a => (JsonNode)new JsonObject
+            {
+                ["name"] = a.Name,
+                ["mediaType"] = a.MediaType,
+                ["content"] = Convert.ToBase64String(a.Content.Span)
+            })]);
+        }
+
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "task")
+        {
+            Content = JsonContent.Create(body, options: Sent)
+        };
+
+        HttpResponseMessage? response = null;
+        AgentTaskCompleted? immediateFailure = null;
+        var cancelled = false;
+
+        try
+        {
+            response = await _streams.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellation);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            cancelled = true;
+            immediateFailure = new AgentTaskCompleted(DateTimeOffset.UtcNow, AgentTaskOutcome.Cancelled, [], "The task was cancelled.");
+        }
+        catch (HttpRequestException)
+        {
+            _logger.LogWarning("Failed to reach the agent runner for task {Task}", request.Id);
+            immediateFailure = new AgentTaskCompleted(DateTimeOffset.UtcNow, AgentTaskOutcome.Unavailable, [], "The agent service is temporarily unavailable.");
+        }
+        catch (TaskCanceledException)
+        {
+            immediateFailure = new AgentTaskCompleted(DateTimeOffset.UtcNow, AgentTaskOutcome.Unavailable, [], "The agent service did not respond in time.");
+        }
+
+        if (cancelled)
+        {
+            await CancelTaskQuietlyAsync(request.Id);
+        }
+
+        if (immediateFailure != null || response == null)
+        {
+            yield return immediateFailure ?? new AgentTaskCompleted(DateTimeOffset.UtcNow, AgentTaskOutcome.Unavailable, [], "The agent service is temporarily unavailable.");
+            yield break;
+        }
+
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await ReadNodeAsync(response, CancellationToken.None);
+                var errorText = errorBody?["error"] is JsonValue err && err.TryGetValue<string>(out var msg) ? msg : null;
+
+                var outcome = response.StatusCode switch
+                {
+                    HttpStatusCode.ServiceUnavailable or HttpStatusCode.TooManyRequests or HttpStatusCode.Conflict => AgentTaskOutcome.Busy,
+                    HttpStatusCode.BadRequest => AgentTaskOutcome.Failed,
+                    _ => AgentTaskOutcome.Unavailable
+                };
+
+                var sanitized = outcome switch
+                {
+                    AgentTaskOutcome.Busy => "The agent runner is currently busy. Try again shortly.",
+                    AgentTaskOutcome.Failed => errorText ?? "The task request was rejected.",
+                    _ => "The agent service is temporarily unavailable."
+                };
+
+                yield return new AgentTaskCompleted(DateTimeOffset.UtcNow, outcome, [], sanitized);
+                yield break;
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellation);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+
+            var completed = false;
+
+            while (true)
+            {
+                string? line = null;
+                AgentTaskCompleted? readFailure = null;
+                var readCancelled = false;
+
+                try
+                {
+                    line = await reader.ReadLineAsync(cancellation);
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                {
+                    readCancelled = true;
+                    readFailure = new AgentTaskCompleted(DateTimeOffset.UtcNow, AgentTaskOutcome.Cancelled, [], "The task was cancelled.");
+                }
+                catch (IOException)
+                {
+                    readFailure = new AgentTaskCompleted(DateTimeOffset.UtcNow, AgentTaskOutcome.Unavailable, [], "Lost connection to the agent service.");
+                }
+
+                if (readCancelled)
+                {
+                    await CancelTaskQuietlyAsync(request.Id);
+                }
+
+                if (readFailure != null)
+                {
+                    yield return readFailure;
+                    yield break;
+                }
+
+                if (line == null)
+                {
+                    break;
+                }
+
+                if (line.Length == 0)
+                {
+                    continue;
+                }
+
+                JsonNode? parsed;
+
+                try
+                {
+                    parsed = JsonNode.Parse(line);
+                }
+                catch (JsonException)
+                {
+                    continue;
+                }
+
+                if (RunnerTaskEvents.Of(parsed) is { } happened)
+                {
+                    yield return happened;
+
+                    if (happened is AgentTaskCompleted)
+                    {
+                        completed = true;
+                        yield break;
+                    }
+                }
+            }
+
+            if (!completed)
+            {
+                yield return new AgentTaskCompleted(DateTimeOffset.UtcNow, AgentTaskOutcome.Unavailable, [], "The agent stream ended before producing a result.");
+            }
+        }
+    }
+
+    private async ValueTask CancelTaskQuietlyAsync(string taskId)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            using var _ = await _calls.DeleteAsync($"task/{Uri.EscapeDataString(taskId)}", timeout.Token);
+        }
+        catch (Exception)
+        {
+            // best effort alongside closing the HTTP stream
         }
     }
 

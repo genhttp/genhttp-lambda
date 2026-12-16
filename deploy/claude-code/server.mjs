@@ -24,6 +24,19 @@ import { Lane } from './lanes.mjs';
 import { createStreamState } from './stream.mjs';
 import { settleRun } from './settle.mjs';
 import { killContainer, runContainer } from './docker.mjs';
+import {
+  DEFAULT_TASK_MAX_TURNS,
+  DEFAULT_TASK_TIMEOUT_SECONDS,
+  LONGEST_TASK_BODY,
+  LONGEST_TASK_QUEUE,
+  createTaskStreamState,
+  runTaskContainer,
+  settleTask,
+  taskAttachmentsOf,
+  taskDefaultsOf,
+  taskEffortOf,
+  taskModelOf
+} from './tasks.mjs';
 
 /**
  * The conversation a change was sent with, as the brief takes it: turns with
@@ -156,6 +169,7 @@ export function createRunner(config, options = {}) {
   const retentionMs = options.retentionMs ?? 60 * 60 * 1000;
 
   const jobs = new Map();
+  const tasks = new Map();
 
   /*
    * The newest job of each lambda, by the tag the server files it under.
@@ -333,8 +347,28 @@ export function createRunner(config, options = {}) {
     settleRun(job, { ...snapshot, code, killed, expired });
   }
 
-  /** Runs a job that has its place in the lane, and gives the place back. */
+  /** Runs a job or app task that has its place in the lane, and gives the place back. */
   async function work(lane, job) {
+    if (job.kind === 'task') {
+      let settled = null;
+
+      try {
+        if (job.state === 'queued') {
+          settled = await runTask(job);
+        }
+      } finally {
+        lane.done(job);
+        tasks.delete(job.id);
+      }
+
+      if (settled) {
+        emitTask(job, 'completed', settled);
+      }
+
+      setImmediate(() => pump(lane));
+      return;
+    }
+
     if (job.state === 'queued') {
       try {
         await run(job);
@@ -351,6 +385,127 @@ export function createRunner(config, options = {}) {
     lane.done(job);
 
     setImmediate(() => pump(lane));
+  }
+
+  /** Executes an isolated app task without logging or retaining end-user content. */
+  async function runTask(task) {
+    task.state = 'running';
+    task.started = Date.now();
+
+    emitTask(task, 'started');
+
+    const stream = createTaskStreamState(config, task, {
+      onEmit: (type, fields) => emitTask(task, type, fields),
+      onRefused: () => { if (task.box) killContainer(task.box, spawnFn); }
+    });
+
+    let settled;
+
+    try {
+      const { code, killed, expired, spawnError } = await runTaskContainer(config, task, { stream, spawnFn });
+      const snapshot = stream.snapshot();
+
+      if (spawnError && !snapshot.failure) {
+        snapshot.failure = 'Failed to start task container.';
+      }
+
+      settled = settleTask(task, { ...snapshot, code, killed, expired });
+    } catch {
+      settled = { outcome: 'failed', elements: [], detail: 'The agent task failed unexpectedly.' };
+    }
+
+    task.state = settled.outcome === 'cancelled' ? 'cancelled' : settled.outcome === 'completed' ? 'done' : 'failed';
+    task.finished = Date.now();
+
+    const durationMs = Math.max(0, task.finished - (task.started ?? task.created));
+    const { name: modelName } = taskModelOf(config, task);
+
+    // Privacy invariant: never log prompts, system prompts, attachments, or outputs.
+    log(JSON.stringify({
+      at: new Date().toISOString(),
+      id: task.id.slice(0, 8),
+      host: config.shared ? task.host.name : undefined,
+      kind: 'task',
+      scope: task.scope,
+      model: modelName,
+      effort: taskEffortOf(config, task),
+      outcome: settled.outcome,
+      durationMs,
+      attachments: task.attachments.length,
+      elements: settled.elements.length
+    }));
+
+    return settled;
+  }
+
+  function emitTask(task, type, fields = {}) {
+    const happened = { at: new Date().toISOString(), type, ...fields };
+
+    for (const listener of [...task.listeners]) listener(happened);
+  }
+
+  function enqueueTask(order) {
+    const id = typeof order.id === 'string' && /^[a-zA-Z0-9_-]{8,64}$/.test(order.id) && !tasks.has(order.id)
+      ? order.id
+      : randomUUID();
+
+    const task = {
+      id,
+      kind: 'task',
+      host: order.host,
+      scope: order.scope,
+      prompt: order.prompt,
+      systemPrompt: order.systemPrompt,
+      attachments: order.attachments,
+      outputSchema: order.outputSchema,
+      model: order.model,
+      effort: order.effort,
+      timeout: order.timeout,
+      maxTurns: order.maxTurns,
+      state: 'queued',
+      cancelled: false,
+      closed: false,
+      box: null,
+      created: Date.now(),
+      started: null,
+      finished: null,
+      listeners: new Set()
+    };
+
+    tasks.set(id, task);
+    lanes.quick.addTask(task);
+
+    setImmediate(() => pump(lanes.quick));
+
+    return task;
+  }
+
+  function cancelTask(task) {
+    if (task.state === 'queued') {
+      lanes.quick.removeTask(task);
+      tasks.delete(task.id);
+
+      task.state = 'cancelled';
+      task.cancelled = true;
+      task.finished = Date.now();
+
+      emitTask(task, 'completed', { outcome: 'cancelled', elements: [], detail: 'The task was cancelled.' });
+      return;
+    }
+
+    if (task.state === 'running' && !task.cancelled) {
+      task.cancelled = true;
+
+      const kill = () => {
+        if (task.closed || !task.box) return;
+
+        killContainer(task.box, spawnFn);
+
+        setTimeout(kill, 2000).unref?.();
+      };
+
+      kill();
+    }
   }
 
   /** Starts whatever the lane has room for. */
@@ -516,6 +671,17 @@ export function createRunner(config, options = {}) {
       asks: true,
       quick: { running: lanes.quick.runningOf(host), queued: lanes.quick.waitingOf(host) },
       long: { running: lanes.long.runningOf(host), queued: lanes.long.waitingOf(host) },
+      tasks: {
+        running: lanes.quick.runningTasksOf(host),
+        queued: lanes.quick.waitingTasksOf(host),
+        defaultModel: taskDefaultsOf(config).model,
+        defaultEffort: taskDefaultsOf(config).effort,
+        timeout: DEFAULT_TASK_TIMEOUT_SECONDS,
+        maxTurns: DEFAULT_TASK_MAX_TURNS,
+        attachments: ATTACHMENTS,
+        returnsFiles: true,
+        structuredOutput: true
+      },
       concurrency: config.concurrency,
       installations: config.shared ? config.hosts.hosts.length : undefined
     };
@@ -524,6 +690,7 @@ export function createRunner(config, options = {}) {
   return {
     config,
     jobs,
+    tasks,
     latest,
     lanes,
     lambdaTag,
@@ -532,6 +699,8 @@ export function createRunner(config, options = {}) {
     follow,
     enqueue,
     cancel,
+    enqueueTask,
+    cancelTask,
     progress,
     healthFor,
     emit,
@@ -753,6 +922,150 @@ export function createRunnerServer(runner, options = {}) {
       runner.cancel(job);
 
       return send(res, 200, runner.progress(job));
+    }
+
+    if (req.method === 'POST' && url.pathname === '/task') {
+      const body = await readBody(req, LONGEST_TASK_BODY);
+
+      if (res.writableEnded || res.destroyed) return;
+
+      if (!body || typeof body !== 'object') {
+        return send(res, 400, { error: 'Invalid or oversized task payload.' });
+      }
+
+      const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+
+      if (!prompt || prompt.length > 100_000) {
+        return send(res, 400, { error: 'Task prompt is required and must be at most 100000 characters.' });
+      }
+
+      const systemPrompt = typeof body.systemPrompt === 'string' && body.systemPrompt.trim() ? body.systemPrompt.trim() : null;
+
+      if (systemPrompt && systemPrompt.length > 32_000) {
+        return send(res, 400, { error: 'System prompt must be at most 32000 characters.' });
+      }
+
+      const outputSchema = typeof body.outputSchema === 'string' && body.outputSchema.trim() ? body.outputSchema.trim() : null;
+
+      if (outputSchema) {
+        if (outputSchema.length > 32_000) return send(res, 400, { error: 'Output schema is too large.' });
+        try { JSON.parse(outputSchema); } catch { return send(res, 400, { error: 'Output schema must be valid JSON.' }); }
+      }
+
+      const attachments = taskAttachmentsOf(body.attachments);
+
+      if (attachments === null) {
+        return send(res, 400, { error: 'Invalid or oversized task attachments.' });
+      }
+
+      const model = typeof body.model === 'string' ? body.model.trim() : '';
+
+      if (model && !Object.hasOwn(config.models, model)) {
+        return send(res, 400, { error: 'There is no such model here.' });
+      }
+
+      const effort = typeof body.effort === 'string' ? body.effort.trim() : '';
+
+      if (effort && !config.efforts.includes(effort)) {
+        return send(res, 400, { error: 'There is no such effort here.' });
+      }
+
+      if (lanes.quick.waitingTasksOf(host) >= LONGEST_TASK_QUEUE) {
+        return send(res, 503, { error: 'Too many app tasks waiting. Try again shortly.' });
+      }
+
+      const scope = typeof body.scope === 'string' && body.scope.trim() ? clip(body.scope.trim(), 64) : 'default';
+
+      const task = runner.enqueueTask({
+        id: typeof body.id === 'string' ? body.id : undefined,
+        host,
+        scope,
+        prompt,
+        systemPrompt,
+        attachments,
+        outputSchema,
+        model: model || undefined,
+        effort: effort || undefined,
+        timeout: Number.isInteger(body.timeout) && body.timeout > 0 ? body.timeout : undefined,
+        maxTurns: Number.isInteger(body.maxTurns) && body.maxTurns > 0 ? body.maxTurns : undefined
+      });
+
+      res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
+
+      let over = false;
+      let alive = null;
+
+      const cleanup = () => {
+        if (over) return;
+        over = true;
+
+        if (alive !== null) {
+          clearInterval(alive);
+          alive = null;
+        }
+
+        task.listeners.delete(write);
+      };
+
+      const write = happened => {
+        if (over || res.writableEnded || res.destroyed) {
+          cleanup();
+          return;
+        }
+
+        res.write(`${JSON.stringify(happened)}\n`);
+
+        if (happened.type === 'completed') {
+          cleanup();
+          res.end();
+        }
+      };
+
+      // Disconnecting the stream cancels the queued or running task promptly
+      // and frees its concurrency slot.
+      const abort = () => {
+        const wasOver = over;
+        cleanup();
+        if (!wasOver && (task.state === 'queued' || task.state === 'running')) {
+          runner.cancelTask(task);
+        }
+      };
+
+      res.on('error', abort);
+      res.on('close', abort);
+
+      task.listeners.add(write);
+
+      write({ at: new Date().toISOString(), type: 'queued', position: Math.max(1, lanes.quick.taskPlaceOf(task)) });
+
+      if (over) return;
+
+      alive = setInterval(() => {
+        if (over || res.writableEnded || res.destroyed) {
+          cleanup();
+          return;
+        }
+
+        res.write('\n');
+      }, keepaliveMs);
+
+      alive.unref?.();
+
+      return;
+    }
+
+    const taskMatch = /^\/task\/([a-zA-Z0-9_-]{8,64})$/.exec(url.pathname);
+
+    if (taskMatch && req.method === 'DELETE') {
+      const foundTask = runner.tasks.get(taskMatch[1]);
+
+      if (!foundTask || foundTask.host !== host) {
+        return send(res, 404, { error: 'No such task.' });
+      }
+
+      runner.cancelTask(foundTask);
+
+      return send(res, 200, { ok: true, id: foundTask.id });
     }
 
     return send(res, 404, { error: 'No such thing.' });

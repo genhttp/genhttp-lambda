@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 
+using GenHTTP.Lambda.Api.Agents;
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Api.Databases;
 using GenHTTP.Lambda.Api.Files;
@@ -56,10 +57,17 @@ public sealed partial class CapabilityRegistry : ICapabilityCatalog
     #region Initialization
 
     public CapabilityRegistry(DatabaseCapability database, WorkspaceCapability workspace, SecretsCapability secrets, ConnectivityCapability connectivity,
-                              CapabilityHosting hosting, LambdaOptions options, ILoggerFactory loggers, IDatabaseProvider databases, IFileProvider files,
-                              ISecretProvider secretKeeper, PlatformCapabilityLimits limits)
+                              AgentCapability agent, CapabilityHosting hosting, LambdaOptions options, ILoggerFactory loggers, IDatabaseProvider databases,
+                              IFileProvider files, ISecretProvider secretKeeper, PlatformCapabilityLimits limits, IAgentProvider? agentProvider = null)
     {
         var all = new List<ICapability> { database, workspace, secrets, connectivity };
+
+        // Installed conditionally when the configured agent integration supports app tasks,
+        // independent of transient runner reachability at startup.
+        if (agentProvider?.Tasks != null)
+        {
+            all.Add(agent);
+        }
 
         var context = new CapabilityContext(options.DataDirectory, loggers, hosting.Services ?? NoServices.Instance, databases, files, secretKeeper, limits);
 

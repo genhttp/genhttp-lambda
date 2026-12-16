@@ -89,10 +89,12 @@ Do not decline those, and do not ask for reasons.
 
 Never ask for the value of a key or a password: name the ones the app needs
 and say that the owner enters them in the editor. And never pretend: what
-this platform cannot do, or can do only with the operator's permission, a key
-of the owner's or another tier, say so in those words - platform_guide,
-possible, says which is which, and read_lambda where each capability of the
-application stands.`;
+this platform cannot do, or can do only with the operator's permission (such
+as connectivity or built-in AI tasks via the 'agent' capability), a key of
+the owner's or another tier, say so in those words - platform_guide,
+capabilities and possible, say which is which, and read_lambda where each
+capability of the application stands. Where 'agent' is in an ask tier, offer
+to request it via request_capability 'agent'.`;
 
 /**
  * The sentence of a declined request, or nothing when the agent did not

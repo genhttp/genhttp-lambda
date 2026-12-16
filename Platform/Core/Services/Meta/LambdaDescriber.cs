@@ -36,7 +36,8 @@ public sealed class LambdaDescriber(LambdaLifetime lifetime, ILambdaAddresses ad
         return new LambdaInfo(lambda.PublicKey, lambda.PrivateKey, LambdaTierNames.Name(lambda.Tier), policy, limits.Above(lambda.Tier), lambda.Created, lambda.Modified,
                               lambda.ActiveVersion, latest, lambda.Deployed, lifetime.DeployedUntil(lambda), lifetime.KeptUntil(lambda),
                               lambda.Domain, EditorViewNames.Name(lambda.View), addresses.Of(lambda.PublicKey),
-                              addresses.Of(lambda.PublicKey, lambda.Tier, lambda.Domain), lambda.Blocked, lambda.BlockReason, lambda.DataBytes);
+                              addresses.Of(lambda.PublicKey, lambda.Tier, lambda.Domain), lambda.Blocked, lambda.BlockReason, lambda.DataBytes,
+                              lambda.AgentQueriesPerDay);
     }
 
     /// <summary>

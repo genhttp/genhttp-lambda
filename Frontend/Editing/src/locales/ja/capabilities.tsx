@@ -27,6 +27,13 @@ export const capabilities: EditorMessages['capabilities'] = {
       simpleSummary: '天気や決済など、インターネット上の他のサービスからアプリがデータを取得できるようにします。',
       requestHint: 'どのサービスに、何のために接続するか。',
     },
+    agent: {
+      name: 'エージェント',
+      summary: 'サーバー側のコードからAIエージェントのタスクを実行し、テキストや構造化JSON、ファイルを生成します。',
+      simpleName: 'AIアシスタント',
+      simpleSummary: 'アプリでAIを使って要約や分類、文章の下書き、ファイルの作成ができます。',
+      requestHint: 'アプリがAIで行う作業と、誰が使うのか。',
+    },
   },
 
   states: {
@@ -99,6 +106,17 @@ export const capabilities: EditorMessages['capabilities'] = {
     notCovered:
       'ブラウザー側のリクエストは制限されません。フロントエンドから公開APIを直接呼び出せますし、受信リクエスト、Webhook、WebSocketは常に使えます。公開APIがブラウザーからの利用を許可している場合は、ブラウザーを使うことをおすすめします。',
   },
+  quota: {
+    today: '今日のクエリ数',
+    unlimited: (used) => `今日は${used}件のクエリを使用済み（1日の上限なし）`,
+    disallowed: '1日の許可クエリ数は0件',
+    resets: '毎日00:00 UTCにリセットされます。',
+  },
+  disclosure: {
+    title: 'AIプロバイダーとデータの取り扱い',
+    poweredBy: (agent) => `${agent}を利用しています。`,
+    poweredByVendor: (agent, vendor) => `${agent}（${vendor}）を利用しています。`,
+  },
 
   refused: 'このコードにはまず機能が必要です',
   refusedText: 'このlambdaがまだ使えないものを使っています。「機能」で運営者に依頼してください。',
@@ -134,5 +152,11 @@ export const capabilities: EditorMessages['capabilities'] = {
     refused: '変更には先に許可が必要です',
     refusedText: 'アプリがまだ使えないものを使っています。まず運営者に依頼してください。',
     openCapabilities: 'アプリでできることを見る',
+    quotaUsed: (used, limit) => `今日は${used}/${limit}回使用`,
+    quotaUnlimited: (used) => `今日は${used}回使用`,
+    quotaDisallowed: '1日の上限は0回',
+    quotaResets: '00:00 UTCにリセット',
+    disclosure: (agent) => `${agent}を利用`,
+    disclosureVendor: (agent, vendor) => `${agent}（${vendor}）を利用`,
   },
 };

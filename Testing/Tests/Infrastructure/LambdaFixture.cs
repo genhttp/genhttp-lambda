@@ -212,8 +212,9 @@ internal sealed class LambdaFixture : IAsyncDisposable
     public static Task<LambdaFixture> CreateCommunityAsync(Func<LambdaOptions, LambdaOptions>? configure = null,
                                                            IIntegrationBuilder<IDatabaseProvider>? database = null,
                                                            IIntegrationBuilder<IFileProvider>? files = null,
-                                                           IIntegrationBuilder<ISecretProvider>? secrets = null)
-        => CreateAsync(Edition.Community, configure, null, false, database, files, secrets, null, null, null);
+                                                           IIntegrationBuilder<ISecretProvider>? secrets = null,
+                                                           IIntegrationBuilder<IAgentProvider>? agent = null)
+        => CreateAsync(Edition.Community, configure, null, false, database, files, secrets, agent, null, null);
 
     private static async Task<LambdaFixture> CreateAsync(Edition edition, Func<LambdaOptions, LambdaOptions>? configure, ServerSettings? server,
                                                          bool compiled, IIntegrationBuilder<IDatabaseProvider>? database,

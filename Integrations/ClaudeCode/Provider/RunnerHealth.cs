@@ -36,7 +36,14 @@ internal sealed record RunnerHealth(
     int? MaxTurns = null,
     AgentAttachmentPolicy? Attachments = null,
     bool Files = false,
-    bool Asks = false)
+    bool Asks = false,
+    string? TaskDefaultModel = null,
+    string? TaskDefaultEffort = null,
+    int? TaskTimeout = null,
+    int? TaskMaxTurns = null,
+    AgentAttachmentPolicy? TaskAttachments = null,
+    bool TaskReturnsFiles = true,
+    bool TaskStructuredOutput = true)
 {
 
     public static readonly RunnerHealth Unreachable = new(false);
@@ -68,13 +75,9 @@ internal sealed record RunnerHealth(
             _ => Flag(body?["fetch"]) == true ? AgentWebScope.NamedSites : AgentWebScope.None
         };
 
-        AgentAttachmentPolicy? attachments = null;
-
-        if (body?["attachments"] is JsonObject taken && taken["types"] is JsonArray types && Number(taken["maxBytes"]) is { } bytes
-            && Number(taken["maxCount"]) is { } count)
-        {
-            attachments = new AgentAttachmentPolicy([.. types.OfType<JsonValue>().Select(t => t.ToString())], bytes, (int)count);
-        }
+        var attachments = PolicyOf(body?["attachments"]);
+        var tasks = body?["tasks"] as JsonObject;
+        var taskAttachments = PolicyOf(tasks?["attachments"]) ?? attachments;
 
         return new RunnerHealth(
             true,
@@ -86,8 +89,8 @@ internal sealed record RunnerHealth(
             Text(body?["provider"]?["host"]),
             efforts,
             Text(body?["cli"]),
-            Count(body?["quick"], "running") + Count(body?["long"], "running"),
-            Count(body?["quick"], "queued") + Count(body?["long"], "queued"),
+            Count(body?["quick"], "running") + Count(body?["long"], "running") + Count(tasks, "running"),
+            Count(body?["quick"], "queued") + Count(body?["long"], "queued") + Count(tasks, "queued"),
             web,
             Flag(body?["search"]) == true,
             Number(body?["concurrency"]) is { } concurrency and > 0 ? (int)concurrency : null,
@@ -96,7 +99,25 @@ internal sealed record RunnerHealth(
             Number(body?["maxTurns"]) is { } turns and > 0 ? (int)turns : null,
             attachments,
             Flag(body?["files"]) == true,
-            Flag(body?["asks"]) == true);
+            Flag(body?["asks"]) == true,
+            Text(tasks?["defaultModel"]),
+            Text(tasks?["defaultEffort"]),
+            Number(tasks?["timeout"]) is { } taskTimeout and > 0 ? (int)taskTimeout : null,
+            Number(tasks?["maxTurns"]) is { } taskTurns and > 0 ? (int)taskTurns : null,
+            taskAttachments,
+            Flag(tasks?["returnsFiles"]) ?? true,
+            Flag(tasks?["structuredOutput"]) ?? true);
+    }
+
+    private static AgentAttachmentPolicy? PolicyOf(JsonNode? node)
+    {
+        if (node is JsonObject taken && taken["types"] is JsonArray types && Number(taken["maxBytes"]) is { } bytes
+            && Number(taken["maxCount"]) is { } count)
+        {
+            return new AgentAttachmentPolicy([.. types.OfType<JsonValue>().Select(t => t.ToString())], bytes, (int)count);
+        }
+
+        return null;
     }
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

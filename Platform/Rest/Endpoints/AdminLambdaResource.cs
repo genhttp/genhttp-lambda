@@ -184,6 +184,28 @@ public sealed class AdminLambdaResource(IOperatorOverview overview, IOperatorLam
         return AdminLambdaDetail.Of(await details.ReadAsync(privateKey, request.Client.Address), addresses);
     }
 
+    [ResourceMethod(Method.Put, "lambdas/:publicKey/agent-limit")]
+    [Summary("Sets a per-lambda daily query allowance override for the built-in agent capability")]
+    [Remarks("""
+             Overrides how many queries per UTC day this lambda (and previews of its features) may run through the built-in
+             `agent` capability (`0` disallows queries, up to 1,000,000). Send `queriesPerDay: null` to inherit the tier's
+             allowance again. Demos are refused.
+             """)]
+    [Response(ResponseStatus.BadRequest, "Negative or above 1,000,000 queries per day.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.Forbidden, "The lambda is a demo.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.NotFound, "No lambda has this public key.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [return: Summary("The lambda afterwards")]
+    public async ValueTask<AdminLambdaDetail> ChangeAgentLimit([Summary("The public key of the lambda")] string publicKey, AgentLimitRequest body, IRequest request)
+    {
+        var privateKey = await lambdas.RequirePrivateKeyAsync(publicKey);
+
+        var changed = await hosting.ChangeAgentLimitAsync(privateKey, body.QueriesPerDay);
+
+        logger.AgentLimitChanged(changed.PublicKey, changed.AgentQueriesPerDay);
+
+        return AdminLambdaDetail.Of(await details.ReadAsync(privateKey, request.Client.Address), addresses);
+    }
+
     [ResourceMethod(Method.Post, "lambdas/:publicKey/deployment/start")]
     [Summary("Puts a version of a lambda online")]
     [Remarks("The newest, unless another is named - as its owner would, but for demos as well, and recorded as the operator's.")]

@@ -259,6 +259,10 @@ public static class OperationLog
     public static void SharedFileDeleted(this ILogger logger, SharedFile file)
         => logger.LogInformation("Deleted shared file {Name} bytes {Bytes} by operator", file.Name, file.Bytes);
 
+    public static void AgentLimitChanged(this ILogger logger, string lambda, int? queriesPerDay)
+        => logger.LogInformation("Changed agent query limit of lambda {Lambda} to {Limit} by operator", lambda,
+                                 queriesPerDay?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "tier");
+
     #endregion
 
 }

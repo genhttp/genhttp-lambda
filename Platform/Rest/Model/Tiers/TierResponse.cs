@@ -23,5 +23,7 @@ public sealed record TierResponse(
     [Summary("The tier an app in it would be moved to for more, which only the operator does; absent where there is none")]
     string? Above,
     [Summary("What the installation calls that tier; absent where it goes by its own name, or there is none")]
-    string? AboveLabel
+    string? AboveLabel,
+    [Summary("Daily query allowance per lambda for the built-in `agent` capability (`0` = disallowed, absent = unlimited)")]
+    int? AgentQueriesPerDay = null
 );

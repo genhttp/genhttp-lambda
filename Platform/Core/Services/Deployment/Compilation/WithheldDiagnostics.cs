@@ -3,6 +3,7 @@ using System.Reflection;
 
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Capabilities;
+using GenHTTP.Lambda.Services.Deployment.Model;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -33,9 +34,77 @@ internal static class WithheldDiagnostics
     /// The names of the types the assemblies of a capability export, read
     /// once per assembly: only where code did not compile.
     /// </summary>
-    private static readonly ConcurrentDictionary<string, IReadOnlySet<string>> Exported = [];
+    private static readonly ConcurrentDictionary<string, IReadOnlyList<(string Namespace, string Name)>> Exported = [];
 
     #region Functionality
+
+    /// <summary>
+    /// Refuses explicit <c>using</c> directives or qualified names targeting a
+    /// namespace of a withheld capability (such as <c>GenHTTP.Lambda.Capabilities.Agent</c>,
+    /// whose assembly is still referenced for <c>ILambdaResources</c>).
+    /// </summary>
+    internal static IReadOnlyList<CompilationDiagnostic> InspectNamespaces(SyntaxNode root, CapabilityGate gate)
+    {
+        if (gate.Withheld.Count == 0)
+        {
+            return [];
+        }
+
+        var granted = gate.Namespaces.ToHashSet(StringComparer.Ordinal);
+        var rootNamespace = typeof(ILambdaResources).Namespace ?? string.Empty;
+
+        var forbidden = gate.Withheld
+                            .SelectMany(c => c.Compilation.Namespaces.Select(ns => (Namespace: ns, Capability: c)))
+                            .Where(x => x.Namespace != rootNamespace && !granted.Contains(x.Namespace))
+                            .ToList();
+
+        if (forbidden.Count == 0)
+        {
+            return [];
+        }
+
+        var findings = new List<CompilationDiagnostic>();
+
+        void Report(SyntaxNode node, string text, ICapability capability)
+        {
+            var span = node.GetLocation().GetMappedLineSpan();
+            var file = !string.IsNullOrEmpty(span.Path) ? span.Path : SourceBuilder.UserFile;
+
+            findings.Add(new CompilationDiagnostic("Error", Id, Describe(text, capability),
+                                                   span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, file));
+        }
+
+        foreach (var directive in root.DescendantNodes().OfType<UsingDirectiveSyntax>())
+        {
+            if (directive.Name is { } nameNode)
+            {
+                var text = nameNode.ToString();
+
+                if (forbidden.FirstOrDefault(f => text == f.Namespace || text.StartsWith(f.Namespace + ".", StringComparison.Ordinal)) is { Capability: not null } hit)
+                {
+                    Report(nameNode, text, hit.Capability);
+                }
+            }
+        }
+
+        foreach (var qualified in root.DescendantNodes().OfType<QualifiedNameSyntax>())
+        {
+            // Inspect only outermost qualified names outside using directives so each reference reports once.
+            if (qualified.Parent is QualifiedNameSyntax or UsingDirectiveSyntax)
+            {
+                continue;
+            }
+
+            var text = qualified.ToString();
+
+            if (forbidden.FirstOrDefault(f => text == f.Namespace || text.StartsWith(f.Namespace + ".", StringComparison.Ordinal)) is { Capability: not null } hit)
+            {
+                Report(qualified, text, hit.Capability);
+            }
+        }
+
+        return findings;
+    }
 
     /// <summary>
     /// What the lambda is told for an error, where it is about a capability it
@@ -62,21 +131,43 @@ internal static class WithheldDiagnostics
             return Describe(name.Full, space);
         }
 
-        return gate.Withheld.FirstOrDefault(c => AssembliesOf(c).Any(a => Exports(a, name.Simple))) is { } type ? Describe(name.Simple, type) : null;
+        return gate.Withheld.FirstOrDefault(c => ExportsType(c, name.Simple)) is { } type ? Describe(name.Simple, type) : null;
     }
 
     /// <summary>
-    /// The assemblies a capability is compiled with: those it names, and the
-    /// one of its contract - which the gate hands along with them.
+    /// Whether a withheld capability exports a type of the given simple name -
+    /// either from an assembly exclusive to it, or from one of its dedicated
+    /// namespaces inside the shared contracts assembly.
     /// </summary>
-    /// <remarks>
-    /// But for the contracts of the platform's own, which every lambda is
-    /// handed with its resources: a type of theirs is never what is missing.
-    /// </remarks>
-    private static IEnumerable<Assembly> AssembliesOf(ICapability capability)
-        => capability.Compilation.Assemblies.Concat(capability.Compilation.Binding is { } binding ? [binding.ContractType.Assembly] : [])
-                     .Where(a => a != typeof(ILambdaResources).Assembly)
-                     .Distinct();
+    private static bool ExportsType(ICapability capability, string name)
+    {
+        var shared = typeof(ILambdaResources).Assembly;
+        var rootNamespace = typeof(ILambdaResources).Namespace ?? string.Empty;
+        var dedicatedNamespaces = capability.Compilation.Namespaces.Where(n => n != rootNamespace).ToHashSet(StringComparer.Ordinal);
+
+        var assemblies = capability.Compilation.Assemblies
+                                   .Concat(capability.Compilation.Binding is { } binding ? [binding.ContractType.Assembly] : [])
+                                   .Distinct();
+
+        foreach (var assembly in assemblies)
+        {
+            var types = Exported.GetOrAdd(assembly.FullName ?? assembly.GetName().Name ?? string.Empty, _ => Read(assembly));
+
+            if (assembly == shared)
+            {
+                if (dedicatedNamespaces.Count > 0 && types.Any(t => dedicatedNamespaces.Contains(t.Namespace) && t.Name == name))
+                {
+                    return true;
+                }
+            }
+            else if (types.Any(t => t.Name == name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// What a lambda is told about a name of a capability it may not use.
@@ -127,18 +218,17 @@ internal static class WithheldDiagnostics
     private static bool Within(string name, string space)
         => name == space || name.StartsWith(space + ".", StringComparison.Ordinal) || space.StartsWith(name + ".", StringComparison.Ordinal);
 
-    private static bool Exports(Assembly assembly, string name)
-        => Exported.GetOrAdd(assembly.FullName ?? assembly.GetName().Name ?? string.Empty, _ => Read(assembly)).Contains(name);
-
-    private static IReadOnlySet<string> Read(Assembly assembly)
+    private static IReadOnlyList<(string Namespace, string Name)> Read(Assembly assembly)
     {
         try
         {
-            return assembly.GetExportedTypes().Select(t => t.Name.Split('`')[0]).ToHashSet(StringComparer.Ordinal);
+            return [.. assembly.GetExportedTypes()
+                               .Where(t => !t.IsNested && t.Namespace != null)
+                               .Select(t => (t.Namespace!, t.Name.Split('`')[0]))];
         }
         catch (Exception e) when (e is NotSupportedException or ReflectionTypeLoadException or FileNotFoundException)
         {
-            return new HashSet<string>();
+            return [];
         }
     }
 

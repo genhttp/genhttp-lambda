@@ -24,6 +24,8 @@ internal static class LambdaSurface
 
     internal const string Database = "Database";
 
+    internal const string Agent = "Agent";
+
     /// <summary>
     /// What the resources were called before, which code written then still
     /// says - in the top-level code of lambda.cs, where it does not clash with

@@ -1,4 +1,5 @@
 using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Agents;
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Data;
@@ -29,9 +30,11 @@ namespace GenHTTP.Lambda.Services.Capabilities.Model;
 /// <param name="Note">What the operator said, deciding</param>
 /// <param name="Elsewhere">The tiers whose lambdas may use it or ask for it, where this one may not</param>
 /// <param name="Uses">Whether the code it was asked about uses it, where code was given</param>
+/// <param name="Quota">Today's UTC daily quota usage and allowance, for quota-governed capabilities such as <c>agent</c></param>
+/// <param name="Disclosure">Provider disclosure (where prompts and attachments are sent), for <c>agent</c></param>
 public sealed record CapabilityStanding(string Capability, CapabilityInfo Info, CapabilityState State, CapabilityRule Rule, bool Stateful, bool? On,
                                         DataStoreInfo? Data, CapabilityGrantStatus? Status, DateTime? Changed, string? Purpose, string? Note,
-                                        IReadOnlyList<LambdaTier> Elsewhere, bool? Uses)
+                                        IReadOnlyList<LambdaTier> Elsewhere, bool? Uses, CapabilityQuota? Quota = null, AgentDisclosure? Disclosure = null)
 {
 
     /// <summary>

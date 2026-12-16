@@ -61,6 +61,8 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
 
     public AgentCapabilities? Capabilities => provider?.Capabilities;
 
+    public AgentTaskCapabilities? TaskCapabilities => provider?.Tasks?.TaskCapabilities;
+
     public int PerDay => allowance.PerDay;
 
     public bool PasswordSet => gate.PasswordSet;
@@ -159,10 +161,15 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
             }
         }
 
+        var tasks = provider?.Tasks != null
+            ? await records.TaskUsageSinceAsync(since.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), cancellation)
+            : null;
+
         return new AgentUsageSummary(days, runs.Count, runs.Count(r => r.Kind == AgentRunKind.Build), total,
                                      [.. counted.OrderBy(c => c.Key, StringComparer.Ordinal)
                                                 .Select(c => new OptionUsage(c.Key, [.. c.Value.OrderByDescending(v => v.Value.Runs)
-                                                                                                 .Select(v => new ValueUsage(v.Key, v.Value.Runs, v.Value.Seconds))]))]);
+                                                                                                 .Select(v => new ValueUsage(v.Key, v.Value.Runs, v.Value.Seconds))]))],
+                                     tasks);
     }
 
     public async ValueTask<IReadOnlyList<RunListing>> NewestAsync(int take, CancellationToken cancellation = default)

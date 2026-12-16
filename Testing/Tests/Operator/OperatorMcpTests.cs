@@ -255,6 +255,7 @@ public sealed class OperatorMcpTests
         ["PUT /admin/lambdas/{publicKey}/domain"] = "change_domain",
         ["PUT /admin/lambdas/{publicKey}/capabilities/{capability}"] = "decide_capability",
         ["PUT /admin/lambdas/{publicKey}/data-limit"] = "change_data_limit",
+        ["PUT /admin/lambdas/{publicKey}/agent-limit"] = "change_agent_limit",
         ["POST /admin/lambdas/{publicKey}/block"] = "block_lambda",
         ["DELETE /admin/lambdas/{publicKey}/block"] = "unblock_lambda",
         ["DELETE /admin/lambdas/{publicKey}"] = "delete_lambda",

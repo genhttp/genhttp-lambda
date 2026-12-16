@@ -1,0 +1,32 @@
+using GenHTTP.Lambda.Capabilities.Agent;
+
+namespace Platform;
+
+/// <summary>
+/// Local stand-in for the built-in AI agent capability in exported projects.
+/// </summary>
+/// <remarks>
+/// On GenHTTP Lambda, <c>Agent</c> is backed by the installation's configured
+/// agent integration. When running this exported project locally, replace
+/// <c>LocalAgent</c> in <c>Platform/LambdaEnvironment.cs</c> with your own
+/// <see cref="ILambdaAgent"/> implementation (for example calling Anthropic,
+/// OpenAI, or a local model server).
+/// </remarks>
+public sealed class LocalAgent : ILambdaAgent
+{
+    private const string Message = "The built-in AI agent is provided by the GenHTTP Lambda platform. "
+                                 + "To run AI tasks locally, wire your own ILambdaAgent implementation in Platform/LambdaEnvironment.cs.";
+
+    public ValueTask<AgentResult> AskAsync(string prompt, string? systemPrompt = null, CancellationToken cancellation = default)
+        => ValueTask.FromResult(new AgentResult(AgentResultStatus.Unavailable, [], Message));
+
+    public ValueTask<AgentResult<T>> AskAsync<T>(string prompt, string? systemPrompt = null, CancellationToken cancellation = default)
+        => ValueTask.FromResult(new AgentResult<T>(AgentResultStatus.Unavailable, default, [], Message));
+
+    public ValueTask<AgentResult> RunAsync(AgentRequest request, IProgress<AgentProgress>? progress = null, CancellationToken cancellation = default)
+        => ValueTask.FromResult(new AgentResult(AgentResultStatus.Unavailable, [], Message));
+
+    public ValueTask<AgentResult<T>> RunAsync<T>(AgentRequest request, IProgress<AgentProgress>? progress = null, CancellationToken cancellation = default)
+        => ValueTask.FromResult(new AgentResult<T>(AgentResultStatus.Unavailable, default, [], Message));
+
+}
