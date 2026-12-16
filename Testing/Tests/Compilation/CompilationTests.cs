@@ -129,6 +129,16 @@ public sealed class CompilationTests
             return Inline.Create().Get(() => parsed.ToString());
             """);
 
+        // a using of what every file imports anyway says nothing: agents write
+        // them, and a local build of a clone needs them
+        var imported = await fixture.Deployments.ValidateAsync(VersionFile.FromSent([
+            new LambdaFile(LambdaSource.EntryName, "using System.Linq;\nusing System.Text.Json;\n\nreturn Inline.Create().Get(() => Listing.Sum());"),
+            new LambdaFile("Listing.cs", "using System.Linq;\nusing System.Globalization;\n\npublic static class Listing\n{\n    public static int Sum() => new[] { 1, 2 }.Sum();\n}")
+        ]));
+
+        Assert.IsTrue(imported.Success, string.Join("; ", imported.Diagnostics.Select(d => d.Message)));
+        Assert.IsEmpty(imported.Diagnostics, "no warning for importing what is imported: " + string.Join("; ", imported.Diagnostics.Select(d => $"{d.File}:{d.Line} {d.Message}")));
+
         // the guard reads what was written rather than what it means, and a
         // handler has every reason to ask a request for its path
         await CompilesAsync(fixture, "return Inline.Create().Get((IRequest request) => new Seen(request.Header.Path.ToString()));\n\nrecord Seen(string Path);");
