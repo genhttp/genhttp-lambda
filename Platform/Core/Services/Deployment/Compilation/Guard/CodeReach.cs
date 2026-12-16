@@ -280,7 +280,8 @@ internal static class CodeReach
 
                     if (conversion.Operand.Type is { } from && conversion.Type is { } to && !conversion.Conversion.IsIdentity)
                     {
-                        Add(to, ReachKind.Converted, at, from);
+                        // an argument says what it is handed to
+                        Add(to, ReachKind.Converted, at, from, conversion.Parent is IArgumentOperation { Parameter: { } parameter } ? parameter : null);
                     }
                     break;
 
@@ -552,11 +553,11 @@ internal static class CodeReach
             => type.GetMembers("GetEnumerator").OfType<IMethodSymbol>().FirstOrDefault(m => !m.IsStatic && m.Parameters.Length == 0)
             ?? type.AllInterfaces.SelectMany(i => i.GetMembers("GetEnumerator")).OfType<IMethodSymbol>().FirstOrDefault();
 
-        private void Add(ISymbol? symbol, ReachKind kind, Location at, ITypeSymbol? receiver = null)
+        private void Add(ISymbol? symbol, ReachKind kind, Location at, ITypeSymbol? receiver = null, ISymbol? consumer = null)
         {
             if (symbol != null)
             {
-                found.Add(new Reach(symbol, kind, at, receiver));
+                found.Add(new Reach(symbol, kind, at, receiver, consumer));
             }
         }
 

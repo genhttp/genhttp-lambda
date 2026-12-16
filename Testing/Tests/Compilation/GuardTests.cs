@@ -49,6 +49,12 @@ public sealed class GuardTests
          return Inline.Create();
          """, "the environment read by reflection"),
         ("var reader = new System.IO.StreamReader(\"/proc/self/environ\");\nvar text = reader.ReadToEnd();\nreturn Content.From(Resource.FromString(text));", "a file of the host read by a reader"),
+        ("var where = System.IO.Path.GetFullPath(\"x\");\nreturn Content.From(Resource.FromString(where));", "the directory of the process, by Path"),
+        ("var where = Path.GetRelativePath(\"/\", \".\");\nreturn Content.From(Resource.FromString(where));", "the directory of the process, by a relative path"),
+        ("var there = Path.Exists(\"/etc/shadow\");\nreturn Inline.Create();", "whether a file of the host is there"),
+        ("var temporary = Path.GetTempFileName();\nreturn Inline.Create();", "a file made on the host by Path"),
+        ("var temporary = Path.GetTempPath();\nreturn Inline.Create();", "a place of the host named by Path"),
+        ("var shared = Path.InvalidPathChars;\nshared[0] = 'a';\nreturn Inline.Create();", "the array of Path every lambda shares"),
 
         // what the reports lead to: files of the host
         ("System.IO.StreamReader reader = new(\"/etc/passwd\");\nreturn Inline.Create();", "a reader made target-typed"),
@@ -210,6 +216,8 @@ public sealed class GuardTests
         ("var xml = System.Xml.Linq.XDocument.Parse(\"<a/>\");\nvar again = System.Xml.Linq.XDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml.ToString())));\nreturn Inline.Create().Get(() => again.Root!.Name.LocalName);", "XML from a string and a stream"),
         ("var type = typeof(Item);\nreturn Inline.Create().Get(() => type.Name + nameof(Item.Name));\n\nrecord Item(string Name);", "the name of a type"),
         ("var pool = System.Buffers.ArrayPool<byte>.Create();\nvar rented = pool.Rent(16);\npool.Return(rented);\nreturn Inline.Create();", "a pool of the lambda's own"),
+        // found judging the published apps (pr-screenshots): Path's work on strings
+        ("var stored = $\"images/1{System.IO.Path.GetExtension(\"a.png\")}\";\nvar name = Path.GetFileNameWithoutExtension(Path.Combine(\"a\", \"b.txt\"));\nvar safe = name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !Path.IsPathRooted(name) && Path.HasExtension(stored);\nvar joined = Path.Join(\"a\", Path.ChangeExtension(\"b\", \".md\")) + Path.DirectorySeparatorChar;\nreturn Inline.Create();", "what Path works out of the strings it is handed"),
         ("Console.WriteLine(\"started\");\nreturn Inline.Create();", "the console written to"),
         ("var culture = System.Globalization.CultureInfo.GetCultureInfo(\"de-DE\");\nvar text = 1.5.ToString(culture);\nreturn Inline.Create().Get(() => text);", "a culture used"),
         ("var shape = System.Text.Json.JsonSerializer.Serialize(new { Answer = 42 });\nvar parsed = Newtonsoft.Json.Linq.JObject.Parse(shape);\nreturn Inline.Create().Get(() => Newtonsoft.Json.JsonConvert.SerializeObject(parsed));", "serializers on values of the lambda's"),
@@ -355,7 +363,22 @@ public sealed class GuardTests
     [
         ("var socket = new System.Net.Sockets.Socket(new System.Net.Sockets.SafeSocketHandle((IntPtr)3, false));\nreturn Inline.Create();", "a socket of the process"),
         ("var docker = new System.Net.Sockets.UnixDomainSocketEndPoint(\"/var/run/docker.sock\");\nreturn Inline.Create();", "a socket of the machine"),
-        ("var mail = System.Text.Json.JsonSerializer.Deserialize<System.Net.Mail.SmtpClient>(\"{}\");\nreturn Inline.Create();", "a mail client a deserializer sets to write files")
+        ("var mail = System.Text.Json.JsonSerializer.Deserialize<System.Net.Mail.SmtpClient>(\"{}\");\nreturn Inline.Create();", "a mail client a deserializer sets to write files"),
+        ("System.Net.Http.HttpMessageHandler held = new System.Net.Http.SocketsHttpHandler();\nNewtonsoft.Json.JsonConvert.PopulateObject(\"{}\", held);\nreturn Inline.Create();", "a handler hidden as its base class, then filled"),
+        ("var held = Hide(new System.Net.Http.SocketsHttpHandler());\nNewtonsoft.Json.JsonConvert.PopulateObject(\"{}\", held);\nreturn Inline.Create();\n\nstatic System.Net.Http.HttpMessageHandler Hide(System.Net.Http.HttpMessageHandler handler) => handler;", "a handler hidden by a method of the lambda's own, then filled"),
+        ("var inner = new Wrapping(new System.Net.Http.SocketsHttpHandler()).InnerHandler;\nNewtonsoft.Json.JsonConvert.PopulateObject(\"{}\", inner);\nreturn Inline.Create();\n\nclass Wrapping(System.Net.Http.SocketsHttpHandler handler) : System.Net.Http.DelegatingHandler(handler);", "a handler handed to the framework, which hands it back as its base class"),
+        ("Holder holder = new Filling();\nholder.Take(new System.Net.Http.SocketsHttpHandler());\nreturn Inline.Create();\n\nclass Filling : Holder { public override void Take(System.Net.Http.HttpMessageHandler handler) => Newtonsoft.Json.JsonConvert.PopulateObject(\"{}\", handler); }\nclass Holder { public virtual void Take(System.Net.Http.HttpMessageHandler handler) { } }", "a handler handed to a method the lambda overrides")
+    ];
+
+    /// <summary>
+    /// What a lambda may do where it may connect, each with why it might be
+    /// mistaken for what it may not.
+    /// </summary>
+    private static readonly (string Code, string What)[] AcceptedConnecting =
+    [
+        // found judging the published apps (linux-machines): the handler is
+        // used as what it is, not filled
+        ("var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) });\nreturn Inline.Create();", "a handler handed to HttpClient as the class it takes")
     ];
 
     /// <summary>
@@ -452,6 +475,13 @@ public sealed class GuardTests
 
             // the guard's, the gate's, or the compiler's where it is never handed over (System.Net.Quic)
             Assert.IsTrue(!outcome.Success && outcome.Diagnostics.Any(d => d.Severity == "Error" && d.Line == 1), $"{name} beside a member named like it: does not compile where the lambda may not connect - {Describe(outcome)}");
+        }
+
+        foreach (var (code, what) in AcceptedConnecting)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code), settings: connects);
+
+            Assert.IsTrue(outcome.Success, $"{what}: accepted where the lambda may connect - {Describe(outcome)}");
         }
 
         // where it may connect, what reaches the host is refused all the same
