@@ -56,7 +56,7 @@ public sealed class InstalledLambdasTests
 
         var report = new List<string>();
 
-        var (judged, refused) = (0, 0);
+        var (judged, refused, unread) = (0, 0, 0);
 
         async Task JudgeAsync(string name, Func<Task<IReadOnlyList<LambdaFile>>> read)
         {
@@ -70,6 +70,8 @@ public sealed class InstalledLambdasTests
             }
             catch (Exception e)
             {
+                unread++;
+
                 report.Add($"{name}: not read - {e.Message}");
                 return;
             }
@@ -120,7 +122,7 @@ public sealed class InstalledLambdasTests
             }
         }
 
-        report.Insert(0, $"{judged} lambdas online judged, {refused} refused");
+        report.Insert(0, $"{judged} lambdas online judged, {refused} refused, {unread} not read");
 
         var path = Environment.GetEnvironmentVariable("LAMBDA_JUDGE_REPORT") ?? Path.GetFullPath("judged.txt");
 
@@ -178,7 +180,9 @@ public sealed class InstalledLambdasTests
             }
         }
 
-        return files;
+        // lambda.cs first, as the platform keeps it: the compiler is handed
+        // the first file as the snippet, and a directory lists in any order
+        return [.. files.OrderBy(f => f.Name == LambdaSource.EntryName ? 0 : 1)];
     }
 
     private sealed record Listing(List<Listed> Lambdas, int Pages);

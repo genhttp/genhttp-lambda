@@ -11,8 +11,9 @@ namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 /// servers: HttpClient, sockets, WebSocket clients, mail.
 /// </summary>
 /// <remarks>
-/// The door to the guard, which is five passes of its own: what is written,
-/// read before anything is compiled (<see cref="SyntaxGuard"/>), and what only
+/// The door to the guard, which is six passes of its own: the features of C#
+/// not available on this platform (<see cref="FeatureGuard"/>) and what is
+/// written, read before anything is compiled (<see cref="SyntaxGuard"/>), and what only
 /// the compiler can tell - what the code reaches as the compiler resolved it,
 /// however it is spelled (<see cref="HostGuard"/> on <see cref="CodeReach"/>),
 /// a database connection or context of the lambda's own
@@ -62,6 +63,17 @@ public static class CodeGuard
         => SyntaxGuard.Inspect(root, declared, connectivity);
 
     /// <summary>
+    /// The features of C# not available on this platform that a parsed file
+    /// uses - directives, unsafe code, aliases and the like - each refused
+    /// where it is written.
+    /// </summary>
+    /// <remarks>
+    /// Asked before whether the file parses: a directive may be why it does
+    /// not (<c>#error</c>, a branch of <c>#if</c>).
+    /// </remarks>
+    public static IReadOnlyList<CompilationDiagnostic> Unavailable(SyntaxNode root) => FeatureGuard.Inspect(root);
+
+    /// <summary>
     /// Inspects what needs the compiler to tell: a connection made without
     /// naming its type, a task waited for rather than awaited, a context of
     /// Entity Framework that is not on the lambda's connection - and, where
@@ -81,6 +93,15 @@ public static class CodeGuard
     /// version, not a check.
     /// </summary>
     public static bool Connects(IEnumerable<LambdaFile> files) => ConnectivityGuard.Connects(files);
+
+    /// <summary>
+    /// Every entry of the guard's lists - namespaces, types, members - that
+    /// resolves to nothing a lambda may be compiled against, whatever keeps
+    /// its database and whatever it may use: empty while the lists are up to
+    /// date with what lambdas compile against.
+    /// </summary>
+    public static IReadOnlyList<string> Unresolved()
+        => HostGuard.Unresolved(Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("policy", references: ReferenceProvider.Resolve()));
 
     #endregion
 

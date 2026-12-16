@@ -1,6 +1,6 @@
 # The code guard
 
-Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, `SyntaxGuard`, `CodeReach`, `HostGuard`, `ConnectivityGuard`, `DatabaseGuard`, `WaitingGuard`, `ReferenceProvider`, `GuardTests`) - and before handing lambdas an assembly, a module or a type, or adding a member to what a request, the environment or a capability leads to. Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, `FeatureGuard`, `SyntaxGuard`, `CodeReach`, `HostGuard`, `ConnectivityGuard`, `DatabaseGuard`, `WaitingGuard`, `ReferenceProvider`, `GuardTests`) - and before handing lambdas an assembly, a module or a type, or adding a member to what a request, the environment or a capability leads to. Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
 
 ## What it is
 
@@ -30,15 +30,27 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   author's keeps. `HostGuard` judges it.
 - **`SyntaxGuard` reads the text before anything compiles**, for early
   messages. It may refuse more; it never decides that something is allowed,
-  and a rule only it holds is moved onto the account. One it holds is
-  load-bearing until then: it refuses `#line` and `#pragma warning`, and the
-  account judges what maps onto the author's files - code a directive moved
-  out of them would not be judged (`GuardTests` pins every form). Moving every pass onto
+  and a rule only it holds is moved onto the account. Moving every pass onto
   it - connectivity, the database, waiting, `LAMBDA0004`, `CapabilityUse` -
   is the next step.
-- **Fail closed**: `dynamic`, and what the compiler bound to nothing the
-  account can classify while the code compiles otherwise, are refused. What
-  does not compile is left to the compiler, which says what is wrong.
+- **Fail closed**: what the compiler bound to nothing the account can
+  classify while the code compiles otherwise is refused. What does not
+  compile is left to the compiler, which says what is wrong.
+
+## Not available on this platform (owner)
+
+- **A feature lambdas do not need that widens what the guard must
+  understand is not available**: preprocessor directives of any kind,
+  `dynamic`, unsafe code (pointers, function pointers, `stackalloc`,
+  `fixed`), `extern`, `__arglist` and its kin, `using` aliases and `using
+  static`, attributes of the assembly or the module. Refused for what it is,
+  never judged for what it would reach - by its syntax (`FeatureGuard`, on
+  the author's files as parsed, even where they do not parse), `dynamic` on
+  the account - as `LAMBDA0001` saying so and what to use instead; listed
+  in the guide and `AGENTS.md`. A directive could move code out of what the
+  account judges, which is what maps onto the author's files.
+- **Nullable annotations are on in every lambda** (`Annotations`, without
+  nullable warnings), since `#nullable` is not **(open)**.
 
 ## What it refuses (`HostGuard`)
 
@@ -58,14 +70,9 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   accessors, interceptors, method and collection builders).
 - **Files of the host through any API that takes a path or an address**:
   `File` and its kind, and the overloads whose first parameter is a path, a
-  file, a URI or a directory by its name - readers and writers, XML
-  (documents, readers, `XDocument`, XPath, data sets, schemas), tar and zip
-  files, mail attachments, `Socket.SendFile`, GenHTTP's file and assembly
-  resources, `Assets.From(directory)`. XML from an address is refused even
-  where the lambda connects: an address may be `file:`. External entities
-  are not resolved in .NET unless a resolver is set, and the resolvers that
-  read files (`XmlUrlResolver`, `XmlSecureResolver`, `System.Xml.Resolvers`)
-  are refused.
+  file, a URI or a directory by its name (which, in the reference). XML from
+  an address is refused even where the lambda connects: an address may be
+  `file:`; so are the resolvers that read files.
 - **What every lambda shares**: writing a static property or field, or
   subscribing to a static event, of a type not the lambda's (the default
   culture, `TaskScheduler.UnobservedTaskException`); `Console.SetOut` and the
@@ -118,6 +125,10 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   compiling with it). Every false positive found becomes an accepted entry
   in the same way. The corpus is run whole and reports every entry it gets
   wrong at once.
+- **Every entry of the guard's lists resolves** to what lambdas compile
+  against (`EveryEntryOfThePolicyResolves…`): one naming nothing refuses
+  nothing. What no lambda is handed is `ReferenceProvider`'s to keep out;
+  interceptors need a feature of the compiler never switched on.
 - **Before a guard that refuses more is released, the lambdas online are
   judged by it**: `InstalledLambdasTests`, run by the operator with
   `LAMBDA_JUDGE_URL` and `LAMBDA_JUDGE_TOKEN` (or `LAMBDA_JUDGE_DIRS` for

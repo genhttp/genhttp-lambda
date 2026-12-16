@@ -67,7 +67,7 @@ public record Member(string Name) : IUser
     public string DisplayName => Name;
 }
 
-#region Records
+// Records
 
 /// <summary>An account, as the table holds it.</summary>
 public sealed class Account
@@ -137,9 +137,6 @@ public sealed class MemberContext(DbConnection connection) : DbContext
 public sealed class UtcText() : ValueConverter<DateTime, string>(
     value => value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
     text => DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
-
-#endregion
-
 /// <param name="readPepper">Reads the pepper, or null where there is none - asked each time, so a new one counts at once</param>
 public sealed class Accounts(Func<ValueTask<string>> readPepper)
 {
@@ -147,7 +144,7 @@ public sealed class Accounts(Func<ValueTask<string>> readPepper)
     // your own lambda would rather refuse than forget somebody
     private const int MaxAccounts = 300;
 
-    #region Routes
+    // Routes
 
     public async ValueTask<(SignedIn Member, string Token)> RegisterAsync(Credentials credentials)
     {
@@ -257,10 +254,7 @@ public sealed class Accounts(Func<ValueTask<string>> readPepper)
 
         await db.Sessions.Where(s => s.TokenHash == hash).ExecuteDeleteAsync();
     }
-
-    #endregion
-
-    #region Sessions
+    // Sessions
 
     /// <summary>
     /// The member a session cookie belongs to, or null - which the
@@ -301,10 +295,7 @@ public sealed class Accounts(Func<ValueTask<string>> readPepper)
     /// <summary>Drops the oldest accounts once there are too many - a demo's housekeeping. Their sessions go with them.</summary>
     private static async ValueTask ForgetAsync(MemberContext db)
         => await db.Accounts.OrderByDescending(a => a.Joined).Skip(MaxAccounts).ExecuteDeleteAsync();
-
-    #endregion
-
-    #region Hashing
+    // Hashing
 
     // slow on purpose: a stolen database of hashes should take years to guess,
     // not minutes; the pepper, mixed in first, is what the database does not contain
@@ -336,9 +327,6 @@ public sealed class Accounts(Func<ValueTask<string>> readPepper)
     // a token is already random and long, so a fast hash is enough here
     private static string HashToken(string token)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token ?? "")));
-
-    #endregion
-
     // what makes an account of a name: the same for "Jürgen" and "JÜRGEN", as
     // string.Equals with OrdinalIgnoreCase would say
     private static string Fold(string name) => name.ToUpperInvariant();

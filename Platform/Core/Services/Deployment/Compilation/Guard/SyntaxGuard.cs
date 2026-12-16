@@ -163,14 +163,6 @@ internal static class SyntaxGuard
             }
         }
 
-        foreach (var trivia in root.DescendantTrivia())
-        {
-            if (trivia.IsKind(SyntaxKind.LineDirectiveTrivia) || trivia.IsKind(SyntaxKind.PragmaWarningDirectiveTrivia))
-            {
-                findings.Add(Reject("Preprocessor directives that change diagnostics are not allowed.", trivia.GetLocation()));
-            }
-        }
-
         return findings;
     }
 
@@ -509,9 +501,8 @@ internal static class SyntaxGuard
             "SqliteFactory", "DbProviderFactories", "DbProviderFactory", "DbDataSource", "CreateDataSource", "LoadExtension",
             "EnableExtensions", "ClearPool", "ClearAllPools", "GetConnectionString", "SetConnectionString", "ChangeDatabase");
 
-        // dynamic binds members at runtime, by the type an object turns out to
-        // have - which is everything this guard reads the code for, skipped
-        Add("binding at runtime goes around what a lambda may name", "dynamic");
+        // dynamic is no name but a type a name may stand for: refused on
+        // what the code resolves to, as a feature that is not available
 
         Add("native interop is disabled", "Marshal", "NativeLibrary", "NativeMemory", "GCHandle", "SafeHandle",
             "DllImport", "DllImportAttribute", "LibraryImport", "LibraryImportAttribute", "UnmanagedCallersOnly");

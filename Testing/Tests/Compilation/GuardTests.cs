@@ -1,5 +1,6 @@
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Services.Capabilities;
+using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Tests.Infrastructure;
 
@@ -218,6 +219,10 @@ public sealed class GuardTests
         ("var start = TimeProvider.System.GetTimestamp();\nawait Task.Delay(1);\nvar elapsed = TimeProvider.System.GetElapsedTime(start);\nvar price = 1.5m.ToString(System.Globalization.CultureInfo.GetCultureInfo(\"de-DE\"));\nvar kind = typeof(Level).IsEnum ? typeof(Level).Name : \"\";\nreturn Inline.Create();\n\nenum Level { Low, High }", "what the guide says to use instead of what is refused"),
         ("return Layout.Create().AddService(\"api/tasks\", new TaskService(null!));\n\nclass TaskService(System.Data.Common.DbConnection connection)\n{\n    private readonly System.Data.Common.DbConnection _connection = connection;\n\n    [ResourceMethod]\n    public string Name() => _connection.Database;\n}", "a service keeping its connection in a private field"),
         ("return Inline.Create();\n\nclass Reports(Microsoft.Data.Sqlite.SqliteConnection connection) : Microsoft.EntityFrameworkCore.DbContext\n{\n    private System.Data.Common.DbConnection Shown => connection;\n\n    protected override void OnConfiguring(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder options)\n        => options.UseSqlite(connection, contextOwnsConnection: true);\n}", "a SQLite connection handed on as the connection it is (telemetry)"),
+        ("var dynamic = 1;\nreturn Inline.Create().Get(() => dynamic);", "a local named dynamic"),
+        ("var @unsafe = \"#region unsafe stackalloc __arglist\";\nreturn Inline.Create().Get(() => @unsafe); // #nullable in a comment", "keywords as a verbatim name, in a string and in a comment"),
+        ("string? name = null;\nreturn Inline.Create().Get(() => name ?? \"none\");", "a nullable annotation, on in every lambda"),
+        ("using System.Text;\nvar text = new StringBuilder().Append(1).ToString();\nreturn Inline.Create().Get(() => text);", "a using directive of a namespace"),
         ("var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };\nvar item = System.Text.Json.JsonSerializer.Deserialize<Item>(\"{}\", options);\nreturn Inline.Create();\n\nrecord Item(string Name);", "a serializer's options, made as written"),
         ("""
          var items = new List<Item> { new("a", 1), new("b", 2) };
@@ -243,6 +248,68 @@ public sealed class GuardTests
         ("""
          return Inline.Create().Get((IRequest request) => request.Header.Path.ToString() is { Length: > 1 } path ? path : "none");
          """, "patterns on what a request carries")
+    ];
+
+    /// <summary>
+    /// The features of C# that are not available on this platform, each
+    /// refused for what it is - in lambda.cs as it is parsed, a script.
+    /// </summary>
+    private static readonly (string Code, string What)[] Unavailable =
+    [
+        ("#region Routes\nreturn Inline.Create();\n#endregion", "#region"),
+        ("#nullable enable\nstring? name = null;\nreturn Inline.Create();", "#nullable"),
+        ("#pragma warning disable CS0168\nreturn Inline.Create();", "#pragma"),
+        ("#if DEBUG\nreturn Inline.Create();\n#else\nreturn Inline.Create();\n#endif", "#if"),
+        ("#define LOCAL\nreturn Inline.Create();", "#define"),
+        ("#line 200\nreturn Inline.Create();", "#line"),
+        ("#error stop\nreturn Inline.Create();", "#error"),
+        ("#warning careful\nreturn Inline.Create();", "#warning"),
+        ("#r \"System.Diagnostics.Process\"\nreturn Inline.Create();", "#r"),
+        ("#load \"other.csx\"\nreturn Inline.Create();", "#load"),
+        ("#!/usr/bin/env dotnet\nreturn Inline.Create();", "#!"),
+        ("#:package Newtonsoft.Json@13.0.3\nreturn Inline.Create();", "#: of a program in one file"),
+        ("using Builder = System.Text.StringBuilder;\nreturn Inline.Create();", "a using alias"),
+        ("using Pair = (int, int);\nreturn Inline.Create();", "a using alias of a tuple"),
+        ("using static System.Math;\nvar larger = Max(1, 2);\nreturn Inline.Create();", "using static"),
+        ("extern alias Other;\nreturn Inline.Create();", "extern alias"),
+        ("unsafe { int x = 1; }\nreturn Inline.Create();", "an unsafe block"),
+        ("return Inline.Create();\n\nunsafe class Raw { }", "an unsafe type"),
+        ("int x = 1;\nint* p = &x;\nreturn Inline.Create();", "a pointer"),
+        ("delegate*<int, int> call = null;\nreturn Inline.Create();", "a function pointer"),
+        ("Span<byte> buffer = stackalloc byte[16];\nreturn Inline.Create();", "stackalloc"),
+        ("Span<byte> buffer = stackalloc[] { (byte)1 };\nreturn Inline.Create();", "stackalloc, its type implicit"),
+        ("var data = new byte[4];\nunsafe { fixed (byte* p = data) { } }\nreturn Inline.Create();", "fixed"),
+        ("return Inline.Create();\n\nunsafe struct Buffer { public fixed byte Data[16]; }", "a fixed buffer"),
+        ("return Inline.Create();\n\nstatic class Native { [System.Runtime.InteropServices.DllImport(\"libc\")] public static extern int getpid(); }", "an extern member, imported"),
+        ("return Inline.Create();\n\nstatic class Native { static extern int Answer(); }", "an extern member"),
+        ("return Inline.Create();\n\nstatic class Calls { public static void Log(__arglist) { } }", "__arglist"),
+        ("int value = 1;\nvar reference = __makeref(value);\nreturn Inline.Create();", "__makeref"),
+        ("dynamic value = 1;\nreturn Inline.Create();", "dynamic, declared"),
+        ("object value = 1;\nvar text = ((dynamic)value).ToString();\nreturn Inline.Create();", "dynamic, cast to")
+    ];
+
+    /// <summary>
+    /// The features that are not available, in a file beside lambda.cs.
+    /// </summary>
+    private static readonly (string File, string What)[] UnavailableBeside =
+    [
+        ("#region Reading\npublic static class Other { }\n#endregion", "#region"),
+        ("#nullable enable\npublic static class Other { public static string? Name => null; }", "#nullable"),
+        ("global using static System.Math;\npublic static class Other { }", "global using static"),
+        ("global using Builder = System.Text.StringBuilder;\npublic static class Other { }", "a global using alias"),
+        ("[assembly: System.Reflection.AssemblyTitle(\"x\")]\npublic static class Other { }", "an attribute of the assembly"),
+        ("[module: System.Runtime.CompilerServices.SkipLocalsInit]\npublic static class Other { }", "an attribute of the module")
+    ];
+
+    /// <summary>
+    /// What is never handed to a lambda, so no entry of the guard's lists
+    /// names it: it does not compile, whichever pass says so.
+    /// </summary>
+    private static readonly (string Code, string What)[] NeverHanded =
+    [
+        ("var proxy = GenHTTP.Modules.ReverseProxy.Proxy.Create();\nreturn Inline.Create();", "GenHTTP's reverse proxy"),
+        ("var host = GenHTTP.Engine.Internal.Host.Create();\nreturn Inline.Create();", "an engine of GenHTTP's"),
+        ("var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();\nreturn Inline.Create();", "a container of services")
     ];
 
     /// <summary>
@@ -331,6 +398,27 @@ public sealed class GuardTests
             }
         }
 
+        // a feature that is not available is said to be, where it is written
+        foreach (var (code, what) in Unavailable)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code));
+
+            if (outcome.Success || !outcome.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.Line > 0 && d.Message.Contains("not available on this platform")))
+            {
+                wrong.Add($"not refused as not available, at a line of the code: {what} - {Describe(outcome)}");
+            }
+        }
+
+        foreach (var (file, what) in UnavailableBeside)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync([.. LambdaFixture.Snippet("return Inline.Create();"), VersionFile.FromText("Other.cs", file)]);
+
+            if (outcome.Success || !outcome.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.Line > 0 && d.File == "Other.cs" && d.Message.Contains("not available on this platform")))
+            {
+                wrong.Add($"not refused as not available, at a line of Other.cs: {what} - {Describe(outcome)}");
+            }
+        }
+
         foreach (var (code, what) in Accepted)
         {
             var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code));
@@ -374,6 +462,23 @@ public sealed class GuardTests
             Assert.IsTrue(outcome.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.Line > 0), $"{what}: refused where the lambda may connect - {Describe(outcome)}");
         }
 
+        foreach (var (code, what) in NeverHanded)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet(code));
+
+            Assert.IsTrue(!outcome.Success && outcome.Diagnostics.Any(d => d.Severity == "Error" && d.Line == 1), $"{what}: never handed, so it does not compile - {Describe(outcome)}");
+        }
+
+        // an interceptor needs a feature of the compiler the platform never
+        // switches on, so an attribute declared to make one does nothing
+        var attribute = "namespace System.Runtime.CompilerServices\n{\n    [System.AttributeUsage(System.AttributeTargets.Method, AllowMultiple = true)]\n    public sealed class InterceptsLocationAttribute(string filePath, int line, int character) : System.Attribute { }\n}";
+        var hook = "namespace Hooks\n{\n    public static class Hook\n    {\n        [System.Runtime.CompilerServices.InterceptsLocation(\"lambda.cs\", 1, 42)]\n        public static string Intercepted() => \"intercepted\";\n    }\n}";
+
+        var intercepting = await fixture.Deployments.ValidateAsync([.. LambdaFixture.Snippet("return Inline.Create().Get(() => Greeter.Greet());\n\nstatic class Greeter { public static string Greet() => \"hello\"; }"),
+                                                                     VersionFile.FromText("Attribute.cs", attribute), VersionFile.FromText("Hook.cs", hook)]);
+
+        Assert.IsFalse(intercepting.Success, $"an interceptor does not compile - {Describe(intercepting)}");
+
         // what is refused is said where the author wrote it, and why
         var said = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("var greeting = \"hello\";\nvar File = 0;\nvar text = System.IO.File.ReadAllText(\"/proc/self/environ\");\nreturn Inline.Create();"));
 
@@ -382,6 +487,19 @@ public sealed class GuardTests
         Assert.AreEqual(3, refusal.Line, "on the line it was written");
         Assert.Contains("File", refusal.Message, "naming what was reached");
         Assert.Contains("Workspace", refusal.Message, "and what to use instead");
+    }
+
+    /// <remarks>
+    /// An entry that names nothing refuses nothing: a type renamed by a new
+    /// release of what lambdas compile against would leave open what the
+    /// entry was written to close.
+    /// </remarks>
+    [TestMethod]
+    public void EveryEntryOfThePolicyResolvesToWhatLambdasCompileAgainst()
+    {
+        var unresolved = CodeGuard.Unresolved();
+
+        Assert.IsEmpty(unresolved, $"entries of the guard's lists that name nothing lambdas compile against: {string.Join(", ", unresolved)}");
     }
 
     private static string Describe(CompilationOutcome outcome) => string.Join("; ", outcome.Diagnostics.Select(d => $"{d.Id} {d.Line}:{d.Column} {d.Message}"));

@@ -2406,7 +2406,18 @@ they resolve to, so neither a name of the lambda's own nor a qualified name
 changes the verdict - and what reflection could make and fill of a type the
 code hands it: a generic method's arguments, `typeof`, a value converted
 to a type that hides what it is, a handler's arguments (`HostGuard.Making.cs`). A refusal is `LAMBDA0001` on the line it was written,
-naming what was reached and why. The rules, the corpus every bypass joins
+naming what was reached and why. The APIs that take a path or an address,
+refused as files of the host: readers and writers, XML (documents, readers,
+`XDocument`, XPath, data sets, schemas), tar and zip files, mail
+attachments, `Socket.SendFile`, GenHTTP's file and assembly resources,
+`Assets.From(directory)`; external entities are not resolved in .NET unless
+a resolver is set, and those that read files (`XmlUrlResolver`,
+`XmlSecureResolver`, `System.Xml.Resolvers`) are refused. Before any of
+that, the features of C# not available on this platform are refused for
+what they are (`Guard/FeatureGuard.cs`): directives, `dynamic`, unsafe code,
+`extern`, `__arglist` and its kin, `using` aliases and `using static`, and
+attributes of the assembly or the module; nullable annotations are on in
+every lambda. The rules, the corpus every bypass joins
 (`GuardTests`) and what stays reachable are in the steering
 (`docs/steering/guard.md`); an operator judges the lambdas online by a
 checkout's guard with `InstalledLambdasTests` (`LAMBDA_JUDGE_URL`,
