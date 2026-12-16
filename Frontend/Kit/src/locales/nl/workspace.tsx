@@ -126,6 +126,8 @@ export const workspace: KitMessages['workspace'] = {
     created: (name) => `Nieuwe app gemaakt: ${name}`,
     draft: 'Klaar om te proberen in een concept',
     draftBroken: 'Dit concept werkt nog niet',
+    draftGone: 'Dit concept staat niet meer open',
+    draftGoneNote: 'Het is online gezet of verworpen.',
     saved: 'Wijziging opgeslagen (nog niet online)',
     putOnline: 'Online zetten',
     earlier: 'Vorige versie teruggezet',

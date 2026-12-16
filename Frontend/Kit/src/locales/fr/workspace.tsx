@@ -118,6 +118,8 @@ export const workspace: KitMessages['workspace'] = {
     created: (name) => `Nouvelle application créée : ${name}`,
     draft: 'Prêt à essayer dans un brouillon',
     draftBroken: 'Ce brouillon ne fonctionne pas encore',
+    draftGone: 'Ce brouillon n’est plus en cours',
+    draftGoneNote: 'Il a été mis en ligne ou abandonné.',
     saved: 'Modification enregistrée (pas encore en ligne)',
     putOnline: 'Mettre en ligne',
     earlier: 'Version précédente restaurée',

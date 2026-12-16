@@ -42,7 +42,9 @@ export function Outcome({ control, job, choice, onAgain }: { control: Control; j
   // the draft it left is gone since - put online, or discarded - so there is
   // nothing left to try, and what the verdict says about it is history
   const gone = result?.feature != null && !left && result.version == null && (result.ok || job.state === 'cancelled');
-  const { tone, headline, notes } = gone ? { ...judged, tone: 'quiet' as Tone, notes: [t.features.missingText] } : judged;
+  const { tone, headline, notes } = gone
+    ? { tone: 'quiet' as Tone, headline: t.features.missingTitle, notes: [simple ? t.simple.missingDraftText : t.features.missingText] }
+    : judged;
 
   const version = result?.version ?? undefined;
   const online = result?.online ?? undefined;

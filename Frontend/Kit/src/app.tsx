@@ -5,7 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { IconSpinner } from './components/Icons';
 import { Shell, type ShellLink } from './components/Shell';
 import { ToastHost } from './components/Toast';
-import { loadSite, useLanguage, useT } from './i18n';
+import { loadSite, syncLanguage, useLanguage, useT } from './i18n';
 import { inLanguage, isLanguage, languageOf, preferredLanguage } from './i18n/languages';
 import { NotFound } from './pages/NotFound';
 import { useTheme } from './theme';
@@ -138,8 +138,17 @@ export function LocalizedSite({ links, pages, isFixed = isWorkspace, discord = f
  */
 function Localized({ pages, children }: { pages: ReadonlySet<string>; children: ReactNode }) {
   const { language } = useParams();
+  const valid = isLanguage(language);
 
-  if (!isLanguage(language)) {
+  // keep the language cookie aligned with the localized page being read,
+  // so opening the unprefixed editor or source view from here uses the same language
+  useEffect(() => {
+    if (valid) {
+      syncLanguage(language);
+    }
+  }, [valid, language]);
+
+  if (!valid) {
     return <Unlocalized pages={pages} />;
   }
 

@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'Annuleren',
   publish: 'Laatste wijziging online zetten',
   deployed: 'Klaar. Bezoekers zien nu de nieuwste wijziging.',
+  restored: 'Klaar. Bezoekers zien nu die eerdere wijziging.',
   refused: 'Wijziging kon niet online worden gezet',
   refusedText: 'Er is een probleem waardoor hij niet kan draaien. Wat eerder online stond, staat nog steeds online.',
   fixRefused: 'Los het probleem op waardoor de nieuwste wijziging niet werkt, en zet haar online.',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: 'Zet wat eerder online stond weer online.',
   behindText: 'Je app is gewijzigd nadat dit concept is gestart. Werk het concept eerst bij zodat het de nieuwste wijzigingen bevat. De agent kan dit voor je doen.',
   mergeText: 'Dit vervangt wat er nu online staat. Alle opgeslagen gegevens blijven bewaard.',
-  mergeUndo: 'Je kunt vanuit het overzicht altijd weer terug.',
+  mergeUndo: 'Je kunt vanuit Geschiedenis altijd weer terug.',
+  missingDraftText: 'Het is online gezet of verworpen. Kijk in Geschiedenis voor gepubliceerde wijzigingen.',
+  delete: 'App verwijderen',
+  deleteTitle: 'Deze app verwijderen?',
+  deleteFailed: 'Deze app kon niet worden verwijderd.',
+  changing: 'De agent werkt deze app bij',
   profiles: {
     cloud: {
       premiumText:

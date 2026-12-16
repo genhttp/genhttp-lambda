@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'Annulla',
   publish: 'Metti online l’ultima modifica',
   deployed: 'Fatto. Ora i visitatori vedono l’ultima modifica.',
+  restored: 'Fatto. Ora i visitatori vedono quella modifica precedente.',
   refused: 'Impossibile mettere online la modifica',
   refusedText: 'C’è un problema che le impedisce di funzionare. Ciò che era online prima è ancora attivo.',
   fixRefused: 'Risolvi il problema che impedisce all’ultima modifica di funzionare e mettila online.',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: 'Rimetti online ciò che era online prima.',
   behindText: 'La tua app è cambiata dopo l’inizio di questa bozza. Aggiorna prima la bozza in modo che includa le ultime modifiche: l’agente può farlo per te.',
   mergeText: 'Sostituisce ciò che è attualmente online. Tutti i dati salvati restano invariati.',
-  mergeUndo: 'Puoi sempre tornare indietro dalla panoramica.',
+  mergeUndo: 'Puoi sempre tornare indietro dalla Cronologia.',
+  missingDraftText: 'È stata messa online o scartata. Controlla la Cronologia per le modifiche pubblicate.',
+  delete: 'Elimina app',
+  deleteTitle: 'Eliminare questa app?',
+  deleteFailed: 'Impossibile eliminare questa app.',
+  changing: 'L’agente sta aggiornando questa app',
   profiles: {
     cloud: {
       premiumText:

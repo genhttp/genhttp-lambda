@@ -172,6 +172,19 @@ public sealed class AgentRunTests
         Assert.IsFalse(result.Deployed, "and nothing put online, whatever the agent said");
         Assert.AreEqual("I put the dark mode online for everybody.", result.Summary, "its words are shown as its words");
 
+        // once the owner puts the draft online, the run still names the draft it
+        // left so the editor can mark it gone rather than offering to try again
+        using (var merged = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{claims.PrivateKey}/features/{dark}/merge", new MergeFeatureRequest(Deploy: true)))
+        {
+            Assert.IsTrue(merged.IsSuccessStatusCode, "putting the draft online succeeds");
+        }
+
+        var afterMerge = (await AgentCalls.EndedAsync(fixture, claims.PrivateKey)).Job!.Result!;
+
+        Assert.AreEqual(dark, afterMerge.Feature, "the merged draft key is still recorded on the run");
+        Assert.AreEqual("Dark mode", afterMerge.FeatureName, "the merged draft name is still recorded on the run");
+        Assert.IsNull(afterMerge.Preview, "a merged draft has no preview anymore");
+
         // a run cut short shows the draft it left and claims nothing else
         var half = await fixture.CreateLambdaAsync("half");
         await fixture.DeployAsync(half.PrivateKey);

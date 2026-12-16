@@ -355,18 +355,21 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
 
         var privateKey = run.LambdaId is { } id ? await PrivateKeyOfAsync(id, cancellation) : null;
 
-        // the draft it left, as it is now: still there, and whether its
-        // preview is online to be tried
+        // the draft it left: kept by key and name even after it is merged or
+        // discarded so pages can tell it is gone rather than treating the run
+        // as having left nothing behind; preview is only set while it is open
         string? feature = null, featureName = null;
         bool? preview = null;
 
         if (deeds.Wrote && deeds.Feature != null && privateKey != null)
         {
+            feature = deeds.Feature;
+            featureName = deeds.FeatureName;
+
             var found = (await features.ListAsync(privateKey, cancellation)).FirstOrDefault(f => f.Key == deeds.Feature);
 
             if (found != null)
             {
-                feature = found.Key;
                 featureName = found.Name;
                 preview = found.Online;
             }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { LambdaSummary } from '../api';
 import { IconDots, IconExternal } from '../components/Icons';
-import { useT } from '../i18n';
+import { rememberLanguage, useLanguage, useT } from '../i18n';
 import { useCopy } from '../ui/copy';
 
 /** The app's name, what it is, whether it is online, and the way out to it and to its editor. */
@@ -23,6 +23,7 @@ export function AppHeader({
 }) {
   const t = useT();
   const said = t.workspace;
+  const language = useLanguage();
   const [menu, setMenu] = useState(false);
   const [copied, copy] = useCopy(editorLink);
   const holder = useRef<HTMLDivElement>(null);
@@ -97,7 +98,7 @@ export function AppHeader({
                   {said.openApp}
                 </a>
               )}
-              <a href={editorLink} target="_blank" rel="noreferrer" className="block px-4 py-2 text-sm hover:bg-slate-100 dark:hover:bg-ink-850">
+              <a href={editorLink} target="_blank" rel="noreferrer" onClick={() => rememberLanguage(language)} className="block px-4 py-2 text-sm hover:bg-slate-100 dark:hover:bg-ink-850">
                 {said.openEditor}
               </a>
               <button

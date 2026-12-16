@@ -157,6 +157,9 @@ export const workspace = {
     undo: 'Undo',
     draft: 'Ready to try in a draft',
     draftBroken: 'This draft isn’t working yet',
+    /** Shown on a past turn when the draft it created has since been put online or discarded elsewhere. */
+    draftGone: 'This draft is no longer open',
+    draftGoneNote: 'It was put online or discarded.',
     saved: 'Change saved (not online yet)',
     putOnline: 'Put online',
     earlier: 'Restored the previous version',

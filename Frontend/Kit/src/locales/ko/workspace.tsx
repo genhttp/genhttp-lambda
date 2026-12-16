@@ -137,6 +137,8 @@ export const workspace: KitMessages['workspace'] = {
     created: (name) => `새 앱을 만들었어요: ${name}`,
     draft: '초안으로 써 볼 준비가 됐어요',
     draftBroken: '이 초안이 아직 제대로 동작하지 않아요',
+    draftGone: '이 초안은 더 이상 열려 있지 않아요',
+    draftGoneNote: '온라인으로 전환됐거나 삭제됐어요.',
     saved: '변경 사항이 저장됐어요 (아직 온라인 전환 전)',
     putOnline: '온라인으로 전환',
     earlier: '이전 버전으로 되돌렸어요',

@@ -39,7 +39,7 @@ export function EditorBanners({
   onChooseView: (view: View) => void;
   featurePath: (key: string, view?: FeatureView) => string;
 }) {
-  const { lambda, agent } = useControl();
+  const { lambda, agent, simple } = useControl();
   const installation = useInstallation();
   const t = useEditorT();
   const said = t.frame;
@@ -104,7 +104,7 @@ export function EditorBanners({
             ? <IconSpinner className="h-4 w-4 shrink-0 text-accent-500 dark:text-accent-400" />
             : <IconSpark className="h-4 w-4 shrink-0 text-accent-500 dark:text-accent-400" />}
           <p className="min-w-0 flex-1 truncate">
-            <span className="font-medium">{change.state === 'running' ? said.changing : said.waiting}</span>
+            <span className="font-medium">{change.state === 'running' ? (simple ? t.simple.changing : said.changing) : said.waiting}</span>
             <span className="text-slate-500"> - {change.prompt}</span>
           </p>
           <Link

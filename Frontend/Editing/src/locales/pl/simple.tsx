@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'Anuluj',
   publish: 'Udostępnij najnowszą zmianę',
   deployed: 'Gotowe. Odwiedzający widzą teraz najnowszą zmianę.',
+  restored: 'Gotowe. Odwiedzający widzą teraz wcześniejszą zmianę.',
   refused: 'Nie udało się udostępnić zmiany',
   refusedText: 'Wystąpił problem, który uniemożliwia jej działanie. To, co było wcześniej online, nadal działa.',
   fixRefused: 'Napraw problem uniemożliwiający działanie najnowszej zmiany i udostępnij ją.',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: 'Przywróć to, co było wcześniej online.',
   behindText: 'Twoja aplikacja zmieniła się od czasu utworzenia tego szkicu. Najpierw zaktualizuj szkic, aby uwzględniał najnowsze zmiany – agent może to zrobić za ciebie.',
   mergeText: 'To zastąpi to, co jest teraz online. Wszystkie zapisane dane pozostaną nienaruszone.',
-  mergeUndo: 'Zawsze możesz wrócić do poprzedniego stanu z poziomu przeglądu.',
+  mergeUndo: 'Zawsze możesz wrócić do poprzedniego stanu z poziomu Historii.',
+  missingDraftText: 'Został udostępniony albo odrzucony. Sprawdź opublikowane zmiany w Historii.',
+  delete: 'Usuń aplikację',
+  deleteTitle: 'Usunąć tę aplikację?',
+  deleteFailed: 'Nie udało się usunąć tej aplikacji.',
+  changing: 'Agent aktualizuje tę aplikację',
   profiles: {
     cloud: {
       premiumText:

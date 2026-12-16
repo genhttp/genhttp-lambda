@@ -96,14 +96,14 @@ export function useEditorNavigation({
     : WRITABLE.includes(section) ? `${base}/${section}` : null;
 
   const go = useCallback(
-    (to: string) => {
+    (to: string, state?: unknown) => {
       if (editing && dirty.current && !to.startsWith(editing) && !window.confirm(said.leave)) {
         return false;
       }
 
       dirty.current = false;
       setUnsaved(false);
-      navigate(to);
+      navigate(to, state === undefined ? undefined : { state });
 
       return true;
     },
@@ -277,7 +277,7 @@ export function useEditorNavigation({
 
       const search = query.toString();
 
-      go(`${base}/change${search ? `?${search}` : ''}`);
+      go(`${base}/change${search ? `?${search}` : ''}`, { focus: true });
     },
     [base, go],
   );

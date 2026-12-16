@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { isActive } from '@genhttp-lambda/kit/api';
 import { useAgentChoice } from '@genhttp-lambda/kit/components/AgentChoice';
@@ -53,6 +53,8 @@ export function ChangeTab() {
 
   // a feature asked for by the link - "ask the agent" on a feature - or the
   // one the last change left open, which is what a next request builds on
+  const location = useLocation();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const open = (key?: string | null) => (key && control.features.some((f) => f.key === key) ? key : null);
   const target = open(params.get('feature')) ?? open(job?.result?.feature) ?? null;
@@ -60,6 +62,7 @@ export function ChangeTab() {
   // a request the link suggests - bringing a draft up to date - goes into the
   // box once, to be sent or changed; a reload does not put it back
   const suggested = params.get('ask');
+  const shouldFocus = (location.state as { focus?: boolean } | null)?.focus === true;
 
   useEffect(() => {
     if (!suggested) {
@@ -75,6 +78,17 @@ export function ChangeTab() {
 
     window.requestAnimationFrame(() => composer.current?.focus());
   }, [suggested, setPrompt, setParams]);
+
+  // "Request a change" from the overview lands straight in the box once the
+  // agent state is loaded, clearing the router state so a reload does not steal focus
+  useEffect(() => {
+    if (!shouldFocus || !state?.available) {
+      return;
+    }
+
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    window.requestAnimationFrame(() => composer.current?.focus());
+  }, [shouldFocus, state?.available, location.pathname, location.search, navigate]);
 
   /*
    * Stopping is asked first - a change stopped is lost - and the button says

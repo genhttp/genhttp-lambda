@@ -39,7 +39,7 @@ export const simple: EditorMessages['simple'] = {
   ),
   enterKey: 'Wert eingeben',
   activity: 'Heute',
-  hits: 'Aufrufe heute',
+  hits: 'Anfragen heute',
   hitsTitle: 'Alle Seiten, Bilder und Anfragen, die Ihre App heute ausgeliefert hat',
   lastVisit: 'Letzter Besuch',
   noVisit: 'Noch keiner',
@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'Abbrechen',
   publish: 'Neueste Änderung online stellen',
   deployed: 'Erledigt. Besucher sehen jetzt die neueste Änderung.',
+  restored: 'Erledigt. Besucher sehen jetzt die frühere Änderung.',
   refused: 'Änderung konnte nicht online gehen',
   refusedText: 'Ein Problem verhindert, dass sie läuft. Was vorher online war, ist weiterhin online.',
   fixRefused: 'Behebe das Problem, durch das die neueste Änderung nicht läuft, und stelle sie online.',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: 'Den vorherigen Stand wieder online stellen.',
   behindText: 'Ihre App wurde geändert, seit dieser Entwurf begonnen wurde. Aktualisieren Sie den Entwurf zuerst, damit er die neuesten Änderungen enthält. Der Agent kann das für Sie übernehmen.',
   mergeText: 'Dadurch wird ersetzt, was derzeit online ist. Alle gespeicherten Daten bleiben erhalten.',
-  mergeUndo: 'Sie können jederzeit über die Übersicht zurückwechseln.',
+  mergeUndo: 'Sie können jederzeit über den Verlauf zurückwechseln.',
+  missingDraftText: 'Er wurde entweder online gestellt oder verworfen. Veröffentlichte Änderungen finden Sie im Verlauf.',
+  delete: 'App löschen',
+  deleteTitle: 'Diese App löschen?',
+  deleteFailed: 'Diese App konnte nicht gelöscht werden.',
+  changing: 'Der Agent aktualisiert diese App',
   profiles: {
     cloud: {
       premiumText:

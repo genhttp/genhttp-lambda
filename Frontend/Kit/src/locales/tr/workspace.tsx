@@ -126,6 +126,8 @@ export const workspace: KitMessages['workspace'] = {
     created: (name) => `Yeni bir uygulama oluşturuldu: ${name}`,
     draft: 'Bir taslakta denemeye hazır',
     draftBroken: 'Bu taslak henüz çalışmıyor',
+    draftGone: 'Bu taslak artık açık değil',
+    draftGoneNote: 'Yayına alındı veya silindi.',
     saved: 'Değişiklik kaydedildi (henüz yayında değil)',
     putOnline: 'Yayına al',
     earlier: 'Önceki sürüm geri yüklendi',

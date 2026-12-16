@@ -70,6 +70,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: 'Annuler',
   publish: 'Mettre la dernière modification en ligne',
   deployed: 'C’est fait. Les visiteurs voient désormais la dernière modification.',
+  restored: 'C’est fait. Les visiteurs voient désormais cette modification antérieure.',
   refused: 'La modification n’a pas pu être mise en ligne',
   refusedText: 'Un problème l’empêche de fonctionner. Ce qui était en ligne auparavant reste accessible.',
   fixRefused: 'Corrigez le problème qui empêche la dernière modification de fonctionner, puis mettez-la en ligne.',
@@ -87,7 +88,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: 'Remettre en ligne ce qui l’était auparavant.',
   behindText: 'Votre application a été modifiée depuis la création de ce brouillon. Mettez d’abord le brouillon à jour pour intégrer les dernières modifications. L’agent peut s’en charger pour vous.',
   mergeText: 'Cela remplace ce qui est actuellement en ligne. Toutes les données enregistrées restent intactes.',
-  mergeUndo: 'Vous pouvez toujours revenir en arrière depuis la vue d’ensemble.',
+  mergeUndo: 'Vous pouvez toujours revenir en arrière depuis l’Historique.',
+  missingDraftText: 'Il a été soit mis en ligne, soit abandonné. Consultez l’Historique pour voir les modifications publiées.',
+  delete: 'Supprimer l’application',
+  deleteTitle: 'Supprimer cette application ?',
+  deleteFailed: 'Impossible de supprimer cette application.',
+  changing: 'L’agent met à jour cette application',
   profiles: {
     cloud: {
       premiumText:

@@ -72,6 +72,7 @@ export const simple: EditorMessages['simple'] = {
   cancel: '취소',
   publish: '최신 변경 사항을 온라인으로 전환',
   deployed: '완료했어요. 이제 방문자에게 최신 변경 사항이 보여요.',
+  restored: '완료했어요. 이제 방문자에게 이전 변경 사항이 보여요.',
   refused: '변경 사항을 온라인으로 전환하지 못했어요',
   refusedText: '실행을 막는 문제가 있어요. 이전에 온라인이던 앱이 계속 유지되고 있어요.',
   fixRefused: '최신 변경 사항이 실행되지 않는 문제를 고치고 온라인으로 전환해 주세요.',
@@ -89,7 +90,12 @@ export const simple: EditorMessages['simple'] = {
   undoTitle: '이전에 온라인이던 앱을 다시 온라인으로 전환해요.',
   behindText: '이 초안을 시작한 뒤에 앱이 변경되었어요. 먼저 최신 변경 사항이 반영되도록 초안을 업데이트하세요. 에이전트에게 맡길 수도 있어요.',
   mergeText: '현재 온라인인 앱을 대체해요. 저장된 데이터는 모두 그대로 유지돼요.',
-  mergeUndo: '개요에서 언제든 이전 상태로 되돌릴 수 있어요.',
+  mergeUndo: '기록에서 언제든 이전 상태로 되돌릴 수 있어요.',
+  missingDraftText: '온라인으로 전환됐거나 삭제됐어요. 게시된 변경 사항은 기록에서 확인하세요.',
+  delete: '앱 삭제',
+  deleteTitle: '이 앱을 삭제할까요?',
+  deleteFailed: '이 앱을 삭제하지 못했어요.',
+  changing: '에이전트가 이 앱을 업데이트하고 있어요',
   profiles: {
     cloud: {
       premiumText:

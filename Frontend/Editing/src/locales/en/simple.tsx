@@ -93,6 +93,8 @@ export const simple = {
 
   publish: 'Put latest change online',
   deployed: 'Done. Visitors now see the latest change.',
+  /** Toast after restoring or switching to an earlier change in History or undoing a change. */
+  restored: 'Done. Visitors now see that earlier change.',
   refused: 'Change could not go online',
   refusedText: 'There is a problem preventing it from running. What was online before is still live.',
   fixRefused: 'Fix the issue preventing the latest change from running, and put it online.',
@@ -112,7 +114,16 @@ export const simple = {
 
   behindText: 'Your app changed after this draft was started. Update the draft first so it includes the latest changes. The agent can do this for you.',
   mergeText: 'This replaces what’s currently online. All saved data stays intact.',
-  mergeUndo: 'You can always switch back from the overview.',
+  /** Under mergeText in the Put online dialog; History is frame.sections.history. */
+  mergeUndo: 'You can always switch back from History.',
+  /** Shown on a past agent request whose draft has since been put online or discarded; History is frame.sections.history. */
+  missingDraftText: 'It was either put online or discarded. Check History for published changes.',
+  /** App menu item and deletion dialog in the simple view, without calling the app a lambda. */
+  delete: 'Delete app',
+  deleteTitle: 'Delete this app?',
+  deleteFailed: 'Could not delete this app.',
+  /** Banner above sections while the agent works in the simple view, without calling the app a lambda. */
+  changing: 'Agent is updating this app',
 
   /**
    * The tile that offers hosting it professionally, on the public platform
