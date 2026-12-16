@@ -5,8 +5,6 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-using GenHTTP.Lambda.Api.Databases;
-
 namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 
 /// <summary>

@@ -424,7 +424,7 @@ export function Viewer({ selection, files, listing, tools }: {
       return <div className={`${empty} p-6 text-sm text-red-500`}>{failure}</div>;
     }
 
-    if (!loaded || loaded.path !== selection.path) {
+    if (loaded?.path !== selection.path) {
       return <div className={`${empty} items-center justify-center`}><Loading>{said.readingFile(name)}</Loading></div>;
     }
 

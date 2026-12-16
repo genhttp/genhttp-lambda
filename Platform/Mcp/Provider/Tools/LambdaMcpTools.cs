@@ -11,7 +11,6 @@ using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment.Model;
-using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Features;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Logging;

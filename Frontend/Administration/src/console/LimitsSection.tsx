@@ -156,7 +156,7 @@ function fromDraft(draft: Draft): AdminLimits | null {
   const others = [...LIFETIME, ...EVERY_LAMBDA, ...EVERYBODY];
   const rest = others.map((limit) => read(limit.key, limit.bytes));
 
-  if (tiers.some((t) => t === null) || rest.some((v) => v === null) || !STARTS.includes(draft.defaultTier ?? '')) {
+  if (tiers.includes(null) || rest.includes(null) || !STARTS.includes(draft.defaultTier ?? '')) {
     return null;
   }
 
@@ -406,7 +406,7 @@ function Input({ id, label, column, limit, value, changed, valid, onChange }: {
   onChange: (value: string) => void;
 }) {
   const unit = limit.unit;
-  const hours = unit === 'hours' ? Number(value) : NaN;
+  const hours = unit === 'hours' ? Number(value) : Number.NaN;
 
   return (
     <div className="min-w-0">

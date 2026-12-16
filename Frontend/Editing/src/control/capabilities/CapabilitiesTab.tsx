@@ -128,7 +128,7 @@ export function CapabilitiesTab() {
         onClose={() => setSwitchingOff(null)}
         onConfirm={(c, name) => {
           setSwitchingOff(null);
-          act(c.id, () => api.disableCapability(privateKey, c.id), said.switchedOff(name));
+          void act(c.id, () => api.disableCapability(privateKey, c.id), said.switchedOff(name));
         }}
       />
 
@@ -137,7 +137,7 @@ export function CapabilitiesTab() {
         onClose={() => setGivingUp(null)}
         onConfirm={(c, name) => {
           setGivingUp(null);
-          act(c.id, () => api.withdrawCapability(privateKey, c.id), said.givenUp(name));
+          void act(c.id, () => api.withdrawCapability(privateKey, c.id), said.givenUp(name));
         }}
       />
     </Section>

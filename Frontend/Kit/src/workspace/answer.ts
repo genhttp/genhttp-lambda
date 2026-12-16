@@ -76,6 +76,6 @@ export function renderAnswer(text: string): string {
   return parser
     .render(text.trim())
     // a wide table scrolls on its own rather than widening the conversation
-    .replace(/<table>/g, '<div class="table-frame"><table>')
-    .replace(/<\/table>/g, '</table></div>');
+    .replaceAll('<table>', '<div class="table-frame"><table>')
+    .replaceAll('</table>', '</table></div>');
 }

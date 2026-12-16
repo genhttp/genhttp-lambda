@@ -1,9 +1,6 @@
 using GenHTTP.Api.Content.Documentation;
 using GenHTTP.Api.Protocol;
 
-using GenHTTP.Lambda.Services.Capabilities;
-using GenHTTP.Lambda.Api;
-using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Rest.Infrastructure;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Configuration;

@@ -4,7 +4,6 @@ using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Logging;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Capabilities;
-using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;

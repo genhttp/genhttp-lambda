@@ -4,7 +4,6 @@ using GenHTTP.Api.Content.Documentation;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Configuration;
-using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Blocking;
 using GenHTTP.Lambda.Services.Meta;

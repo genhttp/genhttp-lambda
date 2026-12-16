@@ -6,7 +6,6 @@ using GenHTTP.Lambda.Rest.Infrastructure;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Services.Agents;
 
-using GenHTTP.Modules.IO;
 using GenHTTP.Modules.Reflection;
 using GenHTTP.Modules.Webservices;
 

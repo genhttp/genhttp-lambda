@@ -105,7 +105,7 @@ function read(): Kept {
     // a browser that keeps nothing knows no apps - and loses none it was not told about
   }
 
-  if (cached && cached.raw === raw) {
+  if (cached?.raw === raw) {
     return cached.value;
   }
 

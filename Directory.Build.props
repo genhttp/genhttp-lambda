@@ -33,6 +33,13 @@
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <NoWarn>$(NoWarn);CS1591,CS1572,CS1573</NoWarn>
 
+        <!--
+            CA1873 asks for a guard around every log call with arguments: each
+            change logs what it did, and its arguments are a key or a number,
+            never costly - so it would only hold up every pull request
+        -->
+        <NoWarn>$(NoWarn);CA1873</NoWarn>
+
     </PropertyGroup>
 
     <!--

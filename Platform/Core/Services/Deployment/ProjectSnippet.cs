@@ -116,7 +116,7 @@ public static class ProjectSnippet
         }
 
         builder.Append($"public static class {Class}").Append('\n');
-        builder.Append("{").Append('\n');
+        builder.Append('{').Append('\n');
         builder.Append("    // Workspace, Resources, Secret and Database come from Platform/, for every file").Append('\n');
 
         // what the resources were called before, which a snippet written then
@@ -149,7 +149,7 @@ public static class ProjectSnippet
         }
 
         builder.Append("    }").Append('\n');
-        builder.Append("}").Append('\n');
+        builder.Append('}').Append('\n');
 
         foreach (var member in root.Members.Where(IsType))
         {

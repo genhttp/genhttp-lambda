@@ -181,12 +181,10 @@ async function fetchPage(args, sites) {
     : decoded;
   const part = content.slice(start, start + LENGTH);
 
-  lines.push('');
-  lines.push(part || (start > 0 ? '(nothing more)' : '(nothing to read: a page put together by scripts shows nothing here)'));
+  lines.push('', part || (start > 0 ? '(nothing more)' : '(nothing to read: a page put together by scripts shows nothing here)'));
 
   if (start + LENGTH < content.length) {
-    lines.push('');
-    lines.push(`[cut at ${start + part.length} of ${content.length} characters: call again with start ${start + part.length} to read on]`);
+    lines.push('', `[cut at ${start + part.length} of ${content.length} characters: call again with start ${start + part.length} to read on]`);
   }
 
   return lines.join('\n');

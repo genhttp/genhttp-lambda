@@ -217,13 +217,13 @@ export function EditorSidebar({
                 <>
                   {live && !demo && !simple && (
                     <button type="button" role="menuitem" className={menuItem} disabled={busy !== null}
-                            onClick={() => { close(); deploy(lambda.activeVersion!); }}>
+                            onClick={() => { close(); void deploy(lambda.activeVersion!); }}>
                       {said.redeploy(lambda.activeVersion!)}
                     </button>
                   )}
                   {live && !demo && (
                     <button type="button" role="menuitem" className={menuItem} disabled={busy !== null}
-                            onClick={() => { close(); undeploy(); }}>
+                            onClick={() => { close(); void undeploy(); }}>
                       {said.takeOffline}
                     </button>
                   )}

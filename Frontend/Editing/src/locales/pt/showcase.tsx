@@ -31,7 +31,7 @@ export const showcase: EditorMessages['showcase'] = {
   add: 'Adicionar à vitrine',
   takeOff: 'Remover da vitrine',
   needs: (missing) =>
-    `Adicione ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} e ${missing[missing.length - 1]}` : missing[0]}.`,
+    `Adicione ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} e ${missing.at(-1)}` : missing[0]}.`,
   tooLong: 'Um ou mais campos excedem o limite de tamanho.',
   allSaved: 'Todas as alterações foram salvas.',
   preview: 'Prévia',

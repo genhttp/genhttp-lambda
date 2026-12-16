@@ -57,7 +57,7 @@ export function Chart({ title, hint, labels, series, format, dark, height = 190,
     labels.map((_, i) => series.slice(0, si + 1).reduce((sum, s) => sum + (s.values[i] ?? 0), 0)));
 
   const max = shape === 'stacked'
-    ? Math.max(1, ...(stacks[stacks.length - 1] ?? [0]))
+    ? Math.max(1, ...(stacks.at(-1) ?? [0]))
     : Math.max(1, ...series.flatMap((s) => s.values));
   // the floor stays at zero: a memory curve read against a cropped axis makes
   // every wobble look like a leak

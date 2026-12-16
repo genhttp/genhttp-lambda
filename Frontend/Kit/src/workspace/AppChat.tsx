@@ -185,7 +185,7 @@ export function AppChat({
       if (active) {
         setFollowing({ run: job, steps: job.steps, received: Date.now(), files: job.files ?? null });
 
-        if (!existing || existing.state !== job.state) {
+        if (existing?.state !== job.state) {
           keepTurn(key, {
             ...(existing ?? { id: job.id, kind: 'change', at: Date.now(), prompt: job.prompt, attachments: job.attachments ?? undefined }),
             state: job.state,
@@ -199,7 +199,7 @@ export function AppChat({
 
       // ended - here or elsewhere, in the editor's Change section say: it is a
       // turn of this conversation all the same
-      if (!existing || existing.state !== job.state || !existing.result) {
+      if (existing?.state !== job.state || !existing.result) {
         keepTurn(key, {
           ...(existing ?? { id: job.id, kind: 'change', at: Date.now() - job.seconds * 1000, prompt: job.prompt }),
           state: job.state,
@@ -251,7 +251,7 @@ export function AppChat({
   const running = turns.some((turn) => activeState(turn.state)) || isActive(agent?.job);
   const blocked = summary?.lambda.blocked != null;
   const offered = agent?.available ?? true;
-  const spent = agent != null && agent.available && agent.left <= 0;
+  const spent = agent?.available === true && agent.left <= 0;
   const wanted = prompt.trim();
   const possible = !sending && !running && !spent && offered && !blocked && !gone && choice.ready && !attachments.uploading;
   const ready = wanted.length >= 3 && possible;

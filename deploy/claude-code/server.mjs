@@ -513,7 +513,7 @@ export function createRunner(config, options = {}) {
     let job;
 
     while ((job = lane.take()) !== null) {
-      work(lane, job);
+      void work(lane, job);
     }
   }
 
@@ -771,7 +771,7 @@ export function createRunnerServer(runner, options = {}) {
         return send(res, 400, { error: 'That does not look like an editor key.' });
       }
 
-      if (key && !/^[0-9]{1,18}$/.test(lambda)) {
+      if (key && !/^\d{1,18}$/.test(lambda)) {
         return send(res, 400, { error: 'A change needs the lambda it belongs to.' });
       }
 
@@ -825,7 +825,7 @@ export function createRunnerServer(runner, options = {}) {
 
     // the newest job of a lambda, which is how the control center finds a
     // change it did not start in this tab
-    const byLambda = /^\/lambda\/([0-9]{1,18})$/.exec(url.pathname);
+    const byLambda = /^\/lambda\/(\d{1,18})$/.exec(url.pathname);
 
     if (byLambda && req.method === 'GET') {
       const job = jobs.get(latest.get(lambdaTag(host, byLambda[1])));

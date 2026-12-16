@@ -164,7 +164,9 @@ public sealed class BrandingService(IDbContextFactory<LambdaDbContext> databases
 
             await database.SaveChangesAsync(cancellation);
 
-            return (_current = current.Named(given), current.Given);
+            _current = current.Named(given);
+
+            return (_current, current.Given);
         }
         finally
         {
@@ -267,7 +269,9 @@ public sealed class BrandingService(IDbContextFactory<LambdaDbContext> databases
 
             await database.SaveChangesAsync(cancellation);
 
-            return (_current = current.With(BrandLook.Of(accent, second, current.Look.TextFont, current.Look.HeadingFont)), current.Look);
+            _current = current.With(BrandLook.Of(accent, second, current.Look.TextFont, current.Look.HeadingFont));
+
+            return (_current, current.Look);
         }
         finally
         {
@@ -297,7 +301,9 @@ public sealed class BrandingService(IDbContextFactory<LambdaDbContext> databases
 
             await database.SaveChangesAsync(cancellation);
 
-            return (_current = current.With(look), current.Look);
+            _current = current.With(look);
+
+            return (_current, current.Look);
         }
         finally
         {

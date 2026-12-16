@@ -4,8 +4,7 @@ import { ApiError, api, type OwnSource } from '@genhttp-lambda/kit/api';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
 import { IconAlert, IconCheck, IconClose, IconExternal, IconScale, IconSpinner, IconStar } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
-import { useT } from '../i18n';
-import { useEditorT } from '../i18n';
+import { useEditorT, useT } from '../i18n';
 import { Link } from '@genhttp-lambda/kit/i18n/links';
 import { useControl } from './context';
 import { Section, Switch } from '@genhttp-lambda/kit/ui/ui';
@@ -113,7 +112,7 @@ export function SourceTab({ onChanged }: { onChanged?: () => void }) {
     try {
       await api.withdrawSource(privateKey);
 
-      setState((was) => (was && was.source ? { ...was, source: { ...was.source, published: false } } : was));
+      setState((was) => (was?.source ? { ...was, source: { ...was.source, published: false } } : was));
       setEnabled(false);
       setConfirming(false);
 
@@ -184,7 +183,7 @@ export function SourceTab({ onChanged }: { onChanged?: () => void }) {
               event.preventDefault();
 
               if (changed && !tooLong && !saving) {
-                save();
+                void save();
               }
             }}
           >

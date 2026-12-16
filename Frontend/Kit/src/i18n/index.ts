@@ -39,7 +39,7 @@ export function localeLoaders<M, T>(
   const byLanguage = new Map<string, () => Promise<M>>();
 
   for (const [path, load] of Object.entries(modules)) {
-    const match = path.match(/\/locales\/([^/]+)\//);
+    const match = /\/locales\/([^/]+)\//.exec(path);
 
     if (match) {
       byLanguage.set(match[1], load);

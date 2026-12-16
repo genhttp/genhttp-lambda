@@ -149,7 +149,7 @@ export function DeploymentsTab() {
 function Timeline({ history }: { history: Activation[] }) {
   const said = useEditorT().deployments;
   const now = Date.now();
-  const from = now - 7 * 24 * 3600_000;
+  const from = now - 7 * 24 * 3_600_000;
 
   const blocks = history
     .map((entry) => ({

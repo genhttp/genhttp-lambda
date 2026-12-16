@@ -1,7 +1,6 @@
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
 
-using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Meta.Model;
 
 using GenHTTP.Modules.DependencyInjection;

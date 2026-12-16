@@ -248,7 +248,7 @@ export function AgentMark({ origin, git = false, written, detail = false }: {
   // an effort, which are two of them
   if (written?.writer === 'build-agent') {
     const values = written.options ?? { model: written.model ?? '', effort: written.effort ?? '' };
-    const place = (name: string) => (order && order.includes(name) ? order.indexOf(name) : Number.MAX_SAFE_INTEGER);
+    const place = (name: string) => (order?.includes(name) ? order.indexOf(name) : Number.MAX_SAFE_INTEGER);
     const ranOn = Object.keys(values)
       .sort((a, b) => place(a) - place(b))
       .map((name) => values[name])

@@ -5,7 +5,6 @@ using System.Text;
 
 using GenHTTP.Api.Content;
 using GenHTTP.Lambda.Infrastructure;
-using GenHTTP.Lambda.Integrations.Sqlite;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;

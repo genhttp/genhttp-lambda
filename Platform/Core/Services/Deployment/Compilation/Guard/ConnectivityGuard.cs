@@ -1,7 +1,6 @@
 using GenHTTP.Lambda.Services.Deployment.Model;
 
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 

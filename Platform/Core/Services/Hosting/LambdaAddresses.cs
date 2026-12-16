@@ -1,6 +1,5 @@
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Configuration;
-using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Settings;
 
 namespace GenHTTP.Lambda.Services.Hosting;

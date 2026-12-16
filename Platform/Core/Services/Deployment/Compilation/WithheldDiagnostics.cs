@@ -3,7 +3,6 @@ using System.Reflection;
 
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Capabilities;
-using GenHTTP.Lambda.Services.Deployment.Model;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;

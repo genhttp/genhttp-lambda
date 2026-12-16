@@ -5,7 +5,6 @@ using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Rest.Infrastructure;
 using GenHTTP.Lambda.Rest.Model;
 using GenHTTP.Lambda.Api.Databases;
-using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Branding;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Deployment.Compilation;

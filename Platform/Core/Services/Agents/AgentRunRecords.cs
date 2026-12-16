@@ -277,7 +277,7 @@ public sealed class AgentRunRecords(IDbContextFactory<LambdaDbContext> databases
     {
         var text = JsonSerializer.Serialize(data, Format);
 
-        using (await _turns.TakeAsync(StripeOf(run)))
+        using (await _turns.TakeAsync(StripeOf(run), CancellationToken.None))
         {
             for (var attempt = 0; ; attempt++)
             {

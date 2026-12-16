@@ -56,7 +56,7 @@ export function faces(family: string, files: SharedFile[]): string {
 }
 
 /** A colour as the kit's style sheet keeps it: its channels, for an opacity to be written behind them. */
-const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(' ');
+const channels = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(' ');
 
 /**
  * What the colours set of the kit's style sheet, as the server writes it into

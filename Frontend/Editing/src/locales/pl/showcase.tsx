@@ -32,7 +32,7 @@ export const showcase: EditorMessages['showcase'] = {
   add: 'Dodaj do galerii',
   takeOff: 'Usuń z galerii',
   needs: (missing) =>
-    `Dodaj ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} i ${missing[missing.length - 1]}` : missing[0]}.`,
+    `Dodaj ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} i ${missing.at(-1)}` : missing[0]}.`,
   tooLong: 'Co najmniej jedno pole przekracza limit długości.',
   allSaved: 'Wszystkie zmiany zapisane.',
   preview: 'Podgląd',

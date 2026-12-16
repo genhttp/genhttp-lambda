@@ -173,19 +173,17 @@ export function DataTab({ kind }: {
       ) : current == null ? null : nothing ? (
         <p className="surface p-6 text-center text-sm text-slate-500">{kind === 'database' ? said.simple.noRecords : said.simple.nothing}</p>
       ) : (
-        <>
-          <div>
-            {kind === 'secrets' ? (
-              <SecretsPanel listing={secrets} readOnly={demo} kept={kept} onChanged={changed} />
-            ) : kind === 'database' ? (
-              <DatabasePanel enabled={current.enabled} readOnly={demo} kept={kept} generation={generation} />
-            ) : simple ? (
-              <SavedFiles key={generation} />
-            ) : (
-              <WorkspaceView key={generation} store={current} readOnly={demo} kept={kept} onChanged={changed} />
-            )}
-          </div>
-        </>
+        <div>
+          {kind === 'secrets' ? (
+            <SecretsPanel listing={secrets} readOnly={demo} kept={kept} onChanged={changed} />
+          ) : kind === 'database' ? (
+            <DatabasePanel enabled={current.enabled} readOnly={demo} kept={kept} generation={generation} />
+          ) : simple ? (
+            <SavedFiles key={generation} />
+          ) : (
+            <WorkspaceView key={generation} store={current} readOnly={demo} kept={kept} onChanged={changed} />
+          )}
+        </div>
       )}
 
       <Dialog

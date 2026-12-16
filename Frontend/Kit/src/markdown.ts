@@ -174,9 +174,9 @@ export function renderMarkdown(source: string, place: MarkdownPlace): string {
   return parser
     .render(source, env)
     // a list of things to do, the way it is written on a repository
-    .replace(/<li>(<p>)?\[( |x|X)\]\s/g, (_, paragraph: string | undefined, mark: string) =>
+    .replace(/<li>(<p>)?\[([ xX])\]\s/g, (_, paragraph: string | undefined, mark: string) =>
       `<li class="task">${paragraph ?? ''}<input type="checkbox" disabled${mark === ' ' ? '' : ' checked'}> `)
     // a wide table scrolls on its own rather than widening the page
-    .replace(/<table>/g, '<div class="table-frame"><table>')
-    .replace(/<\/table>/g, '</table></div>');
+    .replaceAll('<table>', '<div class="table-frame"><table>')
+    .replaceAll('</table>', '</table></div>');
 }

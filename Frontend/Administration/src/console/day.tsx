@@ -90,11 +90,11 @@ export function describe(day: TypicalDay, stretch: Stretch): { ranges: string; s
   const runs: { from: number; to: number }[] = [];
 
   for (const slot of slots) {
-    const last = runs[runs.length - 1];
+    const last = runs.at(-1);
 
     if (!slot.marked) continue;
 
-    if (last && last.to === slot.start) {
+    if (last?.to === slot.start) {
       last.to = slot.start + 60;
     } else {
       runs.push({ from: slot.start, to: slot.start + 60 });
@@ -102,10 +102,10 @@ export function describe(day: TypicalDay, stretch: Stretch): { ranges: string; s
   }
 
   // a run up to the operator's midnight and one from it are one
-  if (runs.length > 1 && runs[0].from === slots[0].start && runs[runs.length - 1].to === slots[0].start + 1440) {
+  if (runs.length > 1 && runs[0].from === slots[0].start && runs.at(-1)!.to === slots[0].start + 1440) {
     const first = runs.shift()!;
 
-    runs[runs.length - 1].to = first.to + 1440;
+    runs.at(-1)!.to = first.to + 1440;
   }
 
   const said = runs.map((run) => `${clockOf(run.from)}–${clockOf(run.to)}`);
@@ -117,7 +117,7 @@ export function describe(day: TypicalDay, stretch: Stretch): { ranges: string; s
   const peakStart = busiest * 60 + offset();
 
   return {
-    ranges: said.length <= 1 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}`,
+    ranges: said.length <= 1 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said.at(-1)}`,
     share: total > 0 ? part / total : 0,
     peak: `${clockOf(peakStart)}–${clockOf(peakStart + 60)}`,
     allDay: marked.every(Boolean),
@@ -180,9 +180,9 @@ export function DayChart({ day, dark, label, stretch, height = 150 }: { day: Typ
   slots.forEach((slot, i) => {
     if (!slot.marked) return;
 
-    const last = runs[runs.length - 1];
+    const last = runs.at(-1);
 
-    if (last && last.to === i - 1) {
+    if (last?.to === i - 1) {
       last.to = i;
     } else {
       runs.push({ from: i, to: i });

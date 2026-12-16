@@ -153,7 +153,7 @@ export async function runContainer(config, job, { guide, stream, spawnFn = spawn
 
   // named by the runner, not by an id a platform chose: installations that
   // share the runner must not be able to name another's container
-  const box = `build-${randomUUID().replace(/-/g, '').slice(0, 24)}`;
+  const box = `build-${randomUUID().replaceAll('-', '').slice(0, 24)}`;
 
   job.box = box;
 

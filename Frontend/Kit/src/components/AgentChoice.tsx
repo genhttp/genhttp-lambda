@@ -47,7 +47,7 @@ function remembered(): Record<string, string> {
       return {};
     }
 
-    const values: Record<string, string> = { ...(kept.options ?? {}) };
+    const values: Record<string, string> = { ...kept.options };
 
     if (kept.model && !values.model) values.model = kept.model;
     if (kept.effort && !values.effort) values.effort = kept.effort;

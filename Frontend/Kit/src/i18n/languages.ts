@@ -181,7 +181,7 @@ export function preferredLanguage(): Language {
 }
 
 function readCookie(): Language | null {
-  const match = document.cookie.match(/(?:^|;\s*)lang=([a-z-]+)/);
+  const match = /(?:^|;\s*)lang=([a-z-]+)/.exec(document.cookie);
 
   return match && isLanguage(match[1]) ? match[1] : null;
 }

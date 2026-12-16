@@ -95,7 +95,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
     private IAgentProvider Require()
         => provider ?? throw new ProviderException(ResponseStatus.NotFound, "This installation does not have an agent.");
 
-    private AgentCapabilities CapabilitiesOf(IAgentProvider agent) => agent.Capabilities;
+    private static AgentCapabilities CapabilitiesOf(IAgentProvider agent) => agent.Capabilities;
 
     #endregion
 
@@ -182,7 +182,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
 
         foreach (var run in runs)
         {
-            var lambda = run.LambdaId is { } id ? (await records.KeysOfAsync(id))?.PublicKey : null;
+            var lambda = run.LambdaId is { } id ? (await records.KeysOfAsync(id, cancellation))?.PublicKey : null;
 
             var own = files.Where(f => f.RunId == run.Id).ToList();
 
@@ -511,8 +511,8 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
 
     private sealed record NewRunOf(AgentRunEntity Entity, string Credential);
 
-    private NewRunOf NewRun(AgentRunKind kind, string prompt, AgentChoice choice, AgentAsk ask, AgentRunEntity? previous, long? lambda, int? before,
-                            EditorView view)
+    private static NewRunOf NewRun(AgentRunKind kind, string prompt, AgentChoice choice, AgentAsk ask, AgentRunEntity? previous, long? lambda, int? before,
+                                   EditorView view)
     {
         var (credential, hash) = AgentCredentials.Issue();
 

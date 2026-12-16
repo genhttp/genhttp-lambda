@@ -361,7 +361,7 @@ export function CodeTab({ onDirty }: { onDirty: (dirty: boolean) => void }) {
 
     if (feature) {
       // saved into a draft is saved to be tried, so its preview shows it
-      commitFeature();
+      void commitFeature();
     } else {
       setSaving('save');
     }
@@ -371,7 +371,7 @@ export function CodeTab({ onDirty }: { onDirty: (dirty: boolean) => void }) {
     if (dirty) {
       setSaving('deploy');
     } else {
-      commit(true);
+      void commit(true);
     }
   }
 

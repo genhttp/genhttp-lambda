@@ -126,7 +126,7 @@ export function harvest(tool, body) {
  * else a change reports is; reading analytics or the source changes nothing.
  */
 export function settingsOf(tool, input, body) {
-  if (!body || body.ok !== true) return [];
+  if (body?.ok !== true) return [];
 
   switch (tool) {
     case 'enable_capability':

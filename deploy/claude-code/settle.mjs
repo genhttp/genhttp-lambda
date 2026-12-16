@@ -44,7 +44,7 @@ export function settleRun(job, outcome) {
   const last = job.steps[job.steps.length - 1];
   const closing = concluded ? outcome.closing : '';
 
-  if (last?.kind === 'say' && closing && closing.includes(last.text.replace(/…$/, ''))) job.steps.pop();
+  if (last?.kind === 'say' && closing?.includes(last.text.replace(/…$/, ''))) job.steps.pop();
 
   // the CLI writes an error as a message too, which is no line of the agent's
   const said = job.steps[job.steps.length - 1];

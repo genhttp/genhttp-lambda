@@ -1,9 +1,7 @@
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Capabilities;
-using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Meta.Model;
-using GenHTTP.Lambda.Services.Settings;
 
 using Microsoft.EntityFrameworkCore;
 

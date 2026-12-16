@@ -34,7 +34,7 @@ export const showcase = {
   add: 'Add to showcase',
   takeOff: 'Remove from showcase',
   needs: (missing: string[]) =>
-    `Please add ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}` : missing[0]}.`,
+    `Please add ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]}.`,
   tooLong: 'One or more fields exceed the length limit.',
   allSaved: 'All changes saved.',
   preview: 'Preview',

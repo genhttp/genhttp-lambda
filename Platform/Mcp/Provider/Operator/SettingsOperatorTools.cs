@@ -3,11 +3,9 @@ using System.ComponentModel.DataAnnotations;
 using GenHTTP.Api.Content.Documentation;
 
 using GenHTTP.Lambda.Api;
-using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
-using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Integrations;
 using GenHTTP.Lambda.Services.Optimization;
 using GenHTTP.Lambda.Services.QuietHours;

@@ -218,7 +218,7 @@
    */
   const copy = document.querySelector('.copy');
   const shrink = (element, smallest) => {
-    let size = parseFloat(getComputedStyle(element).fontSize);
+    let size = Number.parseFloat(getComputedStyle(element).fontSize);
 
     while (copy.scrollHeight > copy.clientHeight && size > smallest) {
       element.style.fontSize = `${--size}px`;
@@ -230,8 +230,8 @@
 
   // the facts sit on one line, which a longer language may not fit
   const facts = document.getElementById('facts');
-  while (facts.scrollWidth > facts.clientWidth && parseFloat(getComputedStyle(facts).fontSize) > 16) {
-    facts.style.fontSize = `${parseFloat(getComputedStyle(facts).fontSize) - 1}px`;
+  while (facts.scrollWidth > facts.clientWidth && Number.parseFloat(getComputedStyle(facts).fontSize) > 16) {
+    facts.style.fontSize = `${Number.parseFloat(getComputedStyle(facts).fontSize) - 1}px`;
   }
 
   window.CARDS = Object.keys(SCENES);

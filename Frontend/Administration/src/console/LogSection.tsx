@@ -215,7 +215,7 @@ export function LogSection({ access }: { access: Access }) {
         .then((result) => alive && setCallers(result))
         .catch(() => alive && setCallers(null));
 
-    read();
+    void read();
 
     // far slower than the tail: this walks the whole ring, and who is out
     // there changes by the minute rather than by the second

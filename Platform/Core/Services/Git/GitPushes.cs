@@ -269,7 +269,7 @@ public sealed class GitPushes(GitStore store, GitHistory history, ILambdaCatalog
     {
         var made = chain.Select(c => c.ToString()).ToHashSet(StringComparer.Ordinal);
 
-        foreach (var (key, tip) in index.Features.Where(f => made.Contains(f.Value.Commit)).ToList())
+        foreach (var (key, _) in index.Features.Where(f => made.Contains(f.Value.Commit)).ToList())
         {
             var (_, name) = await features.DeleteAsync(lambda.PrivateKey, key, lambda.Author);
 

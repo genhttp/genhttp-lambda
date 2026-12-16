@@ -1,6 +1,6 @@
 # Docker images, backups and releases
 
-Read whole before changing a Dockerfile (`Hosts/*/Dockerfile`, `deploy/claude-code`), `deploy/cloud`, the health check (`HealthProbe`) or `.github/workflows/release.yml`. Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+Read whole before changing a Dockerfile (`Hosts/*/Dockerfile`, `deploy/claude-code`), `deploy/cloud`, the health check (`HealthProbe`) or the workflows (`.github/workflows`). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
 
 - **Docker**: a Dockerfile per host (`Hosts/<host>/Dockerfile`, built from the
   root). **The community image runs on GenHTTP's internal engine (owner)**:
@@ -33,3 +33,20 @@ Read whole before changing a Dockerfile (`Hosts/*/Dockerfile`, `deploy/claude-co
   system gets a folder of its own, and another provider for Claude Code is
   configuration of this one, never an image. Image names are what installations
   pull, so they stay when a folder moves.
+
+- **CI and SonarCloud**: `build.yml` hands the tests' coverage (coverlet) and
+  an analysis to SonarCloud (project `GenHTTP.Lambda`, organization
+  `kaliumhexacyanoferrat`, the README's badge) where the `SONAR_TOKEN` secret
+  is there - not for a fork's pull request. The scanner turns
+  `TreatWarningsAsErrors` off for the build it wraps, so the plain build
+  before it stays the gate: never merge the two. **The quality gate
+  `GenHTTP Lambda` (owner)** - no new issue, every new security hotspot
+  reviewed, 80% of new code covered - is checked by the job `Quality gate` on
+  pull requests only (on main the gate judges all since the last version), and
+  nothing depends on it, so a pull request below it shows red and the images
+  still build: whether it is merged is the owner's to decide. Coverage is
+  that of the .NET tests; `Frontend`, `deploy`, `docs` and `Testing` are
+  analyzed but not counted. Coverage is that of lines and conditions together
+  **(owner)**, though an `await` inside `await using` counts branches nobody
+  wrote. CA1873 is off **(owner)** (`Directory.Build.props`): every log call
+  with arguments trips it, and every change logs.

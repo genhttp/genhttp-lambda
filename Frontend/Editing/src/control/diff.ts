@@ -70,7 +70,7 @@ export function compare(before: LambdaFile[], after: LambdaFile[]): FileDiff[] {
 }
 
 function split(code: string): string[] {
-  return code === '' ? [] : code.replace(/\r\n/g, '\n').split('\n');
+  return code === '' ? [] : code.replaceAll('\r\n', '\n').split('\n');
 }
 
 function diffLines(a: string[], b: string[]): DiffLine[] | null {
@@ -151,9 +151,7 @@ function group(lines: DiffLine[]): Hunk[] {
     const line = lines[index];
 
     if (line.kind !== 'same') {
-      if (!current) {
-        current = lines.slice(Math.max(0, index - CONTEXT), index);
-      }
+      current ??= lines.slice(Math.max(0, index - CONTEXT), index);
 
       current.push(line);
       quiet = 0;

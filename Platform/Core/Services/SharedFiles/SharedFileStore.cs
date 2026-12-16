@@ -128,7 +128,9 @@ public sealed class SharedFileStore(IDbContextFactory<LambdaDbContext> databases
 
             if (existing == null)
             {
-                database.SharedFiles.Add(existing = new SharedFileEntity { Name = name, Hash = hash });
+                existing = new SharedFileEntity { Name = name, Hash = hash };
+
+                database.SharedFiles.Add(existing);
                 rows.Add(existing);
             }
 

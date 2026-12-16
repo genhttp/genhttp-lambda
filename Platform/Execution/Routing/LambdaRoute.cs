@@ -6,7 +6,6 @@ using GenHTTP.Lambda.Services.Analytics;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Protection;
-using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Services.Telemetry;
 using GenHTTP.Lambda.Services.Visits;
 

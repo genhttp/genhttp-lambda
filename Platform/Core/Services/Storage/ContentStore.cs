@@ -108,7 +108,7 @@ public sealed class ContentStore(LambdaOptions options, IDbContextFactory<Lambda
 
         var added = false;
 
-        using var turn = await _turns.TakeAsync(lambdaId);
+        using var turn = await _turns.TakeAsync(lambdaId, CancellationToken.None);
 
         var now = DateTime.UtcNow;
 

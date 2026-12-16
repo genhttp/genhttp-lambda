@@ -83,6 +83,10 @@ jobs:
       # absent where a pull request comes from a fork: the analysis is skipped there
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+    outputs:
+      # the task SonarCloud computes the analysis in, for the quality gate
+      analysis: ${{ steps.analysis.outputs.task }}
+
     steps:
 
       # the whole history, so SonarCloud can tell new code from old
@@ -143,12 +147,62 @@ jobs:
           -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
 
       - name: End analysis
+        id: analysis
         if: env.SONAR_TOKEN != ''
-        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+        run: |
+          dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+          report=$(find .sonarqube -name report-task.txt | head -n 1)
+          echo "task=$(grep -oP '(?<=^ceTaskId=).+' "$report")" >> "$GITHUB_OUTPUT"
 
       # verify every composable project packs cleanly
       - name: Pack
         run: dotnet pack GenHTTP.Lambda.slnx --no-build -c Release -o artifacts
+
+  # a check of its own, so a pull request below the gate shows red while the
+  # images still build: the owner decides whether it is merged anyway. Pull
+  # requests only - on main the gate judges everything since the last version
+  quality:
+
+    name: Quality gate
+
+    needs: backend
+
+    if: github.event_name == 'pull_request' && needs.backend.outputs.analysis != ''
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Wait for the quality gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          TASK: ${{ needs.backend.outputs.analysis }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          api=https://sonarcloud.io/api
+          state=PENDING
+
+          for attempt in $(seq 1 60); do
+            task=$(curl -sf -u "$SONAR_TOKEN:" "$api/ce/task?id=$TASK" || true)
+            state=$(jq -r .task.status <<< "$task")
+            [[ "$state" == SUCCESS || "$state" == FAILED || "$state" == CANCELED ]] && break
+            sleep 5
+          done
+
+          if [[ "$state" != SUCCESS ]]; then
+            echo "::error::SonarCloud did not compute the analysis: $state"
+            exit 1
+          fi
+
+          gate=$(curl -sf -u "$SONAR_TOKEN:" "$api/qualitygates/project_status?analysisId=$(jq -r .task.analysisId <<< "$task")")
+
+          jq -r '.projectStatus.conditions[] | "\(.status)\t\(.metricKey) is \(.actualValue // "-") (fails \(.comparator) \(.errorThreshold))"' <<< "$gate"
+          echo "https://sonarcloud.io/summary/new_code?id=GenHTTP.Lambda&pullRequest=$PULL_REQUEST"
+
+          if [[ "$(jq -r .projectStatus.status <<< "$gate")" != OK ]]; then
+            echo "::error::The pull request does not pass the quality gate: see the conditions above"
+            exit 1
+          fi
 
   cloud:
 

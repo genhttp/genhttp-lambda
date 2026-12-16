@@ -176,7 +176,7 @@ function describe(context, file, item, englishCatalog, targetCatalog)
 
   for (const [, label] of described.english.matchAll(/\bb\('((?:[^'\\]|\\.)+)'\)/g))
   {
-    const place = context.labels.get(label.replace(/\\'/g, "'"));
+    const place = context.labels.get(label.replaceAll(String.raw`\'`, "'"));
     const translated = place ? context.translated(place.file, place.segments) : undefined;
 
     if (translated?.kind === 'leaf' && !described.labels.some((known) => known.english === label))

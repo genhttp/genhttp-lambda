@@ -8,7 +8,6 @@ using GenHTTP.Modules.Mcp;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Analytics;
-using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Meta.Model;

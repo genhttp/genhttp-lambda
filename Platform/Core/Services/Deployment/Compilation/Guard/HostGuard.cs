@@ -526,7 +526,7 @@ internal static partial class HostGuard
             ReachKind.Dynamic => Late,
             ReachKind.Unclassified => broken.Value ? null : Unclassified,
             ReachKind.Result => reach.Symbol is ITypeSymbol result ? Refused(compilation, result, anywhere: true) ?? Consumed(result, reach.Consumer) : null,
-            ReachKind.Converted => reach.Symbol is ITypeSymbol to && reach.Receiver is { } from ? HandedOn(compilation, from, to) : null,
+            ReachKind.Converted => reach.Symbol is ITypeSymbol to && reach.Receiver is { } from ? HandedOn(from, to) : null,
             ReachKind.Kept => reach.Symbol is ITypeSymbol kept && Leads(kept) ? Kept : null,
             ReachKind.Type => reach.Symbol is ITypeSymbol type ? Refused(compilation, type, anywhere: false) : null,
             ReachKind.Described => null,
@@ -873,7 +873,7 @@ internal static partial class HostGuard
     /// it may: what leads to the server stays what it is, and a delegate,
     /// whose target is what it closes over, does not become an object.
     /// </summary>
-    private static string? HandedOn(Microsoft.CodeAnalysis.Compilation compilation, ITypeSymbol from, ITypeSymbol to)
+    private static string? HandedOn(ITypeSymbol from, ITypeSymbol to)
     {
         if (Leads(from) && !Leads(to))
         {

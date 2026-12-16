@@ -476,7 +476,7 @@ internal sealed class SqliteDatabaseProvider(string dataDirectory, ILogger<Sqlit
     /// runs.
     /// </para>
     /// </remarks>
-    private DatabaseOptimization Optimize(string file, CancellationToken cancellation)
+    private static DatabaseOptimization Optimize(string file, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
 

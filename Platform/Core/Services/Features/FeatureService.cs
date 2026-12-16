@@ -6,7 +6,6 @@ using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Capabilities;
-using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Meta.Model;
@@ -476,7 +475,7 @@ public sealed class FeatureService(IDbContextFactory<LambdaDbContext> databases,
 
         {
             // the copy is made: what follows is seen through whoever cancels
-            var (database, lambda, entity, turn) = await LockedAsync(privateKey, feature);
+            var (database, lambda, entity, turn) = await LockedAsync(privateKey, feature, CancellationToken.None);
 
             await using var context = database;
 
@@ -489,9 +488,9 @@ public sealed class FeatureService(IDbContextFactory<LambdaDbContext> databases,
 
             entity.Modified = DateTime.UtcNow;
 
-            await database.SaveChangesAsync();
+            await database.SaveChangesAsync(CancellationToken.None);
 
-            return FeatureDescriber.Describe(entity, await NewestAsync(database, lambda.Id));
+            return FeatureDescriber.Describe(entity, await NewestAsync(database, lambda.Id, CancellationToken.None));
         }
     }
 
@@ -772,7 +771,7 @@ public sealed class FeatureService(IDbContextFactory<LambdaDbContext> databases,
             // on is what the change before it left behind
             database.ChangeTracker.Clear();
 
-            var turn = await _turns.TakeAsync(id);
+            var turn = await _turns.TakeAsync(id, CancellationToken.None);
 
             try
             {

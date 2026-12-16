@@ -109,7 +109,7 @@ export function AnalyticsTab() {
         })
         .catch((error) => alive && setFailure(error instanceof ApiError ? error.message : said.loadFailed));
 
-    load();
+    void load();
 
     const back = () => document.visibilityState === 'visible' && load();
 

@@ -1,7 +1,6 @@
 using GenHTTP.Api.Content;
 
 using GenHTTP.Lambda.Infrastructure;
-using GenHTTP.Lambda.Services.Hosting;
 
 using Microsoft.Extensions.DependencyInjection;
 
