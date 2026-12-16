@@ -3,6 +3,8 @@
 [![Cloud: genhttp.dev](https://img.shields.io/badge/cloud-genhttp.dev-blue)](https://genhttp.dev/)
 [![Community: community.genhttp.run](https://img.shields.io/badge/community-community.genhttp.run-green)](https://community.genhttp.run/)
 [![Documentation](https://img.shields.io/badge/docs-community.genhttp.run%2Fdocs-purple)](https://community.genhttp.run/docs/)
+
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=GenHTTP.Lambda&metric=coverage)](https://sonarcloud.io/dashboard?id=GenHTTP.Lambda)
 [![Docker Hub: genhttp/lambda](https://img.shields.io/docker/pulls/genhttp/lambda?label=genhttp%2Flambda&logo=docker)](https://hub.docker.com/r/genhttp/lambda)
 
 **A self-hosted platform for the apps your coding agent builds.**
