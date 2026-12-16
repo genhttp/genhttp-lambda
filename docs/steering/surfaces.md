@@ -83,8 +83,13 @@ refuse; and `Chooses` where the lambda decides what it reaches through it.
 - **agent**: claims `GenHTTP.Lambda.Capabilities.Agent`; chooses what the
   agent is asked.
 
-## Not yet
+## Beside the platform's list
 
-- What every lambda may use of .NET is still the policy's deny-list: an
-  allow-list - a namespace whole only where all of it is fine, types one by
-  one where it is mixed, what nobody assessed refused - is the next step.
+- What every lambda may use of .NET is the platform's list
+  ([guard.md](guard.md), What a lambda may use); what a capability's own
+  assemblies hold and what it claims is not on it but decided here
+  (`SurfaceGuard.Decides`), so a capability assesses its own surface and
+  the list never names it.
+- The editor offers what the code may name of either, by identity
+  (`HostGuard.Offers`): a capability's surface for the lambda the code is
+  of, and nothing it would refuse.

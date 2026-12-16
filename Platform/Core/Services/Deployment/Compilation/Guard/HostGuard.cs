@@ -77,6 +77,8 @@ internal static partial class HostGuard
 
     private const string Unclassified = "the guard cannot tell what it reaches, so it is refused";
 
+    private const string NotListed = "it is not among what a lambda may use of what the platform is built on";
+
     #endregion
 
     #region Rules
@@ -416,7 +418,15 @@ internal static partial class HostGuard
         new("System.IAsyncDisposable", "DisposeAsync", Server, Overloads.OfServer),
         new("GenHTTP.Api.Infrastructure.IEndPoint", "Dispose", Server),
         new("System.IDisposable", "Dispose", Server, Overloads.OfEndPoint)
-    }.ToLookup(r => (r.Type, r.Name));
+    }
+    // an algorithm named by a string is made by CryptoConfig, which makes
+    // whatever type the name names - each declares its own Create(string)
+    .Concat(new[]
+    {
+        "HashAlgorithm", "KeyedHashAlgorithm", "HMAC", "MD5", "SHA1", "SHA256", "SHA384", "SHA512", "SymmetricAlgorithm", "Aes", "DES",
+        "TripleDES", "RC2", "Rijndael", "AsymmetricAlgorithm", "RSA", "DSA", "ECDsa", "ECDiffieHellman", "RandomNumberGenerator"
+    }.Select(t => new Rule($"System.Security.Cryptography.{t}", "Create", Reflection, Overloads.ByName)))
+    .ToLookup(r => (r.Type, r.Name));
 
     /// <summary>
     /// What leads from a request to the server and the platform behind it,
@@ -533,12 +543,145 @@ internal static partial class HostGuard
             return ("LAMBDA0001", why, found, through);
         }
 
+        if (Unavailable(compilation, reach, surfaces) is var (missing, shown))
+        {
+            return ("LAMBDA0001", NotListed, shown ? missing : null, null);
+        }
+
         if (reach.Symbol != null && surfaces.Judge(reach.Symbol) is var (id, said))
         {
             return (id, said, null, null);
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether code may name a type or member - reached on the given type -
+    /// as far as can be told without the code around it: what the editor's
+    /// completions offer, so that they never offer what is refused.
+    /// </summary>
+    internal static bool Offers(Microsoft.CodeAnalysis.Compilation compilation, ISymbol symbol, ITypeSymbol? receiver, SurfaceGuard surfaces)
+    {
+        ReachKind? kind = symbol switch
+        {
+            ITypeSymbol => ReachKind.Type,
+            IMethodSymbol => ReachKind.Invoked,
+            IEventSymbol => ReachKind.Subscribed,
+            IPropertySymbol or IFieldSymbol => ReachKind.Read,
+            _ => null
+        };
+
+        if (kind is not { } how)
+        {
+            return true;
+        }
+
+        var on = receiver != null && !SymbolEqualityComparer.Default.Equals(receiver, symbol.ContainingType) ? receiver : null;
+
+        var reach = new Reach(symbol, how, Location.None, on);
+
+        var refused = symbol is ITypeSymbol type ? Refused(compilation, type, anywhere: false) : Member(compilation, symbol, how, on);
+
+        return refused == null && Unavailable(compilation, reach, surfaces) == null && surfaces.Judge(symbol) == null;
+    }
+
+    /// <summary>
+    /// The type a reach leads to that is not among what a lambda may use
+    /// (<see cref="IsAvailable"/>), and whether to name it rather than what
+    /// was reached - or nothing where all of it is.
+    /// </summary>
+    /// <remarks>
+    /// Asked of what the code names and calls, not of what an expression
+    /// merely is: what a member it may call returns is judged as it is
+    /// used in turn.
+    /// </remarks>
+    private static (INamedTypeSymbol Type, bool Shown)? Unavailable(Microsoft.CodeAnalysis.Compilation compilation, Reach reach, SurfaceGuard surfaces)
+    {
+        if (reach.Symbol is not { } reached || reach.Kind is ReachKind.Result or ReachKind.Converted or ReachKind.Kept or ReachKind.Described
+                                                             or ReachKind.Dynamic or ReachKind.Unclassified)
+        {
+            return null;
+        }
+
+        if (reached is ITypeSymbol type)
+        {
+            return Unavailable(compilation, type, surfaces) is { } named ? (named, true) : null;
+        }
+
+        // of a type, what describes it is decided by itself (TypeMembers)
+        if (surfaces.Decides(reached) || IsTypeReceiver(compilation, Normalize(reached), reach.Receiver))
+        {
+            return null;
+        }
+
+        if (reached is IMethodSymbol { IsGenericMethod: true } generic)
+        {
+            foreach (var argument in generic.TypeArguments)
+            {
+                if (Unavailable(compilation, argument, surfaces) is { } named)
+                {
+                    return (named, true);
+                }
+            }
+        }
+
+        if (OwnerOf(Normalize(reached)) is not { } owner || Unavailable(compilation, owner, surfaces) is not { } missing)
+        {
+            return null;
+        }
+
+        // what a type it may use inherits is part of that type: a connection
+        // disposed of plainly is disposed of as the component it derives from
+        if (reach.Receiver is INamedTypeSymbol receiver && Inherits(receiver, owner))
+        {
+            return Unavailable(compilation, receiver, surfaces) is { } through ? (through, true) : null;
+        }
+
+        return (missing, !missing.OriginalDefinition.Equals(owner.OriginalDefinition, SymbolEqualityComparer.Default));
+    }
+
+    private static bool Inherits(INamedTypeSymbol type, INamedTypeSymbol from)
+    {
+        var target = from.OriginalDefinition;
+
+        for (var current = type.BaseType; current != null; current = current.BaseType)
+        {
+            if (current.OriginalDefinition.Equals(target, SymbolEqualityComparer.Default))
+            {
+                return true;
+            }
+        }
+
+        return type.AllInterfaces.Any(i => i.OriginalDefinition.Equals(target, SymbolEqualityComparer.Default));
+    }
+
+    private static INamedTypeSymbol? Unavailable(Microsoft.CodeAnalysis.Compilation compilation, ITypeSymbol type, SurfaceGuard surfaces)
+    {
+        switch (type)
+        {
+            case IArrayTypeSymbol array:
+                return Unavailable(compilation, array.ElementType, surfaces);
+
+            case INamedTypeSymbol named:
+                if (!IsAvailable(compilation, named) && !surfaces.Decides(named))
+                {
+                    return named;
+                }
+
+                foreach (var argument in named.TypeArguments)
+                {
+                    if (Unavailable(compilation, argument, surfaces) is { } missing)
+                    {
+                        return missing;
+                    }
+                }
+
+                return named.ContainingType != null ? Unavailable(compilation, named.ContainingType, surfaces) : null;
+
+            default:
+                return null;
+        }
     }
 
     /// <summary>
@@ -1018,7 +1161,10 @@ internal static partial class HostGuard
         OfServer,
 
         /// <summary>Disposing of an end point of the server.</summary>
-        OfEndPoint
+        OfEndPoint,
+
+        /// <summary>Those that take only a string: what to make, by its name.</summary>
+        ByName
     }
 
     /// <summary>
@@ -1043,6 +1189,7 @@ internal static partial class HostGuard
                 Overloads.Writing => kind == ReachKind.Written,
                 Overloads.OfServer => Receives(receiver, "GenHTTP.Api.Infrastructure.IServer"),
                 Overloads.OfEndPoint => Receives(receiver, "GenHTTP.Api.Infrastructure.IEndPoint"),
+                Overloads.ByName => parameters.Length == 1 && parameters[0].Type.SpecialType == SpecialType.System_String,
                 _ => true
             };
         }

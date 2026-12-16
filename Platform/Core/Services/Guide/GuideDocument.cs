@@ -234,6 +234,7 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             - No source generators run ([GeneratedRegex] fails with CS8795): keep a new Regex(...) in a static field. A local build of a clone runs them.
             - Not available: preprocessor directives (#region, #if, #nullable - string? is always on), dynamic, unsafe code and pointers, stackalloc, fixed, extern, __arglist, __makeref, using aliases, using static, [assembly:] and [module:] attributes.
             - Refused, however written: reflection (of a Type, little but its name), processes, the environment, files beyond Workspace and Resources (readers and XML take a stream or string, never a path or address), the server behind a request beyond request.Server.Running, what all lambdas share (framework statics, Console.SetOut, ArrayPool<T>.Shared), a connection a deserializer would make. Your own type named like a refused one is fine.
+            - Available: GenHTTP, EF Core, Evolve, and .NET's collections, text, JSON, XML, LINQ, numbers, tasks, cryptography; what nobody assessed is refused ("not among what a lambda may use").
             - Never wait for a task (.Result, .Wait(), .GetAwaiter().GetResult(), Task.WaitAll/WaitAny, SemaphoreSlim.Wait()): a request's thread is the one its task finishes on. Await - routes may be async; so are Database, Workspace and Secret (plain forms are for older code) - or await semaphore.WaitAsync(), or lock without an await inside.
 
             ## requests

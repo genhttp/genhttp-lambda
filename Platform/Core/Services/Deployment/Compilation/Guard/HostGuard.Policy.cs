@@ -78,6 +78,19 @@ internal static partial class HostGuard
             }
         }
 
+        foreach (var (space, type) in AvailableEntries())
+        {
+            if (type == null ? !HasNamespace(compilation, space) : TypesOf(compilation, $"{space}.{type}").Count == 0)
+            {
+                unresolved.Add(type == null ? $"namespace {space}" : $"type {space}.{type}");
+            }
+        }
+
+        foreach (var (space, type) in Unassessed(compilation))
+        {
+            unresolved.Add($"type {space}.{type}, neither listed nor refused");
+        }
+
         foreach (var (type, members) in Leading)
         {
             if (TypesOf(compilation, type).Count == 0)
@@ -98,7 +111,36 @@ internal static partial class HostGuard
         return unresolved;
     }
 
-    private static bool HasNamespace(Microsoft.CodeAnalysis.Compilation compilation, string name)
+    /// <summary>
+    /// The public types of the namespaces listed type by type that neither
+    /// list names: added by a new release of .NET, and not assessed yet.
+    /// </summary>
+    /// <remarks>
+    /// What connects is connectivity's, decided by its surface
+    /// (<see cref="SurfaceGuard"/>), and not this list's to name.
+    /// </remarks>
+    private static IEnumerable<(string Namespace, string Type)> Unassessed(Microsoft.CodeAnalysis.Compilation compilation)
+    {
+        var network = ReferenceProvider.NetworkAssemblies().ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (space, listed) in Listed)
+        {
+            Unlisted.TryGetValue(space, out var refused);
+
+            foreach (var found in FindNamespace(compilation, space)?.GetTypeMembers() ?? [])
+            {
+                if (found.DeclaredAccessibility == Accessibility.Public && !network.Contains(found.ContainingAssembly.Name)
+                    && !listed.Contains(found.MetadataName) && refused?.Contains(found.MetadataName) != true)
+                {
+                    yield return (space, found.MetadataName);
+                }
+            }
+        }
+    }
+
+    private static bool HasNamespace(Microsoft.CodeAnalysis.Compilation compilation, string name) => FindNamespace(compilation, name) != null;
+
+    private static INamespaceSymbol? FindNamespace(Microsoft.CodeAnalysis.Compilation compilation, string name)
     {
         INamespaceSymbol? space = compilation.GlobalNamespace;
 
@@ -107,7 +149,7 @@ internal static partial class HostGuard
             space = space?.GetNamespaceMembers().FirstOrDefault(n => n.Name == part);
         }
 
-        return space != null;
+        return space;
     }
 
     private static IReadOnlyList<INamedTypeSymbol> TypesOf(Microsoft.CodeAnalysis.Compilation compilation, string name)

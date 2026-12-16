@@ -355,7 +355,8 @@ internal static class SourceBuilder
     /// the outside. The keyword goes on a line of its own ahead of the line
     /// directive, and a narrower one that is already there is blanked out
     /// rather than removed - both so that the positions the compiler reports
-    /// keep matching the snippet character for character.
+    /// keep matching the snippet character for character. Attributes come
+    /// first, each part with the directive of where it starts.
     /// </remarks>
     private static void AppendType(StringBuilder builder, SourceText text, MemberDeclarationSyntax member)
     {
@@ -367,9 +368,19 @@ internal static class SourceBuilder
             return;
         }
 
-        builder.AppendLine("public");
-
         var span = member.Span;
+
+        // the keyword goes after the attributes, where it may stand
+        if (member.AttributeLists.Count > 0)
+        {
+            var rest = member.AttributeLists.Last().GetLastToken().GetNextToken().SpanStart;
+
+            Append(builder, text, TextSpan.FromBounds(span.Start, rest), text.ToString(TextSpan.FromBounds(span.Start, rest)), UserFile);
+
+            span = TextSpan.FromBounds(rest, span.End);
+        }
+
+        builder.AppendLine("public");
 
         var content = text.ToString(span).ToCharArray();
 

@@ -35,15 +35,22 @@ public sealed class CodeSurface
     /// </summary>
     internal MetadataReference[] References { get; }
 
+    /// <summary>
+    /// What the lambda may use of the capabilities, which decides what of
+    /// them is offered.
+    /// </summary>
+    internal CapabilityGate Gate { get; }
+
     #endregion
 
     #region Initialization
 
-    private CodeSurface(IReadOnlyList<LambdaMember> members, IReadOnlyList<string> imports, MetadataReference[] references)
+    private CodeSurface(IReadOnlyList<LambdaMember> members, IReadOnlyList<string> imports, MetadataReference[] references, CapabilityGate gate)
     {
         Members = members;
         Imports = imports;
         References = references;
+        Gate = gate;
     }
 
     /// <summary>
@@ -52,13 +59,13 @@ public sealed class CodeSurface
     /// workspace, secrets and database - and nothing a host adds.
     /// </summary>
     public static CodeSurface Of(DatabaseBinding binding)
-        => new(LambdaSurface.Of(binding), ModuleCatalog.ImportsFor(binding), ReferenceProvider.Resolve(binding, CapabilityGate.Nothing));
+        => new(LambdaSurface.Of(binding), ModuleCatalog.ImportsFor(binding), ReferenceProvider.Resolve(binding, CapabilityGate.Nothing), CapabilityGate.Nothing);
 
     /// <summary>
     /// What the code of a lambda is compiled with, as its gate says.
     /// </summary>
     internal static CodeSurface Of(CapabilityGate gate, DatabaseBinding binding)
-        => new(gate.Members, [.. ModuleCatalog.Imports, .. gate.Namespaces], ReferenceProvider.Resolve(binding, gate));
+        => new(gate.Members, [.. ModuleCatalog.Imports, .. gate.Namespaces], ReferenceProvider.Resolve(binding, gate), gate);
 
     #endregion
 

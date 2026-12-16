@@ -79,6 +79,21 @@ public sealed class CompletionTests
         Assert.DoesNotContain("File", labels, "suggesting what will not compile is worse than suggesting nothing");
         Assert.DoesNotContain("Process", labels);
         Assert.DoesNotContain("Thread", labels);
+        Assert.DoesNotContain("FileSystemWatcher", labels, "nor what is not among what a lambda may use");
+        Assert.DoesNotContain("AppDomain", labels);
+        Assert.Contains("StringBuilder", labels, "while what it may use is offered");
+        Assert.Contains("MemoryStream", labels);
+
+        var path = At("var name = Path.", 0, 16).Select(c => c.Label).ToList();
+
+        Assert.Contains("GetExtension", path, "what a lambda may use of a type it may use in part");
+        Assert.DoesNotContain("GetFullPath", path, "and not what it may not");
+        Assert.DoesNotContain("GetTempPath", path);
+
+        var hash = At("var made = System.Security.Cryptography.SHA256.", 0, 47).Select(c => c.Label).ToList();
+
+        Assert.Contains("Create", hash, "a name is offered where one of its overloads may be used");
+        Assert.Contains("HashData", hash);
     }
 
     [TestMethod]

@@ -206,6 +206,50 @@ internal sealed class SurfaceGuard
     }
 
     /// <summary>
+    /// Whether a capability decides about a type or member rather than the
+    /// platform's list of what is available: it is in the own assembly of a
+    /// capability the lambda may use, or a capability claims it.
+    /// </summary>
+    /// <remarks>
+    /// A capability assessed what it claims - the mail client, the
+    /// resolvers of XML - so the platform's list need not name it; what it
+    /// is in either case is judged by <see cref="Judge"/>.
+    /// </remarks>
+    internal bool Decides(ISymbol symbol)
+    {
+        var type = symbol as INamedTypeSymbol ?? symbol.ContainingType;
+
+        if (type == null)
+        {
+            return false;
+        }
+
+        var assembly = type.ContainingAssembly?.Identity.Name;
+
+        var space = NamespaceOf(type);
+
+        var key = symbol is INamedTypeSymbol ? null : SymbolKey.Of(symbol);
+
+        foreach (var (_, keys) in _granted.Concat(_withheld))
+        {
+            if (assembly != null && keys.Own.Contains(assembly) || keys.ClaimedNamespaces.Contains(space) || key != null && keys.ClaimedMembers.Contains(key))
+            {
+                return true;
+            }
+
+            for (var current = type; current != null; current = current.ContainingType)
+            {
+                if (keys.ClaimedTypes.Contains(SymbolKey.Of(current)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// The capability the lambda may not use that claims a type, or nothing.
     /// </summary>
     private ICapability? Claimed(INamedTypeSymbol type)

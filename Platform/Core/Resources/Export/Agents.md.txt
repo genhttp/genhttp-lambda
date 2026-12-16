@@ -190,7 +190,10 @@ when a push is refused, the line says why.
   `Workspace` (a reader or XML takes a stream, never a path or an address),
   the server behind a request, what a deserializer would make of a type it
   is given (a database connection), and anything else that reaches the host.
-  All lambdas share one process. Code that compiles here can still be refused
+  Of .NET a lambda may use what the platform assessed - collections, text,
+  JSON, XML, LINQ, numbers, tasks, cryptography and the like; the rest is
+  refused as "not among what a lambda may use". All lambdas share one
+  process. Code that compiles here can still be refused
   there - the push says so.
 - What the lambda uses beyond its code - its database, workspace and
   secrets, connecting to other servers (`HttpClient`, sockets, a WebSocket or

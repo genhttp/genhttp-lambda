@@ -63,7 +63,9 @@ public static class CompletionResolver
         // whatever follows it - so the character behind is asked as well
         var access = Access(root, position.Value) ?? Access(root, position.Value - 1);
 
-        return access != null ? Members(model, access) : InScope(model, position.Value);
+        var surfaces = SurfaceGuard.Of(surface.Gate);
+
+        return access != null ? Members(model, access, surfaces) : InScope(model, position.Value, surfaces);
     }
 
     /// <summary>
@@ -129,7 +131,7 @@ public static class CompletionResolver
     /// <summary>
     /// Everything reachable on whatever sits to the left of the dot.
     /// </summary>
-    private static IReadOnlyList<ResolvedCompletion> Members(SemanticModel model, MemberAccessExpressionSyntax access)
+    private static IReadOnlyList<ResolvedCompletion> Members(SemanticModel model, MemberAccessExpressionSyntax access, SurfaceGuard surfaces)
     {
         // what is written to the left decides which half of the type is
         // wanted: a type name asks for its static surface, anything else for
@@ -164,10 +166,13 @@ public static class CompletionResolver
                     continue;
                 }
 
-                if (member.IsStatic != isType || !seen.Add(member.Name))
+                // a name is offered where an overload of it may be used
+                if (member.IsStatic != isType || seen.Contains(member.Name) || !HostGuard.Offers(model.Compilation, member, owner, surfaces))
                 {
                     continue;
                 }
+
+                seen.Add(member.Name);
 
                 found.Add(Describe(member));
             }
@@ -181,7 +186,7 @@ public static class CompletionResolver
     /// <summary>
     /// Every name that is in scope where the caret is.
     /// </summary>
-    private static IReadOnlyList<ResolvedCompletion> InScope(SemanticModel model, int position)
+    private static IReadOnlyList<ResolvedCompletion> InScope(SemanticModel model, int position, SurfaceGuard surfaces)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
@@ -195,7 +200,7 @@ public static class CompletionResolver
                 continue;
             }
 
-            if (symbol is INamespaceSymbol || CodeGuard.IsBanned(symbol.Name))
+            if (symbol is INamespaceSymbol || CodeGuard.IsBanned(symbol.Name) || !HostGuard.Offers(model.Compilation, symbol, null, surfaces))
             {
                 continue;
             }

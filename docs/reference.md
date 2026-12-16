@@ -2456,17 +2456,52 @@ internals of this application, and a lambda that does need files gets a
 workspace of its own, which it reaches through the platform. A first pass
 reads the text before anything is compiled, for early messages; what decides
 is the pass on what the compiled code reaches (`CodeReach`, judged by
-`HostGuard`): every member called, read, written or subscribed to, what the
-compiler calls without a name (`foreach`, `await`, `using`, deconstruction),
-the type of every expression and the types a declaration names - by what
-they resolve to, so neither a name of the lambda's own nor a qualified name
-changes the verdict - and what reflection could make and fill of a type the
-code hands it: the arguments of every generic method (a deserializer is
-one like any other) and of every member of a generic type of the lambda's,
-`typeof`, a value converted to a type that hides what it is - but handed to
-a constructor assessed to keep it to itself and use it as that type
-(`HttpClient`'s, `Keeping`) - a handler's arguments (`HostGuard.Making.cs`). A refusal is `LAMBDA0001` on the line it was written,
-naming what was reached and why. The APIs that take a path or an address,
+`HostGuard`): every member called, read, written or subscribed to (with the
+type it is reached on), operators and conversions, what the compiler calls
+without a name (the enumerator of a `foreach`, the awaiter of an `await`,
+`Dispose` of a `using`, `Deconstruct`, a record's clone for `with`, a
+collection's builder, list and slice patterns), the type of every expression
+and what it is used for, and the types a declaration names (locals,
+`typeof`, patterns, `catch`, generic arguments, signatures, base types,
+constraints, what a type of the author's keeps) - by what they resolve to,
+so neither a name of the lambda's own nor a qualified name changes the
+verdict - and what reflection could make and fill of a type the code hands
+it: the arguments of every generic method (a deserializer is one like any
+other) and of every member of a generic type of the lambda's, `typeof`, a
+value converted to a type that hides what it is - but handed to a
+constructor assessed to keep it to itself and use it as that type
+(`HttpClient`'s, `Keeping`) - a handler's arguments (`HostGuard.Making.cs`):
+what it could make (public constructors) or set (public setters and fields,
+and what those hold) is judged as if written, to any depth and through the
+lambda's own types (their public members, and those an attribute marks). A
+refusal is `LAMBDA0001` on the line it was written, naming what was reached
+and why.
+
+What a lambda may use of what it is compiled against is a list
+(`Guard/HostGuard.Available.cs`), and what is not on it is refused as "not
+among what a lambda may use": the assemblies of GenHTTP, Entity Framework,
+Evolve, the contracts and the database's clients whole; namespaces all of
+which is fine whole, but not those below them (collections, text, JSON and
+XML, regular expressions, LINQ, numbers, globalization, compression, tasks
+and channels, data annotations, `System.Web`, and what GenHTTP is built on in
+turn: Cottle, caching, logging, options, tokens, Newtonsoft.Json, protobuf,
+YAML); and type by type `System`, `System.IO`, `System.Threading`,
+`System.Net`, `System.Net.WebSockets`, `System.Security`,
+`System.Security.Cryptography`, `System.ComponentModel`,
+`System.Runtime.CompilerServices` (what awaiting and the caller's name use),
+`System.Runtime.Serialization` and `System.Runtime.ExceptionServices` - each
+type of those either listed or refused as considered, so that one .NET adds
+fails `EveryEntryOfThePolicyResolves…` until somebody decides. Asked of a
+type the code names, the type a member is declared on and the arguments of
+a generic method or type, not of what an expression merely is; a member a
+type inherits is judged by the type it is reached through. What a
+capability's own assemblies hold and what it claims are decided by its
+surface. Within the list, members are refused per overload: the connection
+string (read too), changing the database, SQLite's extensions and pools,
+factories and data sources, `UseSqlite` without the lambda's connection,
+EF's doors to its services and options extensions, Npgsql's clones and
+builders, an algorithm made by a name (`HashAlgorithm.Create(string)` and
+its kind), and the rest the steering lists. The APIs that take a path or an address,
 refused as files of the host - with `File` and its kind, and `Path` but for
 its work on strings (`GetExtension`, `Combine`, `Join` and their kind,
 listed in `Assessed`; `GetFullPath`, `GetRelativePath`, `Exists`, the
