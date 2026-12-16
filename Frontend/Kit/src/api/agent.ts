@@ -228,24 +228,22 @@ export interface AgentState {
   job?: ChangeJob | null;
 }
 
-/** One model the agent may be asked for, as the operator offers it. */
-export interface OfferedModel {
-  /** What it is asked for by: opus, sonnet, haiku or fable. */
+/** One value of an agent option, for display labels. */
+export interface OfferedValue {
+  /** What it is called: opus, sonnet, haiku, high, etc. */
   name: string;
-  /** What to call it, with its version: Opus 5.5. */
+  /** What to call it, with a version where it has one: Opus 5.5. */
   label: string;
-  /** Whether it needs the installation's password - and, with it, runs without a clock. */
-  password: boolean;
 }
 
-/** One option of the agent's - its model, say - with the values the operator offers. */
+/** One option of the agent's - its model, say - with its values and active default. */
 export interface OfferedOption {
-  /** What it is asked for by, as the agent integration names it. */
+  /** What it is called, as the agent integration names it. */
   name: string;
   /** What to call it, as the integration does. */
   label: string;
-  values: OfferedModel[];
-  /** What a run takes where nobody chooses: offered to everybody. */
+  values: OfferedValue[];
+  /** The value runs use on this installation. */
   default: string;
 }
 
@@ -257,16 +255,10 @@ export interface AttachmentPolicy {
   maxCount: number;
 }
 
-/** What the agent may be asked for on, what a job starts on where nobody chooses, and what it does. */
+/** What the agent does, which files a message may come with, and its option metadata. */
 export interface AgentOffer {
-  /** Every option of the agent's, as its integration names them - the source of truth for choosing. */
+  /** Every option of the agent's, as its integration names them, for labels and ordering. */
   options?: OfferedOption[];
-  /** The values of the option model, and its default, where there is one. */
-  models: OfferedModel[];
-  model?: string | null;
-  /** The values of the option effort, the least first, and its default, where there is one. */
-  efforts: string[];
-  effort?: string | null;
   /** The files a message may come with; absent where the agent takes none. */
   attachments?: AttachmentPolicy | null;
   /** Whether the agent may hand files back. */
@@ -285,17 +277,12 @@ export interface ChangeRequest {
   prompt?: string;
   /** Merge it and put it online once it works, rather than leave it in its feature to be tried. */
   deploy: boolean;
-  model?: string;
-  effort?: string;
-  password?: string;
   /** The language of the control center, for the agent to fall back on. */
   language?: string;
   /** The feature to go on with; left out, the agent starts a new one. */
   feature?: string;
   /** The conversation so far, oldest first, as the workspace keeps it - for the agent to understand the message by. */
   history?: { prompt: string; reply?: string | null }[];
-  /** A value for each option of the agent's, by option; left out, its default. */
-  options?: Record<string, string>;
   /** The files it comes with, by the id uploading each answered. */
   attachments?: string[];
   /** The words the owner reads the answer in. */
@@ -306,10 +293,6 @@ export interface ChangeRequest {
 
 /** What a build is asked with, besides what to build. */
 export interface BuildChoice {
-  model?: string;
-  effort?: string;
-  password?: string;
-  options?: Record<string, string>;
   attachments?: string[];
   language?: string;
   /** The earlier build this one carries on from: the one whose question it answers, or one to try again. */

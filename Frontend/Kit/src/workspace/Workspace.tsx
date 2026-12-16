@@ -64,7 +64,7 @@ export function Workspace({ intro, after }: { intro: ReactNode; after?: ReactNod
   useEffect(() => {
     askPlatform()
       .then((platform) => setBuild(platform.build))
-      .catch(() => setBuild({ available: false, perDay: 0, offer: { models: [], model: '', efforts: [], effort: '' } }));
+      .catch(() => setBuild({ available: false, perDay: 0, offer: { options: [] } }));
   }, []);
 
   // choosing where to go is the end of the list on a phone

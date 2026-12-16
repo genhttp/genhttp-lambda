@@ -19,7 +19,6 @@ export const change: EditorMessages['change'] = {
   newFeature: '新しい下書き',
   full: (limit) =>
     `作業中の下書きが上限の${limit}件に達しました。既存の下書きを続けるか、先にどれかを公開するか破棄してください。`,
-  unlimited: 'サイトのパスワードを使うと、運営者が設定した拡張上限で実行されます。',
   left: (left, perDay) => `今日の残り：${left}／${perDay}回`,
   leftTitle: '1日に依頼できる回数の上限は、「作る」ページとこのセクションで共通です。',
   noneLeft: (time) => `本日の上限に達しました。${time}からまた依頼を送れます。`,

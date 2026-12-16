@@ -11,19 +11,12 @@ import {
   type AgentLimits,
   type AgentRunner,
   type AgentUsage,
-  type ModelAccess,
 } from '@genhttp-lambda/kit/api';
 import { IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Section } from '@genhttp-lambda/kit/ui/ui';
 import type { Access } from './context';
 import { bytes, Card, count, duration, Fact, Facts, More, plural, Reading, Setting, since } from './parts';
-
-const ACCESS: { value: ModelAccess; label: string }[] = [
-  { value: 'open', label: 'Everyone' },
-  { value: 'password', label: 'Password required' },
-  { value: 'off', label: 'Disabled' },
-];
 
 const ENDINGS: Record<string, string> = {
   completed: 'completed',
@@ -39,15 +32,12 @@ const ENDINGS: Record<string, string> = {
 
 /**
  * What the operator decides about the agent and how it was used: whether it
- * builds and changes apps here, the values of its options people may choose -
- * and which need the password - what a run may take, its runs and what they
- * took. What it is, can do and sends where is its card under Integrations.
+ * builds and changes apps here, the default options and limits for build/change
+ * runs and app tasks, its runs and what they took. What it is, can do and sends
+ * where is its card under Integrations.
  *
  * The options are the agent integration's own - a model and an effort for
  * Claude Code, anything for another - so the section draws whatever it has.
- * Every switch and list is saved as it changes, as the settings are; a
- * choice the platform refuses - the default taken from everybody - says why
- * and stays as it was.
  */
 export function AgentSection({ access }: { access: Access }) {
   const { token, deny } = access;
@@ -103,11 +93,12 @@ export function AgentSection({ access }: { access: Access }) {
   }
 
   const options = agent?.options ?? [];
+  const hasBuildSettings = options.length > 0 || Boolean(agent?.limitSupport && (agent.limitSupport.time || agent.limitSupport.steps));
 
   return (
     <Section
       title="Build agent"
-      hint="Controls whether the built-in agent can build and edit apps, which models and options are available, and per-run limits. Changes apply to new requests without interrupting running jobs."
+      hint="Controls whether the built-in agent can build and edit apps, its default options and per-run limits, and app-task settings. Changes apply to new requests without interrupting running jobs."
     >
       {agent === null ? (
         <Reading what="build agent settings" failure={error} />
@@ -143,21 +134,13 @@ export function AgentSection({ access }: { access: Access }) {
             </Setting>
           </div>
 
-          {options.map((option) => (
-            <OptionCard
-              key={option.name}
-              option={option}
-              saving={saving}
-              onAccess={(value, wanted) =>
-                save(`${option.name}-${value.name}`, { options: [{ name: option.name, values: [{ name: value.name, access: wanted }] }] },
-                  `${value.label}: ${ACCESS.find((a) => a.value === wanted)?.label.toLowerCase()}.`)}
-              onDefault={(value) =>
-                save(option.name, { options: [{ name: option.name, default: value.name }] }, `${value.label} is the default ${option.label.toLowerCase()}.`)}
+          {hasBuildSettings && (
+            <BuildSettingsCard
+              agent={agent}
+              options={options}
+              saving={saving === 'build'}
+              onSave={(defaults, limits) => save('build', { defaults, limits }, 'Build & change settings saved.')}
             />
-          ))}
-
-          {agent.limitSupport && (agent.limitSupport.time || agent.limitSupport.steps) && (
-            <LimitsCard agent={agent} saving={saving === 'limits'} onSave={(limits, guarded) => save('limits', { limits, guardedLimits: guarded }, 'Run limits saved.')} />
           )}
 
           {agent.taskSupport?.available && (
@@ -182,8 +165,7 @@ export function AgentSection({ access }: { access: Access }) {
 
 /**
  * Which agent it is and whether it answers, this installation's runs now, and
- * what the operator gives people: the password, the builds a day. What else it
- * says of itself is under Integrations.
+ * the builds allowed per day. What else it says of itself is under Integrations.
  */
 function Status({ agent, runner }: { agent: AdminAgentSettings; runner: AgentRunner | null }) {
   const bad = 'text-red-600 dark:text-red-400';
@@ -214,8 +196,6 @@ function Status({ agent, runner }: { agent: AdminAgentSettings; runner: AgentRun
           </Fact>
         )}
 
-        <Fact label="Site password">{agent.passwordSet ? 'Configured (LAMBDA_AGENT_PASSWORD)' : 'Not configured (LAMBDA_AGENT_PASSWORD)'}</Fact>
-
         <Fact label="Daily allowance">
           <span className="inline-flex flex-wrap items-center gap-x-2">
             {agent.perDay} per IP / day
@@ -227,76 +207,7 @@ function Status({ agent, runner }: { agent: AdminAgentSettings; runner: AgentRun
   );
 }
 
-/* ------------------------------------------------------------ options */
-
-/** One option of the agent's: who may choose each value, and which a run takes where nobody chose. */
-function OptionCard({ option, saving, onAccess, onDefault }: {
-  option: AdminAgentOption;
-  saving: string | null;
-  onAccess: (value: AdminAgentOption['values'][number], access: ModelAccess) => void;
-  onDefault: (value: AdminAgentOption['values'][number]) => void;
-}) {
-  return (
-    <Card
-      title={option.label}
-      hint="Choose who can select each option. Password-protected options use the extended run limits below. The default must be open to everyone."
-      flush
-    >
-      <table className="w-full text-[13px]">
-        <thead className="text-left text-xs text-slate-500">
-          <tr className="border-b border-grey-300 dark:border-ink-800">
-            <th className="px-4 py-2 font-medium">{option.label}</th>
-            <th className="px-4 py-2 font-medium">Access</th>
-            <th className="px-4 py-2 text-center font-medium">Default</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-grey-300 dark:divide-ink-800">
-          {option.values.map((value) => {
-            const isDefault = option.default === value.name;
-            const unoffered = value.access === 'password' && !value.offered;
-
-            return (
-              <tr key={value.name}>
-                <td className="px-4 py-2.5">
-                  <span className="font-medium">{value.label}</span>
-                  <span className="ml-2 font-mono text-[12px] text-slate-500">{value.name}</span>
-                  {value.description && <div className="mt-0.5 text-xs text-slate-500">{value.description}</div>}
-                  {unoffered && <div className="mt-0.5 text-xs text-amber-600 dark:text-amber-400">Unavailable until LAMBDA_AGENT_PASSWORD is set</div>}
-                </td>
-                <td className="px-4 py-2.5">
-                  <select
-                    aria-label={`Access for ${value.label}`}
-                    value={value.access}
-                    disabled={isDefault || saving !== null}
-                    title={isDefault ? 'The default option must remain open to everyone. Select another default first.' : undefined}
-                    onChange={(event) => onAccess(value, event.target.value as ModelAccess)}
-                    className="field py-1 text-[13px] disabled:opacity-60"
-                  >
-                    {ACCESS.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-                  </select>
-                </td>
-                <td className="px-4 py-2.5 text-center">
-                  <input
-                    type="radio"
-                    name={`agent-default-${option.name}`}
-                    aria-label={`Set ${value.label} as default`}
-                    checked={isDefault}
-                    disabled={value.access !== 'open' || saving !== null}
-                    title={value.access !== 'open' ? 'Only options open to everyone can be set as default.' : undefined}
-                    onChange={() => onDefault(value)}
-                    className="h-4 w-4 accent-accent-500"
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </Card>
-  );
-}
-
-/* ------------------------------------------------------------ limits */
+/* ------------------------------------------------------------ build & change runs */
 
 /** A limit as the form holds it: minutes or steps as typed, empty for the agent's default. */
 const shown = (value: number | null | undefined, unit: 'minutes' | 'steps') =>
@@ -310,97 +221,149 @@ const read = (text: string, unit: 'minutes' | 'steps'): number | null | undefine
 };
 
 /**
- * What a run may take - and a run on a value behind the password - where the
- * agent holds runs to limits at all. Empty is what the agent gives a run,
- * zero is none.
+ * Default provider options and per-run limits for building and editing apps.
+ * Leaving an entry empty uses the integration's own default; entering 0 for a
+ * limit removes it.
  */
-function LimitsCard({ agent, saving, onSave }: { agent: AdminAgentSettings; saving: boolean; onSave: (limits: AgentLimits, guarded: AgentLimits) => void }) {
-  const support = agent.limitSupport!;
+function BuildSettingsCard({ agent, options, saving, onSave }: {
+  agent: AdminAgentSettings;
+  options: AdminAgentOption[];
+  saving: boolean;
+  onSave: (defaults: Record<string, string | null>, limits?: AgentLimits) => void;
+}) {
+  const support = agent.limitSupport;
+  const hasLimits = Boolean(support && (support.time || support.steps));
 
-  const initial = () => ({
-    time: shown(agent.limits?.seconds, 'minutes'),
-    steps: shown(agent.limits?.steps, 'steps'),
-    guardedTime: shown(agent.guardedLimits?.seconds, 'minutes'),
-    guardedSteps: shown(agent.guardedLimits?.steps, 'steps'),
-  });
-
-  const [draft, setDraft] = useState(initial);
-
-  // read again where the limits changed - not where another setting was saved,
-  // which would throw away what is being typed here
-  const saved = JSON.stringify([agent.limits, agent.guardedLimits]);
-
-  useEffect(() => setDraft(initial()), [saved]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // a field left as it was keeps what was saved to the second, which minutes would round
-  const kept = initial();
-  const parsed = {
-    time: draft.time === kept.time ? (agent.limits?.seconds ?? null) : read(draft.time, 'minutes'),
-    steps: read(draft.steps, 'steps'),
-    guardedTime: draft.guardedTime === kept.guardedTime ? (agent.guardedLimits?.seconds ?? null) : read(draft.guardedTime, 'minutes'),
-    guardedSteps: read(draft.guardedSteps, 'steps'),
+  const initialOptions = () => {
+    const result: Record<string, string> = {};
+    for (const option of options) {
+      result[option.name] = agent.defaults?.[option.name] ?? '';
+    }
+    return result;
   };
 
-  const valid = Object.values(parsed).every((value) => value !== undefined);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial());
+  const initialLimits = () => ({
+    time: shown(agent.limits?.seconds, 'minutes'),
+    steps: shown(agent.limits?.steps, 'steps'),
+  });
 
-  const defaults = `Default runner limits: ${support.defaultSeconds ? duration(support.defaultSeconds) : 'no time limit'}${
-    support.steps ? ` and ${support.defaultSteps ? plural(support.defaultSteps, 'step') : 'no step limit'}` : ''
-  }.`;
+  const [optDraft, setOptDraft] = useState<Record<string, string>>(initialOptions);
+  const [limDraft, setLimDraft] = useState(initialLimits);
 
-  const field = (key: keyof typeof draft, label: string, unit: string, disabled: boolean) => (
-    <label className="block text-[13px]">
-      <span className="text-slate-500">{label}</span>
-      <span className="mt-1 flex items-center gap-2">
-        <input
-          type="number"
-          min={0}
-          inputMode="numeric"
-          value={draft[key]}
-          disabled={disabled}
-          placeholder="Default"
-          onChange={(event) => setDraft((was) => ({ ...was, [key]: event.target.value }))}
-          className="field w-28 py-1 text-[13px] disabled:opacity-50"
-        />
-        <span className="text-xs text-slate-500">{unit}</span>
-      </span>
-    </label>
-  );
+  // read again when build settings change - not when another card saves
+  const savedKey = JSON.stringify([agent.defaults, agent.limits, options.map((o) => o.name)]);
+  useEffect(() => {
+    setOptDraft(initialOptions());
+    setLimDraft(initialLimits());
+  }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a field left as it was keeps what was saved to the second, which minutes would round
+  const kept = initialLimits();
+  const parsedTime = limDraft.time === kept.time ? (agent.limits?.seconds ?? null) : read(limDraft.time, 'minutes');
+  const parsedSteps = read(limDraft.steps, 'steps');
+
+  const valid = !hasLimits || (parsedTime !== undefined && parsedSteps !== undefined);
+  const dirty = JSON.stringify(optDraft) !== JSON.stringify(initialOptions())
+    || (hasLimits && JSON.stringify(limDraft) !== JSON.stringify(kept));
+
+  const defaultLabel = (option: AdminAgentOption) => {
+    const match = option.values.find((v) => v.name === option.default);
+    return `Integration default (${match?.label ?? option.default})`;
+  };
+
+  const defaultsHint = hasLimits && support
+    ? ` Leave a limit empty to use the integration default (${support.defaultSeconds ? duration(support.defaultSeconds) : 'no time limit'}${
+        support.steps ? `, ${support.defaultSteps ? plural(support.defaultSteps, 'step') : 'no step limit'}` : ''
+      }), or enter 0 for no limit.`
+    : '';
 
   return (
-    <Card title="Run limits" hint={`Leave empty to use the runner default, or enter 0 for no limit. ${defaults}`}>
+    <Card
+      title="Build & change runs"
+      hint={`Controls the default options and per-run limits for building and editing apps. Leave entries empty to use the integration default.${defaultsHint}`}
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
-
-          if (valid && dirty) {
-            onSave(
-              { seconds: parsed.time ?? null, steps: parsed.steps ?? null },
-              { seconds: parsed.guardedTime ?? null, steps: parsed.guardedSteps ?? null },
-            );
+          if (!valid || !dirty) return;
+          const nextDefaults: Record<string, string | null> = {};
+          for (const option of options) {
+            const val = optDraft[option.name]?.trim() ?? '';
+            nextDefaults[option.name] = val === '' ? '' : val;
           }
+          onSave(nextDefaults, hasLimits ? { seconds: parsedTime ?? null, steps: parsedSteps ?? null } : undefined);
         }}
         className="space-y-4"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-3">
-            <p className="text-[13px] font-medium">Standard run</p>
-            {field('time', 'Time', 'minutes', !support.time)}
-            {field('steps', 'Steps', 'steps', !support.steps)}
+        {options.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {options.map((option) => (
+              <label key={option.name} className="block text-[13px]">
+                <span className="text-slate-500">{option.label}</span>
+                <select
+                  aria-label={`Build agent ${option.label}`}
+                  value={optDraft[option.name] ?? ''}
+                  disabled={saving}
+                  onChange={(event) => setOptDraft((was) => ({ ...was, [option.name]: event.target.value }))}
+                  className="field mt-1 w-full py-1.5 text-[13px]"
+                >
+                  <option value="">{defaultLabel(option)}</option>
+                  {option.values.map((v) => (
+                    <option key={v.name} value={v.name}>{v.label}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
           </div>
-          <div className="space-y-3">
-            <p className="text-[13px] font-medium">Password-authenticated run</p>
-            {field('guardedTime', 'Time', 'minutes', !support.time)}
-            {field('guardedSteps', 'Steps', 'steps', !support.steps)}
+        )}
+
+        {hasLimits && support && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {support.time && (
+              <label className="block text-[13px]">
+                <span className="text-slate-500">Maximum time</span>
+                <span className="mt-1 flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={limDraft.time}
+                    disabled={saving}
+                    placeholder={support.defaultSeconds ? String(Math.round(support.defaultSeconds / 60)) : 'Default'}
+                    onChange={(event) => setLimDraft((was) => ({ ...was, time: event.target.value }))}
+                    className="field w-28 py-1 text-[13px]"
+                  />
+                  <span className="text-xs text-slate-500">minutes</span>
+                </span>
+              </label>
+            )}
+            {support.steps && (
+              <label className="block text-[13px]">
+                <span className="text-slate-500">Maximum steps</span>
+                <span className="mt-1 flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={limDraft.steps}
+                    disabled={saving}
+                    placeholder={support.defaultSteps ? String(support.defaultSteps) : 'Default'}
+                    onChange={(event) => setLimDraft((was) => ({ ...was, steps: event.target.value }))}
+                    className="field w-28 py-1 text-[13px]"
+                  />
+                  <span className="text-xs text-slate-500">steps</span>
+                </span>
+              </label>
+            )}
           </div>
-        </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={!dirty || !valid || saving} className="btn-primary !px-4 !py-1.5 text-[13px]">
             {saving && <IconSpinner className="h-3.5 w-3.5" />}
-            Save limits
+            Save build settings
           </button>
-          {!valid && <span className="text-xs text-red-600 dark:text-red-400">Enter a whole number (0 or higher), or leave empty.</span>}
+          {!valid && <span className="text-xs text-red-600 dark:text-red-400">Enter a whole number (0 or higher), or leave empty for the default.</span>}
         </div>
       </form>
     </Card>

@@ -4,17 +4,17 @@ namespace GenHTTP.Lambda.Services.Agents;
 
 /// <remarks>
 /// The options are the agent integration's, so another integration brings
-/// others; the platform says what the operator offers of them and never
-/// what they mean.
+/// others; the platform describes them and their active defaults so pages can
+/// label and order what runs wrote.
 /// </remarks>
-[Summary("Something of the agent's a run may be asked for on, such as the model, with the values offered.")]
+[Summary("An option of the installation's agent - such as the model - with its known values and active default.")]
 public sealed record OfferedOption(
     [Summary("What it is called, as the agent integration names it - `model`, `effort`")]
     string Name,
     [Summary("What the pages call it, in English")]
     string Label,
-    [Summary("The values that may be chosen, in the order to list them")]
+    [Summary("The values the integration knows, in display order")]
     IReadOnlyList<OfferedValue> Values,
-    [Summary("The value a run takes where none is asked for: offered to everybody")]
+    [Summary("The value runs use on this installation")]
     string Default
 );

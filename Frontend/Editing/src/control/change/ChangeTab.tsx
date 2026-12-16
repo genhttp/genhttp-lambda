@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { isActive } from '@genhttp-lambda/kit/api';
-import { useAgentChoice } from '@genhttp-lambda/kit/components/AgentChoice';
 import { Dialog } from '@genhttp-lambda/kit/components/Dialog';
 import { IconAlert } from '@genhttp-lambda/kit/components/Icons';
 import { Section } from '@genhttp-lambda/kit/ui/ui';
@@ -44,9 +43,6 @@ export function ChangeTab() {
   const state = agent.state;
   const job = state?.job ?? null;
   const running = isActive(job);
-
-  // what the box asks with, which going on from a change asks with as well
-  const choice = useAgentChoice(state?.offer);
 
   const [prompt, setPrompt] = useDraft(control.lambda.publicKey);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -154,7 +150,7 @@ export function ChangeTab() {
   return (
     <Section title={heading} hint={said.hint}>
       <div className="max-w-4xl space-y-6">
-        {job && <JobCard control={control} job={job} choice={choice} onAgain={() => prefill(job.prompt)} />}
+        {job && <JobCard control={control} job={job} onAgain={() => prefill(job.prompt)} />}
 
         <ChangeBox
           key={target ?? 'new'}
@@ -166,7 +162,6 @@ export function ChangeTab() {
           next={job != null}
           target={target}
           answering={job?.result?.asked ? job : null}
-          choice={choice}
           running={running}
           stopping={halting}
           onStop={state.offer.cancels === false ? undefined : () => setAsking(true)}

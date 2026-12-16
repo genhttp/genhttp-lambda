@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { api, ApiError, followRun, isOver, type AgentOffer, type BuildProgress, type BuildResult } from '../api';
-import { AgentChoice, useAgentChoice } from '../components/AgentChoice';
 import { useAttachments } from '../components/useAttachments';
 import { useLanguage, useT } from '../i18n';
 import { Link } from '../i18n/links';
@@ -63,7 +62,6 @@ export function NewApp({
   const before = useRef(earlier);
   before.current = earlier;
   const [following, setFollowing] = useState<Following | null>(null);
-  const choice = useAgentChoice(offer);
   const attachments = useAttachments(offer?.attachments, words.files);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -209,7 +207,6 @@ export function NewApp({
     try {
       const sent = attachments.files;
       const started = await api.builds.start(asked, {
-        ...choice.request,
         attachments: attachments.ids.length > 0 ? attachments.ids : undefined,
         language,
         continues: answering?.id,
@@ -252,7 +249,7 @@ export function NewApp({
     }
   }
 
-  const ready = prompt.trim().length >= 3 && !sending && !attachments.uploading && choice.ready;
+  const ready = prompt.trim().length >= 3 && !sending && !attachments.uploading;
   const running = turn?.state === 'queued' || turn?.state === 'running';
 
   const again = () => {
@@ -288,10 +285,6 @@ export function NewApp({
     }
   }
 
-  const choosing = choice.options.some((option) => option.values.length > 1);
-
-  // in the bar of the box: the options of a run beside the paper clip, how many are left before the button
-  const controls = choosing ? <AgentChoice choice={choice} /> : undefined;
   const aside = allowance ? <span className="tabular-nums text-xs">{words.left(allowance.left, allowance.perDay)}</span> : undefined;
 
   /* ---------------------------------------------- before anything was asked */
@@ -314,12 +307,9 @@ export function NewApp({
                 busy={sending}
                 large
                 field={field}
-                controls={controls}
                 aside={aside}
                 attachments={offer?.attachments ? attachments : null}
               />
-
-              {choice.guarded && <p className="mt-2 px-1 text-xs text-grey-700 dark:text-grey-400">{said.unlimited}</p>}
 
               {/* ideas to start from: lines of text, each put into the box when pressed */}
               <ul className="mt-7 space-y-0.5">
@@ -393,7 +383,6 @@ export function NewApp({
             onStop={offer?.cancels === false ? undefined : stop}
             disabled={!offered}
             field={field}
-            controls={controls}
             aside={aside}
             attachments={offer?.attachments ? attachments : null}
           />

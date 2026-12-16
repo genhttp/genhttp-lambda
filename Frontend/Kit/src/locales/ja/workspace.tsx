@@ -106,7 +106,6 @@ export const workspace: KitMessages['workspace'] = {
   goOnline: '変更を自動で公開する',
   goOnlineOn: '動作する変更は準備ができ次第すぐに公開されます。',
   goOnlineOff: '変更は下書きとして保存されるため、先に試すことができます。',
-  withPassword: (model) => `${model}（パスワード）`,
   left: (left, perDay) => `今日はあと${left}回（1日${perDay}回まで）`,
   noneLeft: (time) => `1日の上限に達しました。${time}から再度ご依頼いただけます。`,
   noBuilds: 'このサイトで新しいアプリを直接作成する機能は無効になっています。代わりに、お使いのAIアシスタントを接続してください。',

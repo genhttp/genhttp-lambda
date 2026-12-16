@@ -134,8 +134,6 @@ export const workspace = {
   goOnline: 'Put changes online automatically',
   goOnlineOn: 'Working changes go online as soon as they’re ready.',
   goOnlineOff: 'Changes are saved as a draft so you can try them first.',
-  /** A value in the lists under the box - the agent's model, say, named as the agent names it - that only runs with the site's password. */
-  withPassword: (value: string) => `${value} (password)`,
   left: (left: number, perDay: number) => `${left} of ${perDay} left today`,
   noneLeft: (time: string) => `Daily limit reached. You can send more requests starting at ${time}.`,
   /** Where the operator of the site switched building off, or there is no agent. */

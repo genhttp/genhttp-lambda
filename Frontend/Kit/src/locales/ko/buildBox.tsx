@@ -2,9 +2,6 @@ import type { KitMessages } from '../en';
 
 export const buildBox: KitMessages['buildBox'] = {
   placeholder: '원하는 앱을 설명해 주세요…',
-  password: '비밀번호',
-  unlimited:
-    '이 옵션을 사용하려면 사이트 비밀번호가 필요하며, 더 넉넉한 시간과 단계 한도로 실행돼요.',
   ideas: [
     '동호회 행사 신청 페이지',
     '음식이 겹치지 않게 각자 가져올 메뉴를 적는 포틀럭 신청표',

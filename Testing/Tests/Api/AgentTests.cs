@@ -46,8 +46,7 @@ public sealed class AgentTests
         var settings = await PanelAsync(silent);
 
         Assert.IsFalse(settings.Runner!.Reachable);
-        Assert.IsFalse(settings.PasswordSet);
-        Assert.IsFalse(settings.Models.Single(m => m.Name == "fable").Offered, "behind a password there is not");
+        CollectionAssert.AreEqual(new[] { "opus", "sonnet", "haiku", "fable" }, settings.Options!.Single(o => o.Name == "model").Values.Select(v => v.Name).ToArray());
     }
 
     [TestMethod]
@@ -478,102 +477,103 @@ public sealed class AgentTests
     }
 
     [TestMethod]
-    public async Task WithoutAPasswordTheModelsAndEffortsTheOperatorOffersAreChosenFrom()
+    public async Task TheOperatorConfiguresTheDefaultModelAndEffortForBuildsAndChanges()
     {
         await using var agent = FakeAgent.Start();
         await using var fixture = await WithAgentAsync(agent);
 
         var offer = await OfferAsync(fixture);
 
-        CollectionAssert.AreEqual(new[] { "opus", "sonnet", "haiku" }, offer.Models.Select(m => m.Name).ToArray(), "Fable is behind the password, and there is none");
-        Assert.AreEqual("Opus 5.5", offer.Models[0].Label);
-        Assert.IsTrue(offer.Models.All(m => !m.Password));
-        Assert.AreEqual("opus", offer.Model);
-        CollectionAssert.AreEqual(new[] { "low", "medium", "high", "xhigh", "max" }, offer.Efforts.ToArray());
-        Assert.AreEqual("high", offer.Effort);
+        var modelOption = offer.Options.Single(o => o.Name == "model");
+        var effortOption = offer.Options.Single(o => o.Name == "effort");
+
+        CollectionAssert.AreEqual(new[] { "opus", "sonnet", "haiku", "fable" }, modelOption.Values.Select(m => m.Name).ToArray());
+        Assert.AreEqual("Opus 5.5", modelOption.Values[0].Label);
+        Assert.AreEqual("opus", modelOption.Default);
+        CollectionAssert.AreEqual(new[] { "low", "medium", "high", "xhigh", "max" }, effortOption.Values.Select(e => e.Name).ToArray());
+        Assert.AreEqual("high", effortOption.Default);
 
         var lambda = await fixture.CreateLambdaAsync();
 
         var change = (await StateAsync(fixture, lambda.PrivateKey)).Offer;
 
-        CollectionAssert.AreEqual(offer.Models.ToArray(), change.Models.ToArray(), "the Change section offers the same");
-        CollectionAssert.AreEqual(offer.Efforts.ToArray(), change.Efforts.ToArray());
+        CollectionAssert.AreEqual(offer.Options.Select(o => o.Default).ToArray(), change.Options.Select(o => o.Default).ToArray(), "the Change section sees the same defaults");
 
-        // a build runs on what it asks for, or on the defaults
-        using (var chosen = await fixture.SendAsync(HttpMethod.Post, "/api/v1/builds", new BuildRequest("A pub quiz", " Sonnet ", Effort: "LOW")))
+        // builds and changes run on the integration defaults until overridden
+        await BuildAsync(fixture, "A guestbook");
+
+        Assert.AreEqual("opus", agent.Received.Last()["model"]!.GetValue<string>());
+        Assert.AreEqual("high", agent.Received.Last()["effort"]!.GetValue<string>());
+        Assert.IsFalse(agent.Received.Last()["unbounded"]!.GetValue<bool>());
+
+        // the operator selects a different model and effort in the panel
+        using (var changed = await SwitchAsync(fixture, new AgentSettingsRequest(
+                   Defaults: new Dictionary<string, string?> { ["model"] = "sonnet", ["effort"] = "low" })))
         {
-            Assert.AreEqual(HttpStatusCode.Accepted, chosen.StatusCode);
+            Assert.AreEqual(HttpStatusCode.OK, changed.StatusCode);
 
-            var started = await chosen.GetContentAsync<BuildStarted>();
+            var settings = await changed.GetContentAsync<AgentSettingsResponse>();
+
+            Assert.AreEqual("sonnet", settings.Defaults!["model"]);
+            Assert.AreEqual("low", settings.Defaults["effort"]);
+        }
+
+        var updatedOffer = await OfferAsync(fixture);
+
+        Assert.AreEqual("sonnet", updatedOffer.Options.Single(o => o.Name == "model").Default);
+        Assert.AreEqual("low", updatedOffer.Options.Single(o => o.Name == "effort").Default);
+
+        using (var built = await fixture.SendAsync(HttpMethod.Post, "/api/v1/builds", new BuildRequest("A pub quiz")))
+        {
+            Assert.AreEqual(HttpStatusCode.Accepted, built.StatusCode);
+
+            var started = await built.GetContentAsync<BuildStarted>();
 
             Assert.AreEqual("sonnet", started.Model);
             Assert.AreEqual("low", started.Effort);
         }
 
-        await BuildAsync(fixture, "A guestbook");
+        Assert.AreEqual("sonnet", agent.Received.Last()["model"]!.GetValue<string>());
+        Assert.AreEqual("low", agent.Received.Last()["effort"]!.GetValue<string>());
 
-        var sent = agent.Received.ToArray();
-
-        Assert.AreEqual("sonnet", sent[0]["model"]!.GetValue<string>());
-        Assert.AreEqual("low", sent[0]["effort"]!.GetValue<string>());
-        Assert.IsFalse(sent[0]["unbounded"]!.GetValue<bool>(), "on the clock, like everybody's");
-        Assert.AreEqual("opus", sent[1]["model"]!.GetValue<string>(), "where nobody chose, the default model");
-        Assert.AreEqual("high", sent[1]["effort"]!.GetValue<string>(), "and the default effort");
-
-        // and so does a change
         using (var response = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{lambda.PrivateKey}/agent/start",
-                                                      new ChangeRequest("Add a dark mode", Model: "haiku", Effort: "xhigh")))
+                                                      new ChangeRequest("Add a dark mode")))
         {
             Assert.AreEqual(HttpStatusCode.Accepted, response.StatusCode);
 
             var job = (await response.GetContentAsync<AgentState>()).Job!;
 
-            Assert.AreEqual("haiku", job.Model);
-            Assert.AreEqual("xhigh", job.Effort, "the change says what it runs at, as the agent took it");
+            Assert.AreEqual("sonnet", job.Model);
+            Assert.AreEqual("low", job.Effort, "the change says what it runs at, as the agent took it");
         }
 
-        Assert.AreEqual("haiku", agent.Received.Last()["model"]!.GetValue<string>());
-        Assert.AreEqual("xhigh", agent.Received.Last()["effort"]!.GetValue<string>());
+        Assert.AreEqual("sonnet", agent.Received.Last()["model"]!.GetValue<string>());
+        Assert.AreEqual("low", agent.Received.Last()["effort"]!.GetValue<string>());
 
-        // without a password, the model behind one is offered to nobody - and neither is one there is not
-        var asked = agent.Received.Count;
-        var left = (await StateAsync(fixture, lambda.PrivateKey)).Left;
-
-        var other = await fixture.CreateLambdaAsync();
-
-        using (var guessed = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{other.PrivateKey}/agent/start",
-                                                     new ChangeRequest("Add a dark mode", Model: "fable", Password: "")))
+        // unknown options or values are refused without changing anything
+        foreach (var (request, why) in new (AgentSettingsRequest, string)[]
+                 {
+                     (new(Defaults: new Dictionary<string, string?> { ["model"] = "gpt" }), "a model there is not"),
+                     (new(Defaults: new Dictionary<string, string?> { ["effort"] = "turbo" }), "an effort there is not"),
+                     (new(Defaults: new Dictionary<string, string?> { ["brain"] = "big" }), "an option there is not")
+                 })
         {
-            Assert.AreEqual(HttpStatusCode.BadRequest, guessed.StatusCode, "not offered, rather than open to an empty password");
+            using var refused = await SwitchAsync(fixture, request);
+
+            Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, why);
         }
 
-        using (var unknown = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{other.PrivateKey}/agent/start", new ChangeRequest("Add a dark mode", Model: "gpt")))
+        Assert.AreEqual("sonnet", (await OfferAsync(fixture)).Options.Single(o => o.Name == "model").Default, "nothing was changed");
+
+        // clearing with empty string restores the integration default
+        using (var reset = await SwitchAsync(fixture, new AgentSettingsRequest(
+                   Defaults: new Dictionary<string, string?> { ["model"] = "", ["effort"] = "" })))
         {
-            Assert.AreEqual(HttpStatusCode.BadRequest, unknown.StatusCode);
+            Assert.AreEqual(HttpStatusCode.OK, reset.StatusCode);
         }
 
-        // what the operator does not offer is refused before anything is spent
-        using (var narrowed = await SwitchAsync(fixture, new AgentSettingsRequest(
-                   Models: [new("opus", "open"), new("sonnet", "off"), new("haiku", "open"), new("fable", "off")],
-                   Efforts: ["low", "medium", "high"])))
-        {
-            Assert.AreEqual(HttpStatusCode.OK, narrowed.StatusCode);
-        }
-
-        var narrow = await OfferAsync(fixture);
-
-        CollectionAssert.AreEqual(new[] { "opus", "haiku" }, narrow.Models.Select(m => m.Name).ToArray());
-        CollectionAssert.AreEqual(new[] { "low", "medium", "high" }, narrow.Efforts.ToArray());
-
-        foreach (var request in new[] { new BuildRequest("A pub quiz", "sonnet"), new BuildRequest("A pub quiz", Effort: "max"), new BuildRequest("A pub quiz", Effort: "turbo") })
-        {
-            using var refused = await fixture.SendAsync(HttpMethod.Post, "/api/v1/builds", request);
-
-            Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, $"{request.Model} {request.Effort}");
-        }
-
-        Assert.HasCount(asked, agent.Received, "the agent is not asked");
-        Assert.AreEqual(left, (await StateAsync(fixture, lambda.PrivateKey)).Left, "and nothing is counted");
+        Assert.AreEqual("opus", (await OfferAsync(fixture)).Options.Single(o => o.Name == "model").Default);
+        Assert.AreEqual("high", (await OfferAsync(fixture)).Options.Single(o => o.Name == "effort").Default);
     }
 
     [TestMethod]
@@ -592,14 +592,16 @@ public sealed class AgentTests
 
         await using var fixture = await WithAgentAsync(agent);
 
-        // what /build offers: the runner's models by what it calls them, the first by default
+        // what the offer describes: the runner's models by what it calls them, the first by default
         var offer = await OfferAsync(fixture);
+        var models = offer.Options.Single(o => o.Name == "model");
+        var efforts = offer.Options.Single(o => o.Name == "effort");
 
-        CollectionAssert.AreEqual(new[] { "large", "fast", "tiny" }, offer.Models.Select(m => m.Name).ToArray(), "the runner's models, in its order");
-        CollectionAssert.AreEqual(new[] { "Large 2", "Fast 2", "Tiny 1" }, offer.Models.Select(m => m.Label).ToArray(), "called what the runner calls them");
-        Assert.AreEqual("large", offer.Model, "the first, where there is no Opus");
-        CollectionAssert.AreEqual(new[] { "low", "high", "max" }, offer.Efforts.ToArray(), "only the efforts the runner takes");
-        Assert.AreEqual("high", offer.Effort);
+        CollectionAssert.AreEqual(new[] { "large", "fast", "tiny" }, models.Values.Select(m => m.Name).ToArray(), "the runner's models, in its order");
+        CollectionAssert.AreEqual(new[] { "Large 2", "Fast 2", "Tiny 1" }, models.Values.Select(m => m.Label).ToArray(), "called what the runner calls them");
+        Assert.AreEqual("large", models.Default, "the first, where there is no Opus");
+        CollectionAssert.AreEqual(new[] { "low", "high", "max" }, efforts.Values.Select(e => e.Name).ToArray(), "only the efforts the runner takes");
+        Assert.AreEqual("high", efforts.Default);
 
         // what the operator's privacy statement is drawn from: the provider, not Anthropic
         var panel = await PanelAsync(fixture);
@@ -623,14 +625,13 @@ public sealed class AgentTests
     }
 
     [TestMethod]
-    public async Task TheModelBehindThePasswordIsForWhoeverKnowsIt()
+    public async Task ThePanelShowsRunnerFactsAndAppliesUnboundedLimits()
     {
         await using var agent = FakeAgent.Start();
-        await using var fixture = await WithAgentAsync(agent, password: "open sesame");
-
-        // the panel says what the runner signs in with and runs as - and whether
-        // there is a password, never what it is
+        agent.Streams = true;
         agent.SignsInWith = "api-key";
+
+        await using var fixture = await WithAgentAsync(agent);
 
         using (var response = await fixture.SendAsOperatorAsync(HttpMethod.Get, "/api/v1/admin/agent"))
         {
@@ -640,13 +641,8 @@ public sealed class AgentTests
 
             Assert.IsTrue(settings.Builds);
             Assert.IsTrue(settings.Changes);
-            Assert.IsTrue(settings.PasswordSet);
             Assert.AreEqual(agent.Url, settings.Url);
             Assert.AreEqual(fixture.Options.AgentBuildsPerDay, settings.PerDay);
-
-            Assert.AreEqual("password", settings.Models.Single(m => m.Name == "fable").Access);
-            Assert.IsTrue(settings.Models.Single(m => m.Name == "fable").Offered);
-            Assert.IsTrue(settings.Efforts.All(e => e.Offered));
 
             var runner = settings.Runner!;
 
@@ -657,15 +653,14 @@ public sealed class AgentTests
             Assert.AreEqual("an API key", Fact("Signs in with"));
             Assert.AreEqual("claude-fable-5-2", Fact("Model fable"));
             Assert.AreEqual("2.1.329", Fact("Claude Code"));
-            Assert.AreEqual("named", settings.Agent!.Web, "whether a build may read the sites its request names, as the agent declares it");
+            Assert.AreEqual("any", settings.Agent!.Web, "whether a build may read any public site, as the agent declares it");
             Assert.IsNull(Fact("Reads pages"), "and not said twice");
             Assert.IsNull(runner.Concurrency, "a runner from before says nothing of how many builds run at once");
             Assert.IsNull(Fact("Installations"), "a runner of this installation alone says nothing of others");
 
             var raw = await response.Content.ReadAsStringAsync();
 
-            Assert.DoesNotContain("open sesame", raw, "whether there is a password, never what it is");
-            Assert.DoesNotContain("a secret", raw, "nor the token the server sends the runner");
+            Assert.DoesNotContain("a secret", raw, "never expose the token the server sends the runner");
         }
 
         agent.Concurrency = 4;
@@ -676,91 +671,18 @@ public sealed class AgentTests
         Assert.AreEqual(4, shared.Concurrency);
         Assert.AreEqual("3", shared.Facts?.Single(f => f.Label == "Installations").Value);
 
-        // the page asks for the password, and the agent is not asked without it
-        var fable = (await OfferAsync(fixture)).Models.Single(m => m.Name == "fable");
-
-        Assert.AreEqual("Fable 5.2", fable.Label);
-        Assert.IsTrue(fable.Password, "the page asks for it");
-
-        using (var wrong = await fixture.SendAsync(HttpMethod.Post, "/api/v1/builds", new BuildRequest("A pub quiz", "fable", "open says me")))
+        // operator can pick Fable and remove run limits
+        using (var updated = await SwitchAsync(fixture, new AgentSettingsRequest(
+                   Defaults: new Dictionary<string, string?> { ["model"] = "fable" },
+                   Limits: new AgentLimitsModel(0, 0))))
         {
-            Assert.AreEqual(HttpStatusCode.Forbidden, wrong.StatusCode);
+            Assert.AreEqual(HttpStatusCode.OK, updated.StatusCode);
         }
-
-        Assert.IsEmpty(agent.Received, "refused before the agent is asked");
-
-        using (var right = await fixture.SendAsync(HttpMethod.Post, "/api/v1/builds", new BuildRequest("A pub quiz", " Fable ", "open sesame")))
-        {
-            Assert.AreEqual(HttpStatusCode.Accepted, right.StatusCode);
-        }
-
-        Assert.AreEqual("fable", agent.Received.Last()["model"]!.GetValue<string>());
-        Assert.IsTrue(agent.Received.Last()["unbounded"]!.GetValue<bool>(), "with the password, without the clock");
-
-        var lambda = await fixture.CreateLambdaAsync();
-
-        Assert.AreEqual(fixture.Options.AgentBuildsPerDay - 1, (await StateAsync(fixture, lambda.PrivateKey)).Left, "a wrong password costs nothing");
-
-        // only a model behind the password runs without the clock, whichever it is
-        using (var moved = await SwitchAsync(fixture, new AgentSettingsRequest(Models:
-               [
-                   new("opus", "open"), new("sonnet", "open"), new("haiku", "password"), new("fable", "open")
-               ])))
-        {
-            Assert.AreEqual(HttpStatusCode.OK, moved.StatusCode);
-        }
-
-        using (var everybodys = await fixture.SendAsync(HttpMethod.Post, "/api/v1/builds", new BuildRequest("A pub quiz", "fable")))
-        {
-            Assert.AreEqual(HttpStatusCode.Accepted, everybodys.StatusCode, "Fable is everybody's now");
-        }
-
-        Assert.IsFalse(agent.Received.Last()["unbounded"]!.GetValue<bool>(), "taken from behind the password, Fable is on the clock like every other");
-
-        using (var haiku = await fixture.SendAsync(HttpMethod.Post, "/api/v1/builds", new BuildRequest("A pub quiz", "haiku", "open sesame")))
-        {
-            Assert.AreEqual(HttpStatusCode.Accepted, haiku.StatusCode);
-        }
-
-        Assert.IsTrue(agent.Received.Last()["unbounded"]!.GetValue<bool>(), "and the model put behind it runs without it");
-
-        using (var plain = await fixture.SendAsync(HttpMethod.Post, "/api/v1/builds", new BuildRequest("A pub quiz", "haiku")))
-        {
-            Assert.AreEqual(HttpStatusCode.Forbidden, plain.StatusCode);
-        }
-
-        // the defaults are offered to everybody
-        foreach (var (request, why) in new (AgentSettingsRequest, string)[]
-                 {
-                     (new(Models: [new("opus", "password"), new("sonnet", "open"), new("haiku", "open"), new("fable", "password")]), "the default model is everybody's"),
-                     (new(Efforts: []), "something has to be offered"),
-                     (new(Efforts: ["low", "medium"]), "the default effort is offered"),
-                     (new(Model: "gpt"), "a model there is not")
-                 })
-        {
-            using var refused = await SwitchAsync(fixture, request);
-
-            Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, why);
-        }
-
-        Assert.AreEqual("opus", (await OfferAsync(fixture)).Model, "nothing was changed");
-
-        using (var changed = await SwitchAsync(fixture, new AgentSettingsRequest(Model: "haiku", Effort: "low",
-                   Models: [new("opus", "password"), new("sonnet", "open"), new("haiku", "open"), new("fable", "password")])))
-        {
-            Assert.AreEqual(HttpStatusCode.OK, changed.StatusCode, "with another default, the first may go behind the password");
-        }
-
-        var offer = await OfferAsync(fixture);
-
-        Assert.AreEqual("haiku", offer.Model);
-        Assert.AreEqual("low", offer.Effort);
-        Assert.IsTrue(offer.Models.Single(m => m.Name == "opus").Password);
 
         await BuildAsync(fixture, "A pub quiz");
 
-        Assert.AreEqual("haiku", agent.Received.Last()["model"]!.GetValue<string>());
-        Assert.AreEqual("low", agent.Received.Last()["effort"]!.GetValue<string>());
+        Assert.AreEqual("fable", agent.Received.Last()["model"]!.GetValue<string>());
+        Assert.IsTrue(agent.Received.Last()["unbounded"]!.GetValue<bool>(), "zero limits means unbounded");
     }
 
     [TestMethod]
@@ -773,6 +695,7 @@ public sealed class AgentTests
         await using (var database = await fixture.Platform.Services.GetRequiredService<IDbContextFactory<LambdaDbContext>>().CreateDbContextAsync())
         {
             database.Settings.Add(new SettingEntity { Key = "build-box", Value = "false" });
+            database.Settings.Add(new SettingEntity { Key = "agent.default-model", Value = "sonnet" });
             await database.SaveChangesAsync();
         }
 
@@ -786,8 +709,8 @@ public sealed class AgentTests
 
             var settings = await on.GetContentAsync<AgentSettingsResponse>();
 
-            Assert.AreEqual("password", settings.Models.Single(m => m.Name == "fable").Access, "the rest as it was");
-            Assert.AreEqual("high", settings.Effort);
+            Assert.AreEqual("sonnet", settings.Defaults!["model"], "legacy default preserved until changed");
+            Assert.AreEqual("high", settings.Options!.Single(o => o.Name == "effort").Default);
         }
 
         await using (var database = await fixture.Platform.Services.GetRequiredService<IDbContextFactory<LambdaDbContext>>().CreateDbContextAsync())
@@ -834,13 +757,12 @@ public sealed class AgentTests
 
     private const string AdminToken = LambdaFixture.OperatorToken;
 
-    private static Task<LambdaFixture> WithAgentAsync(FakeAgent agent, int perDay = 10, string? password = null)
+    private static Task<LambdaFixture> WithAgentAsync(FakeAgent agent, int perDay = 10)
         => LambdaFixture.CreateAsync(o => o with
         {
             AgentUrl = agent.Url,
             AgentToken = "a secret",
             AgentBuildsPerDay = perDay,
-            AgentPassword = password,
             AdminToken = AdminToken
         });
 

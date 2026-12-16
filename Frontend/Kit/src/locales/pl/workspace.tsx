@@ -107,7 +107,6 @@ export const workspace: KitMessages['workspace'] = {
   goOnline: 'Udostępniaj zmiany automatycznie',
   goOnlineOn: 'Działające zmiany są udostępniane od razu, gdy są gotowe.',
   goOnlineOff: 'Zmiany są zapisywane jako szkic, żeby najpierw je wypróbować.',
-  withPassword: (model) => `${model} (hasło)`,
   left: (left, perDay) => `Zostało ${left} z ${perDay} na dziś`,
   noneLeft: (time) => `Osiągnięto dzienny limit. Kolejne zapytania możesz wysłać od ${time}.`,
   noBuilds: 'Tworzenie nowych aplikacji bezpośrednio w tym serwisie jest wyłączone. Zamiast tego podłącz własnego asystenta AI.',

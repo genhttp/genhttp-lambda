@@ -19,19 +19,17 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// </para>
 /// <para>
 /// A row each, in the table the panel's other switches and the limits are
-/// kept in: <c>agent.option.{option}.{value}</c> says who may choose a value,
-/// <c>agent.default.{option}</c> what a run takes where nobody chose, and
-/// <c>agent.limit.*</c> what a run may take. The two switches keep the rows
-/// they had since they moved from the site's settings (<c>build-box</c>,
+/// kept in: <c>agent.default.{option}</c> holds an operator override for
+/// build/change runs (absent for the integration's default), <c>agent.limit.*</c>
+/// what a build/change run may take, <c>agent.task.option.{option}</c> and
+/// <c>agent.task.limit.*</c> the same for app tasks. The two switches keep the
+/// rows they had since they moved from the site's settings (<c>build-box</c>,
 /// <c>change-box</c>).
 /// </para>
 /// <para>
-/// An installation from before the options were the integration's chose its
-/// models and efforts in rows of their own (<c>agent.model.{name}</c>,
-/// <c>agent.default-model</c>, <c>agent.efforts</c>, <c>agent.default-effort</c>).
-/// They are read as the options <c>model</c> and <c>effort</c> they became,
-/// where no row of the new kind says otherwise, and left where they are: what
-/// the operator decided then holds after the upgrade until they decide again.
+/// Legacy default rows (<c>agent.default-model</c>, <c>agent.default-effort</c>)
+/// from earlier releases are still read where no <c>agent.default.*</c> row
+/// overrides them, and removed once the operator saves anew.
 /// </para>
 /// </remarks>
 public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databases)
@@ -40,17 +38,11 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
 
     private const string ChangesKey = "change-box";
 
-    private const string OptionPrefix = "agent.option.";
-
     private const string DefaultPrefix = "agent.default.";
 
     private const string TimeKey = "agent.limit.time";
 
     private const string StepsKey = "agent.limit.steps";
-
-    private const string GuardedTimeKey = "agent.limit.guarded-time";
-
-    private const string GuardedStepsKey = "agent.limit.guarded-steps";
 
     private const string TaskOptionPrefix = "agent.task.option.";
 
@@ -58,16 +50,9 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
 
     private const string TaskStepsKey = "agent.task.limit.steps";
 
-    private const string LegacyModelPrefix = "agent.model.";
-
     private const string LegacyDefaultModelKey = "agent.default-model";
 
-    private const string LegacyEffortsKey = "agent.efforts";
-
     private const string LegacyDefaultEffortKey = "agent.default-effort";
-
-    /// <summary>The efforts the rows from before named, so a list of them is read as which were offered and which not.</summary>
-    private static readonly string[] LegacyEfforts = ["low", "medium", "high", "xhigh", "max"];
 
     /// <summary>
     /// Who is changing the settings: one at a time, across the write.
@@ -102,42 +87,8 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
     {
         var fallback = AgentSettings.Default;
 
-        var access = new Dictionary<string, Dictionary<string, OptionAccess>>(StringComparer.Ordinal);
         var defaults = new Dictionary<string, string>(StringComparer.Ordinal);
         var taskOptions = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        void Decide(string option, string value, OptionAccess decided, bool overwrite)
-        {
-            if (!access.TryGetValue(option, out var values))
-            {
-                access[option] = values = new Dictionary<string, OptionAccess>(StringComparer.Ordinal);
-            }
-
-            if (overwrite || !values.ContainsKey(value))
-            {
-                values[value] = decided;
-            }
-        }
-
-        // what was decided before the options were the integration's, first,
-        // so a row of the new kind takes its place
-        foreach (var (key, value) in stored)
-        {
-            if (key.StartsWith(LegacyModelPrefix, StringComparison.Ordinal) && OptionAccessNames.TryParse(value, out var legacy))
-            {
-                Decide(AgentModelNames.ModelOption, key[LegacyModelPrefix.Length..], legacy, overwrite: false);
-            }
-        }
-
-        if (stored.TryGetValue(LegacyEffortsKey, out var efforts))
-        {
-            var offered = efforts.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-
-            foreach (var effort in LegacyEfforts)
-            {
-                Decide(AgentModelNames.EffortOption, effort, offered.Contains(effort) ? OptionAccess.Open : OptionAccess.Off, overwrite: false);
-            }
-        }
 
         if (stored.TryGetValue(LegacyDefaultModelKey, out var model) && Named(model))
         {
@@ -151,11 +102,6 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
 
         foreach (var (key, value) in stored)
         {
-            if (key.StartsWith(OptionPrefix, StringComparison.Ordinal) && Split(key[OptionPrefix.Length..]) is { } named && OptionAccessNames.TryParse(value, out var decided))
-            {
-                Decide(named.Option, named.Value, decided, overwrite: true);
-            }
-
             if (key.StartsWith(DefaultPrefix, StringComparison.Ordinal) && Named(key[DefaultPrefix.Length..]) && Named(value))
             {
                 defaults[key[DefaultPrefix.Length..]] = value;
@@ -168,10 +114,8 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
         }
 
         return new AgentSettings(Flag(stored, BuildsKey, fallback.Builds), Flag(stored, ChangesKey, fallback.Changes),
-                                 access.ToDictionary(a => a.Key, a => (IReadOnlyDictionary<string, OptionAccess>)a.Value, StringComparer.Ordinal),
                                  defaults,
                                  new LimitSetting(Number(stored, TimeKey), Number(stored, StepsKey)),
-                                 new LimitSetting(Number(stored, GuardedTimeKey), Number(stored, GuardedStepsKey)),
                                  taskOptions,
                                  new LimitSetting(Number(stored, TaskTimeKey), Number(stored, TaskStepsKey)));
     }
@@ -181,22 +125,6 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
 
     private static int? Number(Dictionary<string, string> stored, string key)
         => stored.TryGetValue(key, out var value) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
-
-    /// <summary>The option and the value of a key below the option prefix: an option's name has no dot, a value's may.</summary>
-    private static (string Option, string Value)? Split(string rest)
-    {
-        var dot = rest.IndexOf('.', StringComparison.Ordinal);
-
-        if (dot <= 0 || dot == rest.Length - 1)
-        {
-            return null;
-        }
-
-        var option = rest[..dot];
-        var value = rest[(dot + 1)..];
-
-        return Named(option) && Named(value) ? (option, value) : null;
-    }
 
     #endregion
 
@@ -216,6 +144,17 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
             await using var database = await databases.CreateDbContextAsync(cancellation);
 
             var rows = Flatten(settings).ToList();
+
+            // Remove any build/change default overrides (and legacy rows) cleared back to integration defaults.
+            var keptDefaultKeys = settings.Defaults.Keys.Select(k => DefaultPrefix + k).ToHashSet(StringComparer.Ordinal);
+            var staleDefaultRows = await database.Settings
+                                                 .Where(s => s.Key.StartsWith(DefaultPrefix) || s.Key == LegacyDefaultModelKey || s.Key == LegacyDefaultEffortKey)
+                                                 .ToListAsync(cancellation);
+
+            foreach (var stale in staleDefaultRows.Where(s => !keptDefaultKeys.Contains(s.Key)))
+            {
+                database.Settings.Remove(stale);
+            }
 
             // Remove any task option overrides that were cleared back to integration defaults.
             var keptTaskKeys = settings.EffectiveTaskOptions.Keys.Select(k => TaskOptionPrefix + k).ToHashSet(StringComparer.Ordinal);
@@ -266,14 +205,6 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
         yield return (BuildsKey, settings.Builds ? "true" : "false");
         yield return (ChangesKey, settings.Changes ? "true" : "false");
 
-        foreach (var (option, values) in settings.Access)
-        {
-            foreach (var (value, access) in values)
-            {
-                yield return ($"{OptionPrefix}{option}.{value}", OptionAccessNames.Name(access));
-            }
-        }
-
         foreach (var (option, value) in settings.Defaults)
         {
             yield return (DefaultPrefix + option, value);
@@ -281,8 +212,6 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
 
         yield return (TimeKey, Text(settings.Limits.Seconds));
         yield return (StepsKey, Text(settings.Limits.Steps));
-        yield return (GuardedTimeKey, Text(settings.GuardedLimits.Seconds));
-        yield return (GuardedStepsKey, Text(settings.GuardedLimits.Steps));
 
         foreach (var (option, value) in settings.EffectiveTaskOptions)
         {

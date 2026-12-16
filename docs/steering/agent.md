@@ -1,6 +1,6 @@
 # The build agent
 
-Read whole before changing anything a run of the build agent does or shows: `Services/Agents`, `IAgentProvider`, the Claude Code runner (`GenHTTP.Lambda.Integrations.ClaudeCode`, `deploy/claude-code`), the options under the box, the Change section, the steps of a run - and a new MCP tool, which gets a step. Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+Read whole before changing anything a run of the build agent does or shows: `Services/Agents`, `IAgentProvider`, the Claude Code runner (`GenHTTP.Lambda.Integrations.ClaudeCode`, `deploy/claude-code`), the operator's option defaults, the Change section, the steps of a run - and a new MCP tool, which gets a step. Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
 
 `deploy/claude-code/AGENTS.md` is the brief of the build agent inside its throwaway
 container, not a steering file for this repository. Do not merge the two.
@@ -91,26 +91,19 @@ Every other save into a draft clears it. An agent of somebody's own has no
 writer. The editor marks it (`AgentMark`), the panel and the usage report
 count it by option; `/source`, git and the export say nothing of it.
 
-**Options (owner)**: a list per option under the box on `/build`, the
-workspace and the Change section (`components/AgentChoice.tsx`). The operator
-decides in the panel's **Build agent** section which values are offered,
-which need the password, the defaults, the limits of a run, and whether the
-agent builds and changes apps at all.
-
-- The password is the installation's environment variable
-  (`LAMBDA_AGENT_PASSWORD`, `LAMBDA_AGENT_FABLE_PASSWORD` still read) **(open)**;
-  the panel says whether there is one, never what. A value behind it while
-  there is none is offered to nobody.
-- A run on a value behind the password runs on the limits set for such runs,
-  none until the operator sets some **(open)**. The server decides it for a run
-  whose password it checked; nothing infers it from a value's name.
-- The default of each option needs no password; a save breaking that is
-  refused. A value not offered is refused before the agent is asked or the
-  allowance spent.
+**Options (owner)**: users do not pick a model, effort or other agent option
+in the composer on `/build`, the workspace or the Change section. Instead, the
+operator configures the default value for each option the integration exposes
+(leaving an entry empty uses the integration's default), the run limits, and
+whether the agent builds and changes apps at all in the panel's **Build agent**
+section - the same way app-task defaults are configured for the `agent`
+capability. Every build and change run uses those installation defaults, and
+still records the resolved option values on runs and versions (`AgentMark`,
+usage counts, usage reports).
 
 **Claude Code through the runner** (`GenHTTP.Lambda.Integrations.ClaudeCode`,
-`deploy/claude-code`): Opus at high effort by default, Sonnet and Haiku beside it,
-Fable behind the password. It speaks two protocols - the runner of this
+`deploy/claude-code`): Opus at high effort by default, with Sonnet, Haiku and
+Fable available to the operator in the panel. It speaks two protocols - the runner of this
 release streams events and takes files, questions and limits; one from before
 is polled - so an installation and its runner are upgraded one after the other.
 The tools a runner names are those of its own release: since the capabilities

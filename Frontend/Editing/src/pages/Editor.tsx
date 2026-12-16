@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import type { Feature } from '@genhttp-lambda/kit/api';
-import { optionsOf } from '@genhttp-lambda/kit/components/AgentChoice';
+import { optionsOf } from '@genhttp-lambda/kit/agent/options';
 import { IconAlert } from '@genhttp-lambda/kit/components/Icons';
 import { usePageMeta } from '@genhttp-lambda/kit/meta';
 import type { Theme } from '@genhttp-lambda/kit/theme';

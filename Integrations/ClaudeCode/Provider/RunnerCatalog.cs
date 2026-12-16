@@ -22,12 +22,12 @@ internal static class RunnerCatalog
 
     public const string Effort = "effort";
 
-    private static readonly (string Name, string Label, bool Guarded)[] Models =
+    private static readonly (string Name, string Label)[] Models =
     [
-        ("opus", "Opus 5.5", false),
-        ("sonnet", "Sonnet 5.5", false),
-        ("haiku", "Haiku 5.5", false),
-        ("fable", "Fable 5.2", true)
+        ("opus", "Opus 5.5"),
+        ("sonnet", "Sonnet 5.5"),
+        ("haiku", "Haiku 5.5"),
+        ("fable", "Fable 5.2")
     ];
 
     private static readonly (string Name, string Label)[] Efforts =
@@ -49,9 +49,9 @@ internal static class RunnerCatalog
     {
         var offeredModels = (models is { Count: > 0 } ? models : Models.Select(m => m.Name))
             .Select(name => labels?.GetValueOrDefault(name) is { Length: > 0 } label
-                ? new AgentOptionValue(name, label, Guarded: Models.Any(m => m.Name == name && m.Guarded))
+                ? new AgentOptionValue(name, label)
                 : Models.FirstOrDefault(m => m.Name == name) is { Name: not null } known
-                    ? new AgentOptionValue(known.Name, known.Label, Guarded: known.Guarded)
+                    ? new AgentOptionValue(known.Name, known.Label)
                     : new AgentOptionValue(name, name))
             .ToList();
 

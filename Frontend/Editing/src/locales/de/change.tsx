@@ -19,7 +19,6 @@ export const change: EditorMessages['change'] = {
   newFeature: 'Neuer Entwurf',
   full: (limit) =>
     `Das Limit von ${limit} aktiven Entwürfen ist erreicht. Arbeiten Sie an einem bestehenden Entwurf weiter – oder stellen Sie zuerst einen online oder verwerfen Sie ihn.`,
-  unlimited: 'Mit dem Website-Passwort gelten die erweiterten Limits, die der Betreiber festgelegt hat.',
   left: (left, perDay) => `Heute noch ${left} von ${perDay}`,
   leftTitle: 'Die Build-Seite und dieser Bereich teilen sich ein gemeinsames Tageskontingent.',
   noneLeft: (time) => `Tageslimit erreicht. Weitere Anfragen sind ab ${time} möglich.`,

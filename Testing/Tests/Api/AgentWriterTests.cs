@@ -343,8 +343,14 @@ public sealed class AgentWriterTests
     /// </summary>
     private static async Task<string> TicketAsync(LambdaFixture fixture, FakeAgent agent, string privateKey, string model, string effort)
     {
+        using (var configured = await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/agent",
+                   new AgentSettingsRequest(Defaults: new Dictionary<string, string?> { ["model"] = model, ["effort"] = effort })))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, configured.StatusCode, await configured.Content.ReadAsStringAsync());
+        }
+
         using var started = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{privateKey}/agent/start",
-                                                    new ChangeRequest("Make it so", Model: model, Effort: effort));
+                                                    new ChangeRequest("Make it so"));
 
         Assert.AreEqual(HttpStatusCode.Accepted, started.StatusCode, await started.Content.ReadAsStringAsync());
 

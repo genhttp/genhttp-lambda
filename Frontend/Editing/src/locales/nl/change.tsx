@@ -20,7 +20,6 @@ export const change: EditorMessages['change'] = {
   newFeature: 'Nieuw concept',
   full: (limit) =>
     `Je hebt de limiet van ${limit} actieve concepten bereikt. Ga verder met een bestaand concept, zet er eerst een online of verwijder er een.`,
-  unlimited: 'Met het wachtwoord van de site draait dit met de verruimde limieten die de beheerder heeft ingesteld.',
   left: (left, perDay) => `Vandaag nog ${left} van ${perDay}`,
   leftTitle: 'De bouwpagina en dit onderdeel delen één daglimiet voor aanvragen.',
   noneLeft: (time) => `Daglimiet bereikt. Vanaf ${time} kun je weer nieuwe aanvragen sturen.`,

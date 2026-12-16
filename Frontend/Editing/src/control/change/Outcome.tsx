@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { absoluteAddress } from '@genhttp-lambda/kit/address';
 import type { ChangeJob, Feature } from '@genhttp-lambda/kit/api';
 import { RunBlockers, RunOutcome, type Tone } from '@genhttp-lambda/kit/components/AgentRun';
-import type { AgentChoiceState } from '@genhttp-lambda/kit/components/AgentChoice';
 import { IconDraft, IconExternal, IconPlay, IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { useLanguage, useT } from '@genhttp-lambda/kit/i18n';
 import { Reply } from '@genhttp-lambda/kit/workspace/Reply';
@@ -18,7 +17,7 @@ import type { Words } from './words';
  * next: try the draft and put it online, deploy the version, open the app,
  * undo, go on where it stopped, or ask again.
  */
-export function Outcome({ control, job, choice, onAgain }: { control: Control; job: ChangeJob; choice: AgentChoiceState; onAgain: () => void }) {
+export function Outcome({ control, job, onAgain }: { control: Control; job: ChangeJob; onAgain: () => void }) {
   const t = useEditorT();
   const kit = useT();
   const language = useLanguage();
@@ -59,10 +58,9 @@ export function Outcome({ control, job, choice, onAgain }: { control: Control; j
   const cut = result?.reason === 'timeout' || result?.reason === 'turns';
   const retry = !cut && !result?.answered && !result?.asked && (!result?.ok || (version == null && !left && !gone && result.online == null));
 
-  // going on where it stopped: what it waited for is there now, or it ran out
-  // of time - on what the box offers now, with the password where it needs one
+  // going on where it stopped: what it waited for is there now, or it ran out of time
   const goOn = async () => {
-    if (going || !choice.ready) return;
+    if (going) return;
 
     setGoing(true);
 
@@ -70,7 +68,6 @@ export function Outcome({ control, job, choice, onAgain }: { control: Control; j
       continues: job.id,
       deploy: job.deploy,
       view: simple ? 'simple' : 'full',
-      ...choice.request,
       language,
       feature: left?.key,
     });
@@ -92,7 +89,7 @@ export function Outcome({ control, job, choice, onAgain }: { control: Control; j
       detailLabel={said.log}
     >
           {cut && (
-            <button type="button" onClick={() => void goOn()} disabled={going || !choice.ready} title={said.goOnTitle} className="btn-primary !px-4 !py-1.5 text-[13px]">
+            <button type="button" onClick={() => void goOn()} disabled={going} title={said.goOnTitle} className="btn-primary !px-4 !py-1.5 text-[13px]">
               {going && <IconSpinner className="h-3.5 w-3.5" />}
               {said.goOn}
             </button>
@@ -161,7 +158,7 @@ export function Outcome({ control, job, choice, onAgain }: { control: Control; j
 
     {result?.waitsFor && result.waitsFor.length > 0 && (
       <RunBlockers blockers={result.waitsFor} words={words.waitsFor}>
-        <button type="button" onClick={() => void goOn()} disabled={going || !choice.ready} title={said.goOnTitle} className="btn-ghost !px-3 !py-1.5 text-[13px]">
+        <button type="button" onClick={() => void goOn()} disabled={going} title={said.goOnTitle} className="btn-ghost !px-3 !py-1.5 text-[13px]">
           {said.goOn}
         </button>
       </RunBlockers>

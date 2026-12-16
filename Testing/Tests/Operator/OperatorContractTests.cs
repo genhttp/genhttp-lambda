@@ -67,7 +67,7 @@ public sealed class OperatorContractTests
     }
 
     [TestMethod]
-    public void AgentSettingsChangeFromNormalizesLegacyFieldsAndMergesOptions()
+    public void AgentGateChangeNormalizesAndClearsDefaultOverrides()
     {
         var capabilities = new AgentCapabilities(
             new AgentDisclosure("Test", "Vendor", []),
@@ -82,33 +82,35 @@ public sealed class OperatorContractTests
             false,
             new AgentLimitSupport(true, true, new AgentLimits(null, null)));
 
-        var change = AgentSettingsChange.From(
+        var updated = AgentGate.Change(
+            AgentSettings.Default,
             capabilities,
-            builds: false,
-            changes: true,
-            options: [("MODEL", [("haiku", "password")], "sonnet")],
-            models: [(" OPUS ", "open")],
-            model: "opus",
-            efforts: ["HIGH"],
-            effort: " HIGH ",
-            limits: new LimitSetting(60, 10),
-            guardedLimits: new LimitSetting(0, 0));
+            new AgentSettingsChange(
+                Builds: false,
+                Changes: true,
+                Defaults: new Dictionary<string, string?> { [" MODEL "] = " Sonnet ", ["effort"] = " LOW " },
+                Limits: new LimitSetting(60, 10),
+                TaskOptions: new Dictionary<string, string?> { ["model"] = "haiku" },
+                TaskLimits: new LimitSetting(30, 5)));
 
-        Assert.IsFalse(change.Builds);
-        Assert.IsTrue(change.Changes);
+        Assert.IsFalse(updated.Builds);
+        Assert.IsTrue(updated.Changes);
+        Assert.AreEqual("sonnet", updated.Defaults["model"]);
+        Assert.AreEqual("low", updated.Defaults["effort"]);
+        Assert.AreEqual(new LimitSetting(60, 10), updated.Limits);
+        Assert.AreEqual("haiku", updated.EffectiveTaskOptions["model"]);
+        Assert.AreEqual(new LimitSetting(30, 5), updated.EffectiveTaskLimits);
 
-        Assert.AreEqual("open", change.Access!["model"]["opus"]);
-        Assert.AreEqual("off", change.Access["model"]["sonnet"], "unmentioned legacy model defaults to off");
-        Assert.AreEqual("password", change.Access["model"]["haiku"], "explicit option overrides legacy off");
+        var cleared = AgentGate.Change(
+            updated,
+            capabilities,
+            new AgentSettingsChange(
+                Defaults: new Dictionary<string, string?> { ["model"] = "" },
+                TaskOptions: new Dictionary<string, string?> { ["model"] = "" }));
 
-        Assert.AreEqual("open", change.Access["effort"]["high"]);
-        Assert.AreEqual("off", change.Access["effort"]["low"], "unmentioned legacy effort defaults to off");
-
-        Assert.AreEqual("sonnet", change.Defaults!["model"], "explicit option default wins over legacy model");
-        Assert.AreEqual("high", change.Defaults["effort"]);
-
-        Assert.AreEqual(new LimitSetting(60, 10), change.Limits);
-        Assert.AreEqual(new LimitSetting(0, 0), change.GuardedLimits);
+        Assert.IsFalse(cleared.Defaults.ContainsKey("model"), "empty string clears back to integration default");
+        Assert.AreEqual("low", cleared.Defaults["effort"], "untouched default remains");
+        Assert.IsFalse(cleared.EffectiveTaskOptions.ContainsKey("model"));
     }
 
     [TestMethod]

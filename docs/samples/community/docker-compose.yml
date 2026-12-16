@@ -30,10 +30,6 @@ services:
       # the build agent, where it runs (see the agent profile below)
       LAMBDA_AGENT_URL: ${LAMBDA_AGENT_URL:-}
       LAMBDA_AGENT_TOKEN: ${LAMBDA_AGENT_TOKEN:-}
-      # the password for the models the panel puts behind one (Fable, unless
-      # you decide otherwise in the panel's Build agent section); unset, those
-      # are not offered
-      LAMBDA_AGENT_PASSWORD: ${LAMBDA_AGENT_PASSWORD:-}
       # the daily usage report (see Telemetry in the README); false sends none
       LAMBDA_USAGE_REPORTS: ${LAMBDA_USAGE_REPORTS:-true}
     volumes:

@@ -16,25 +16,22 @@ namespace GenHTTP.Lambda.Rest;
 
 /// <summary>
 /// What the operator decides about the agent, at <c>/admin/agent</c> behind
-/// the admin token: whether it builds and changes apps here, which values of
-/// its options are offered and to whom, and what a run may take - with what
-/// the agent is, its runs and how it was used.
+/// the admin token: whether it builds and changes apps here, which default
+/// option values and run limits apply, and what the agent is, its runs and
+/// how it was used.
 /// </summary>
 /// <remarks>
-/// The panel's Build agent section calls these. The password a value may be
-/// behind is the installation's, an environment variable, so it is said
-/// whether there is one and never what it is - nor is anything the agent
-/// signs in with, of which its system says only the kind.
+/// The panel's Build agent section calls these. Nothing the agent signs in
+/// with is exposed here, of which its system says only the kind.
 /// </remarks>
 [Tag(ApiDocumentation.BuildAgent)]
-[Summary("Whether the agent builds and changes apps on this installation, on which of its options and for how long - for whoever runs it.")]
+[Summary("Whether the agent builds and changes apps on this installation, its default options and run limits - for whoever runs it.")]
 [Remarks("""
          The agent behind `/build`, the workspace and the editor's Change section is the installation's agent integration, which
          names its options - such as the model it runs on and its effort - and says what it is, where it sends what, and what it
-         does: files a message may come with, files it hands back, the web, questions back. The operator decides which values
-         people may choose, which need the installation's password (`LAMBDA_AGENT_PASSWORD`), what a run takes where nobody chose,
-         how long a run may work and how many steps it may take - for runs behind the password apart - and whether the agent
-         builds and changes apps at all. `GET /system` (`build.offer`) says what the pages offer from it.
+         does: files a message may come with, files it hands back, the web, questions back. The operator decides which option
+         defaults and run limits apply to build and change runs (and to app tasks where supported), and whether the agent builds
+         and changes apps at all. `GET /system` (`build.offer`) says what the pages need to know about it.
          """)]
 public sealed class AgentSettingsResource(IAgentService agents, LambdaOptions options, ILogger<AgentSettingsResource> logger)
 {
@@ -42,9 +39,9 @@ public sealed class AgentSettingsResource(IAgentService agents, LambdaOptions op
     [ResourceMethod]
     [Summary("Reads the settings of the agent")]
     [Remarks("""
-             What the operator decided, what the agent is and offers, whether the installation has a password for the values behind
-             one, and what the agent system says of itself - asked as this is read, with a few seconds to answer: whether it answers,
-             how many of this installation's runs it works on and how many wait, and facts such as what it signs in with.
+             What the operator decided, what the agent is and offers, and what the agent system says of itself - asked as this is
+             read, with a few seconds to answer: whether it answers, how many of this installation's runs it works on and how many
+             wait, and facts such as what it signs in with.
              """)]
     [return: Summary("The settings of the agent, and how its system is")]
     public async ValueTask<AgentSettingsResponse> Get()
@@ -53,17 +50,15 @@ public sealed class AgentSettingsResource(IAgentService agents, LambdaOptions op
     [ResourceMethod(Method.Put)]
     [Summary("Changes the settings of the agent")]
     [Remarks("""
-             What is left out stays as it is. They apply to the next run asked for and the next page drawn; a run under way goes on
-             as it was asked for. A value behind the password is offered only where the installation has a password.
+             What is left out stays as it is. Setting an option value to empty clears the override back to the integration default.
+             Changes apply to the next run asked for; a run under way goes on as it was asked for.
              """)]
-    [Response(ResponseStatus.BadRequest, """
-                                         An option, a value, an access or a limit there is none of, or a default that is not offered to everybody
-                                         without the password. Nothing was changed.
-                                         """, Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
+    [Response(ResponseStatus.BadRequest, "An option, value or limit there is none of. Nothing was changed.",
+              Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
     [return: Summary("The settings, as they were saved")]
     public async ValueTask<AgentSettingsResponse> Change(AgentSettingsRequest body)
     {
-        var saved = await agents.ChangeSettingsAsync(body.Change(agents.Capabilities));
+        var saved = await agents.ChangeSettingsAsync(body.Change());
 
         logger.AgentSettingsChanged(saved);
 

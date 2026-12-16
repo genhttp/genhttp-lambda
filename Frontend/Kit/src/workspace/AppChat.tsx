@@ -6,7 +6,6 @@ import { useAgentStream } from '../agent/useAgentStream';
 import { useAllowanceReset } from '../agent/useAllowanceReset';
 import { useRememberedOnline } from '../agent/useRememberedOnline';
 import { api, ApiError, isActive, type AgentState, type ChangeJob, type ChangeRequest, type Feature, type LambdaSummary } from '../api';
-import { AgentChoice, useAgentChoice } from '../components/AgentChoice';
 import { useAttachments } from '../components/useAttachments';
 import { Dialog } from '../components/Dialog';
 import { IconAlert } from '../components/Icons';
@@ -92,7 +91,6 @@ export function AppChat({
   const [prompt, setPrompt] = useState('');
   // whether changes go online once they work - remembered with the editor's Change section, which asks the same
   const [online, toggleOnline] = useRememberedOnline();
-  const choice = useAgentChoice(agent?.offer);
   const attachments = useAttachments(agent?.offer.attachments, said.files);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -253,7 +251,7 @@ export function AppChat({
   const offered = agent?.available ?? true;
   const spent = agent?.available === true && agent.left <= 0;
   const wanted = prompt.trim();
-  const possible = !sending && !running && !spent && offered && !blocked && !gone && choice.ready && !attachments.uploading;
+  const possible = !sending && !running && !spent && offered && !blocked && !gone && !attachments.uploading;
   const ready = wanted.length >= 3 && possible;
 
   // the newest turn asked something - recently enough that its run is still
@@ -282,7 +280,6 @@ export function AppChat({
     const change: ChangeRequest = {
       prompt: message,
       deploy: online,
-      ...choice.request,
       language,
       history,
       view: 'simple',
@@ -575,14 +572,10 @@ export function AppChat({
               field={field}
               attachments={agent?.offer.attachments ? attachments : null}
               controls={
-                <>
-                  <span className="flex items-center gap-2" title={online ? said.goOnlineOn : said.goOnlineOff}>
-                    <Switch on={online} labelledBy="workspace-online" onToggle={toggleOnline} />
-                    <span id="workspace-online">{said.goOnline}</span>
-                  </span>
-
-                  <AgentChoice choice={choice} />
-                </>
+                <span className="flex items-center gap-2" title={online ? said.goOnlineOn : said.goOnlineOff}>
+                  <Switch on={online} labelledBy="workspace-online" onToggle={toggleOnline} />
+                  <span id="workspace-online">{said.goOnline}</span>
+                </span>
               }
               aside={
                 agent?.available && (

@@ -30,7 +30,7 @@ public sealed class AgentRunTests
     #region Options
 
     [TestMethod]
-    public async Task TheOptionsOfAnyAgentAreOfferedHandedOnAndMarkWhatItWrites()
+    public async Task TheOptionsOfAnyAgentAreConfiguredHandedOnAndMarkWhatItWrites()
     {
         var agent = new FakeAgentProvider();
         await using var fixture = await WithAgentAsync(agent);
@@ -39,15 +39,22 @@ public sealed class AgentRunTests
 
         CollectionAssert.AreEqual(new[] { "engine", "tone" }, offer.Options.Select(o => o.Name).ToArray(), "the integration's options, named as it names them");
         Assert.AreEqual("swift", offer.Options[0].Default);
-        Assert.IsFalse(offer.Options[0].Values.Any(v => v.Name == "thorough"), "behind a password there is not");
-        Assert.IsEmpty(offer.Models, "this agent has no model to choose");
+        Assert.AreEqual("plain", offer.Options[1].Default);
+        CollectionAssert.AreEqual(new[] { "swift", "thorough" }, offer.Options[0].Values.Select(v => v.Name).ToArray(), "every value of the integration");
+
+        // the operator configures tone = warm as the installation default
+        using (var configured = await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/agent",
+                   new AgentSettingsRequest(Defaults: new Dictionary<string, string?> { ["tone"] = "warm" })))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, configured.StatusCode, await configured.Content.ReadAsStringAsync());
+        }
 
         var lambda = await fixture.CreateLambdaAsync("options");
 
-        var state = await StartAsync(fixture, lambda.PrivateKey, new ChangeRequest("Make it warmer", Options: new Dictionary<string, string> { ["tone"] = "warm" }));
+        var state = await StartAsync(fixture, lambda.PrivateKey, new ChangeRequest("Make it warmer"));
 
         CollectionAssert.AreEquivalent(new Dictionary<string, string> { ["engine"] = "swift", ["tone"] = "warm" }, agent.Last.Handed.Options.ToDictionary(),
-                                       "every option handed on, the defaults where nobody chose");
+                                       "every option handed on, operator override plus integration default");
 
         Assert.AreEqual(AgentView.Full, agent.Last.Handed.Audience.View, "the view its editor opens in");
         Assert.AreEqual(IAgentService.CredentialHeader, agent.Last.Handed.Access.CredentialHeader);
@@ -77,40 +84,28 @@ public sealed class AgentRunTests
     }
 
     [TestMethod]
-    public async Task AValueBehindThePasswordIsForWhoeverKnowsItAndTheOperatorDecidesTheRest()
+    public async Task TheOperatorConfiguresTheDefaultOptionsAndLimitsOfAnyAgent()
     {
         var agent = new FakeAgentProvider();
-        await using var fixture = await WithAgentAsync(agent, password: "open sesame");
-
-        Assert.IsTrue((await OfferAsync(fixture)).Options[0].Values.Single(v => v.Name == "thorough").Password);
-
-        using (var wrong = await fixture.SendAsync(HttpMethod.Post, "/api/v1/builds",
-                                                   new BuildRequest("A pub quiz", Options: new Dictionary<string, string> { ["engine"] = "thorough" }, Password: "nope")))
-        {
-            Assert.AreEqual(HttpStatusCode.Forbidden, wrong.StatusCode);
-        }
-
-        Assert.IsEmpty(agent.Received, "refused before the agent is asked");
-
-        await BuildAsync(fixture, new BuildRequest("A pub quiz", Options: new Dictionary<string, string> { ["engine"] = "thorough" }, Password: "open sesame"));
-
-        Assert.IsTrue(agent.Last.Handed.Limits.Unbounded, "with the password, the limits for such runs - none, as nobody set any");
+        await using var fixture = await WithAgentAsync(agent);
 
         await BuildAsync(fixture, new BuildRequest("A pub quiz"));
 
-        Assert.AreEqual(TimeSpan.FromMinutes(5), agent.Last.Handed.Limits.Time, "without, what the agent holds a run to by default");
+        Assert.AreEqual("swift", agent.Last.Handed.Options["engine"], "integration default before operator overrides");
+        Assert.AreEqual(TimeSpan.FromMinutes(5), agent.Last.Handed.Limits.Time, "what the agent holds a run to by default");
         Assert.AreEqual(40, agent.Last.Handed.Limits.Steps);
 
-        // the operator decides the options and the limits of any agent
+        // the operator overrides the default option and limits
         using (var saved = await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/agent", new AgentSettingsRequest(
-                   Options: [new AgentOptionRequest("engine", [new AgentModelRequest("thorough", "open")], "thorough")],
+                   Defaults: new Dictionary<string, string?> { ["engine"] = "thorough" },
                    Limits: new AgentLimitsModel(120, 0))))
         {
             Assert.AreEqual(HttpStatusCode.OK, saved.StatusCode, await saved.Content.ReadAsStringAsync());
 
             var settings = await saved.GetContentAsync<AgentSettingsResponse>();
 
-            Assert.AreEqual("thorough", settings.Options!.Single(o => o.Name == "engine").Default);
+            Assert.AreEqual("swift", settings.Options!.Single(o => o.Name == "engine").Default, "integration default stays reported for the dropdown");
+            Assert.AreEqual("thorough", settings.Defaults!["engine"], "operator override is stored");
             Assert.AreEqual("Test agent", settings.Agent!.Agent, "what the agent is, for the privacy statement");
             Assert.AreEqual("localhost", settings.Agent.Destinations.Single().Address, "and where it sends what");
             Assert.IsTrue(settings.LimitSupport!.Time);
@@ -118,18 +113,36 @@ public sealed class AgentRunTests
 
         await BuildAsync(fixture, new BuildRequest("A pub quiz"));
 
-        Assert.AreEqual("thorough", agent.Last.Handed.Options["engine"], "taken from behind the password and made the default");
+        Assert.AreEqual("thorough", agent.Last.Handed.Options["engine"], "operator-configured default is handed to runs");
         Assert.AreEqual(TimeSpan.FromMinutes(2), agent.Last.Handed.Limits.Time);
         Assert.IsNull(agent.Last.Handed.Limits.Steps, "zero is no limit");
 
-        using (var refused = await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/agent", new AgentSettingsRequest(
-                   Options: [new AgentOptionRequest("engine", [new AgentModelRequest("thorough", "off")])])))
+        // clearing with empty string restores the integration default
+        using (var cleared = await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/agent", new AgentSettingsRequest(
+                   Defaults: new Dictionary<string, string?> { ["engine"] = "" },
+                   Limits: new AgentLimitsModel(null, null))))
         {
-            Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, "the default has to be everybody's");
+            Assert.AreEqual(HttpStatusCode.OK, cleared.StatusCode, await cleared.Content.ReadAsStringAsync());
+
+            var settings = await cleared.GetContentAsync<AgentSettingsResponse>();
+
+            Assert.IsFalse(settings.Defaults!.ContainsKey("engine"), "cleared override removed");
+        }
+
+        await BuildAsync(fixture, new BuildRequest("A pub quiz"));
+
+        Assert.AreEqual("swift", agent.Last.Handed.Options["engine"], "back to integration default");
+        Assert.AreEqual(TimeSpan.FromMinutes(5), agent.Last.Handed.Limits.Time);
+        Assert.AreEqual(40, agent.Last.Handed.Limits.Steps);
+
+        using (var badValue = await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/agent", new AgentSettingsRequest(
+                   Defaults: new Dictionary<string, string?> { ["engine"] = "turbo" })))
+        {
+            Assert.AreEqual(HttpStatusCode.BadRequest, badValue.StatusCode, "a value the agent does not have");
         }
 
         using (var unknown = await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/agent", new AgentSettingsRequest(
-                   Options: [new AgentOptionRequest("brain", [new AgentModelRequest("big", "open")])])))
+                   Defaults: new Dictionary<string, string?> { ["brain"] = "big" })))
         {
             Assert.AreEqual(HttpStatusCode.BadRequest, unknown.StatusCode, "an option the agent does not have");
         }
@@ -939,9 +952,19 @@ public sealed class AgentRunTests
 
         var lambda = await fixture.CreateLambdaAsync("counted");
 
-        await StartAsync(fixture, lambda.PrivateKey, new ChangeRequest("Add a page", Options: new Dictionary<string, string> { ["tone"] = "warm" }));
+        using (await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/agent",
+                   new AgentSettingsRequest(Defaults: new Dictionary<string, string?> { ["tone"] = "warm" })))
+        {
+        }
+
+        await StartAsync(fixture, lambda.PrivateKey, new ChangeRequest("Add a page"));
         agent.Last.Start().End(AgentEnding.Completed, "Done.");
         await AgentCalls.EndedAsync(fixture, lambda.PrivateKey);
+
+        using (await fixture.SendAsOperatorAsync(HttpMethod.Put, "/api/v1/admin/agent",
+                   new AgentSettingsRequest(Defaults: new Dictionary<string, string?> { ["tone"] = "" })))
+        {
+        }
 
         var note = await AttachAsync(fixture, "menu.txt", "text/plain", Encoding.UTF8.GetBytes("Soup"));
 
@@ -976,10 +999,9 @@ public sealed class AgentRunTests
 
     #region Helpers
 
-    private static Task<LambdaFixture> WithAgentAsync(FakeAgentProvider agent, string? password = null, int perDay = 20, string? directory = null)
+    private static Task<LambdaFixture> WithAgentAsync(FakeAgentProvider agent, int perDay = 20, string? directory = null)
         => LambdaFixture.CreateWithAgentAsync(agent, o => o with
         {
-            AgentPassword = password,
             AgentBuildsPerDay = perDay,
             AdminToken = LambdaFixture.OperatorToken,
             DataDirectory = directory ?? o.DataDirectory

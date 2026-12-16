@@ -21,7 +21,6 @@ export const change: EditorMessages['change'] = {
   newFeature: 'Nuova bozza',
   full: (limit) =>
     `Hai raggiunto il limite di ${limit} bozze attive. Continua una bozza esistente, oppure mettine prima una online o scartala.`,
-  unlimited: 'Con la password del sito, l’operazione usa i limiti estesi configurati dal gestore.',
   left: (left, perDay) => `${left === 1 ? 'Ne resta' : 'Ne restano'} ${left} su ${perDay} per oggi`,
   leftTitle: 'La pagina di creazione e questa sezione condividono lo stesso limite giornaliero di richieste.',
   noneLeft: (time) => `Limite giornaliero raggiunto. Potrai inviare altre richieste dalle ${time}.`,

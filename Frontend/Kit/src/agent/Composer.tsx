@@ -14,11 +14,10 @@ import { usePromptComposer } from './usePromptComposer';
  * do wherever it is done.
  *
  * What is typed spans the box; under it, inside the frame, a bar with what
- * the message goes with - the paper clip where the agent takes files, the
- * page's own switches and the options of a run - and, at its end, how many
- * are left and the button that sends. While the agent works the button
- * stops it instead, and the box stays: the next message can be written
- * while the last one is worked on.
+ * the message goes with - the paper clip where the agent takes files and the
+ * page's own switches - and, at its end, how many are left and the button
+ * that sends. While the agent works the button stops it instead, and the box
+ * stays: the next message can be written while the last one is worked on.
  *
  * Enter sends and Shift + Enter starts a new line, as in every chat people
  * know; on a phone, whose keyboard has no Shift worth the name, Enter is a new
@@ -73,7 +72,7 @@ export function Composer({
   field?: RefObject<HTMLTextAreaElement>;
   /** The box's id, for a label of the page's own to name it. */
   id?: string;
-  /** What goes in the bar beside the paper clip: switches, the options of a run. */
+  /** What goes in the bar beside the paper clip: the page's own switches. */
   controls?: ReactNode;
   /** What goes before the button: how many are left today. */
   aside?: ReactNode;

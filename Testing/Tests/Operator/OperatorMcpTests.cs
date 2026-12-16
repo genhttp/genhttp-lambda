@@ -604,7 +604,7 @@ public sealed class OperatorMcpTests
         Assert.IsTrue(agent["changes"]!.GetValue<bool>(), "left as it was");
 
         // without an agent there is no option to decide anything about
-        var unoffered = await ToolAsync(fixture, "change_agent_settings", new JsonObject { ["efforts"] = new JsonArray("low"), ["effort"] = "high" });
+        var unoffered = await ToolAsync(fixture, "change_agent_settings", new JsonObject { ["defaults"] = new JsonObject { ["effort"] = "high" } });
 
         Assert.IsTrue(unoffered["result"]!["isError"]!.GetValue<bool>(), "an option there is none of is refused");
         Assert.IsFalse((await CallAsync(fixture, "read_agent_settings"))["agentConfigured"]!.GetValue<bool>());
@@ -697,21 +697,22 @@ public sealed class OperatorMcpTests
 
         var changed = await CallAsync(fixture, "change_agent_settings", new JsonObject
         {
-            ["options"] = new JsonArray(new JsonObject
+            ["defaults"] = new JsonObject
             {
-                ["name"] = "tone",
-                ["default"] = "warm"
-            }),
+                ["tone"] = "warm"
+            },
             ["limits"] = new JsonObject { ["seconds"] = 120, ["steps"] = 15 }
         });
 
         Assert.AreEqual(120, changed["limits"]!["seconds"]!.GetValue<int>());
         Assert.AreEqual(15, changed["limits"]!["steps"]!.GetValue<int>());
+        Assert.AreEqual("warm", changed["defaults"]!["tone"]!.GetValue<string>());
 
         using var afterResponse = await fixture.GetAsOperatorAsync("/api/v1/admin/agent");
         var after = await afterResponse.GetContentAsync<AgentSettingsResponse>();
 
-        Assert.AreEqual("warm", after.Options!.Single(o => o.Name == "tone").Default);
+        Assert.AreEqual("plain", after.Options!.Single(o => o.Name == "tone").Default, "integration default stays reported");
+        Assert.AreEqual("warm", after.Defaults!["tone"]);
         Assert.AreEqual(120, after.Limits!.Seconds);
         Assert.AreEqual(15, after.Limits.Steps);
     }

@@ -239,7 +239,7 @@ with a status and `{ status, error, message }`, where `error` is `Invalid`
 | `GET /sources/:publicKey/versions/:version/zip`       | a version as a project to download        |
 | `POST /sources/:publicKey/star`                       | stars it, or takes the star back (`ticket`, `starred`) |
 | `POST /builds`, `GET /builds/:id`                     | a new app, built from the workspace on `/build` |
-| `GET /system`                                         | terms (only where the installation has any), limits, starters, build agent (`build`: whether it is offered, and the models and efforts it offers), where a lambda answers (`lambdaUrl`), who runs it (`operator`: `contact`, `abuse`, `legal`), how it presents itself (`brand`: its name, the picture beside it, its accents, whether its operator may change them), and whom it is for (`profile`: `cloud`, `home` or `enterprise`, see [Who it is for](#who-it-is-for)) |
+| `GET /system`                                         | terms (only where the installation has any), limits, starters, build agent (`build`: whether it is offered, what it does and its active option metadata), where a lambda answers (`lambdaUrl`), who runs it (`operator`: `contact`, `abuse`, `legal`), how it presents itself (`brand`: its name, the picture beside it, its accents, whether its operator may change them), and whom it is for (`profile`: `cloud`, `home` or `enterprise`, see [Who it is for](#who-it-is-for)) |
 | `GET /system/logo`                                    | the picture beside the installation's name, where its operator branded it, see [Branding](#branding) |
 | `GET /shared`, `GET /shared/{name}`                   | the files its operator shares across the installation, and one of them, for any page to load, see [Shared files](#shared-files) |
 | `GET /telemetry`, `/logs`, `/admin/...`               | for whoever runs the installation; `/admin/branding` only where the installation may be branded |
@@ -1340,8 +1340,8 @@ it is allowed.
 Where the installation runs the build agent, the editor has a **Change**
 section: the owner says what should be different, and the same agent that
 builds things on `/build` changes the lambda - in the same box (`agent/Composer`
-in the kit): the words, a file to attach, going online and the agent's
-options in a bar under them, and send, or stop while it runs. It works in a feature - a new
+in the kit): the words, a file to attach and going online in a bar under them,
+and send, or stop while it runs. It works in a feature - a new
 one, or one the owner picks to go on with - reads the code and the history,
 changes only what was asked with `change_code`, and tries it at the feature's
 preview until it works. Then it merges the feature into the next version and
@@ -1380,10 +1380,10 @@ It shares the daily allowance of `/build`, one change of a lambda runs at a
 time - held by the records, so two servers or a message sent twice cannot
 start two - and it can be stopped where the agent can stop (`POST
 …/agent/stop`; a build `POST /builds/:id/stop`; 409 where the agent cannot
-stop) - whatever it saved stays, in its feature or as a version. It runs on the values of the agent's
-options the owner chose, of those the operator offers (see [The build
-agent](#the-build-agent)). Its editor key is handed to the agent with the run,
-never in a log line.
+stop) - whatever it saved stays, in its feature or as a version. It runs on
+the default options and limits the operator configured in the panel (see
+[The build agent](#the-build-agent)). Its editor key is handed to the agent
+with the run, never in a log line.
 
 **Where it waits, and why.** A run says what it waits for besides its turn
 (`wait`: `queue` with its place, `overloaded` - the service behind the agent -
@@ -1516,8 +1516,8 @@ questions people ask first.
   (`continues`), with the files of the first.
 - **Every message after is a change** (`POST /lambdas/:privateKey/agent/start`)
   with the newest turns of the conversation as `history`, so the operator's
-  switches (building new apps, and asking about the rest), the models and
-  efforts offered (see [The build agent](#the-build-agent)), the daily
+  switches (building new apps, and asking about the rest), the configured
+  defaults and limits (see [The build agent](#the-build-agent)), the daily
   allowance and one change at a time hold as everywhere else. A change asked for
   in the editor's Change section shows up in the conversation too.
 - **The list is kept in the browser** - local storage, on every installation
@@ -2952,7 +2952,6 @@ not with a variable (see [Branding](#branding)).
 | `LAMBDA_ABUSE_CONTACT`              | -                | where a lambda that does harm is reported; without, the pages offer no way to report one |
 | `LAMBDA_AGENT_URL`                  | -                | where the build agent listens; without, nothing is built from a request and its text boxes are not offered |
 | `LAMBDA_AGENT_TOKEN`                | -                | the secret the server sends the agent, so only it can ask - and, where installations share a runner, how it tells them apart (see [The build agent](#the-build-agent)) |
-| `LAMBDA_AGENT_PASSWORD`             | -                | the password for the values of the agent's options the panel puts behind one (Fable, at first); without, those are not offered. `LAMBDA_AGENT_FABLE_PASSWORD`, its name before, is still read (see [The build agent](#the-build-agent)) |
 | `LAMBDA_TLS_PORT`                   | `0`              | port for TLS, zero leaves it off            |
 | `LAMBDA_CERTIFICATE`                | -                | PEM chain or PKCS#12 archive                |
 | `LAMBDA_CERTIFICATE_KEY`            | -                | private key, for a PEM pair                 |
@@ -4164,18 +4163,14 @@ to the next run asked for; a run under way goes on as it was asked for.
   owners asking it about theirs - in the workspace and the editor's Change
   section. Off, each page leads to connecting an agent of one's own instead.
   They are kept in the rows they always were (`build-box`, `change-box`).
-- **Who may choose which value of each of its options** - for everybody, for
-  whoever knows the installation's password, or for nobody - and the default
-  of each, which is everybody's. The options are the agent's own: Claude Code
-  has a model (Opus 5.5, Sonnet 5.5 and Haiku 5.5 for everybody, Fable 5.2
-  behind the password at first) and an effort (`low` to `max`, all offered at
-  first, `high` by default); another agent brings others, and the section
-  draws whatever it has. A change that takes the default from everybody is
-  refused with 400 and changes nothing.
-- **What a run may take**, where the agent holds runs to limits: its time and
-  its steps, and the same for a run on a value behind the password. Empty is
-  what the agent gives a run (Claude Code: ten minutes and sixty steps), zero
-  is none; a run behind the password has none until the operator sets some.
+- **Build & change runs** (`defaults`, `limits`): optional operator overrides
+  for every option the agent exposes (leaving an entry empty uses the
+  integration default - Opus 5.5 at high effort on Claude Code, with Sonnet,
+  Haiku and Fable selectable) and what a run may take (time and steps; empty
+  uses the integration default - ten minutes and sixty steps on Claude Code -
+  and zero removes the limit). Another agent brings its own options, and the
+  section draws whatever it has. Setting an unknown option or value is refused
+  with 400 and changes nothing.
 - **App tasks (`agent` capability)**, where the integration exposes
   `IAgentProvider.Tasks != null`: optional default provider options
   (`taskOptions`; empty uses the integration default, Sonnet at medium effort on
@@ -4200,38 +4195,23 @@ privacy statement - whose web pages it reads and whether it searches, which
 files a message may come with, whether it hands files back, asks back and can
 be stopped (`GET /admin/agent`, `agent`).
 
-They are rows of the `settings` table - `agent.option.{option}.{value}` =
-`open`, `password` or `off`, `agent.default.{option}`, `agent.limit.time`,
-`agent.limit.steps`, `agent.limit.guarded-time`, `agent.limit.guarded-steps` -
-read as the platform starts and held in memory; a missing row is the default
-above. Rows from before the options were the agent's (`agent.model.opus`,
-`agent.default-model`, `agent.efforts`, `agent.default-effort`) are read as
-the options `model` and `effort`, so a choice made then holds. The same reads
-and changes are tools of the operator's MCP endpoint. A change is logged with
-what it set (`Updated agent settings … by operator`).
+They are rows of the `settings` table - `agent.default.{option}` (absent for
+the integration default), `agent.limit.time`, `agent.limit.steps`,
+`agent.task.option.{option}`, `agent.task.limit.time` and
+`agent.task.limit.steps` - read as the platform starts and held in memory; a
+missing row uses the integration default. Legacy default rows
+(`agent.default-model`, `agent.default-effort`) are still read until the
+operator saves anew. The same reads and changes are tools of the operator's MCP
+endpoint (`read_agent_settings`, `change_agent_settings`). A change is logged
+with what it set (`Updated agent settings … by operator`).
 
-The pages offer what was decided. `GET /system` (`build.offer`) and the
-Change section's `GET /lambdas/:privateKey/agent` (`offer`) list the options
-(`options`: each with its label and values, each value with whether it needs
-the password) and what the agent does (`attachments`, `returnsFiles`, `web`,
-`searches`, `cancels`, `asks`); `models`, `model`, `efforts` and `effort` are
-still there for the options of those names. `/build`, the workspace and the
-Change section draw a list per option with something to choose
-(`components/AgentChoice.tsx` in the kit) and a field for the password where a
-value chosen needs it. The labels are the agent's own, the same in every
-language. The browser remembers the values last chosen (`lambda-agent-choice`,
-read in its earlier shape too), never the password. A build or a change names
-them (`options`, or `model` and `effort` as before; left out, the defaults),
-and one the operator does not offer is refused with 400, a wrong password with
-403 - before the agent is asked and before the allowance is spent. A run says
-what it runs on (`options`), and both are logged with the prompt.
-
-**The password** is the installation's: `LAMBDA_AGENT_PASSWORD` - and
-`LAMBDA_AGENT_FABLE_PASSWORD`, which is still read. The panel says whether
-there is one, never what it is, and without one a value behind it is offered
-to nobody rather than to everybody. A run on a value behind it runs on the
-limits for such runs - none until the operator sets some - and the server
-decides that for a run whose password it checked, never from a value's name.
+Every build and change run uses the operator-configured defaults and limits;
+users do not pick a model or effort in the composer. `GET /system`
+(`build.offer`) and `GET /lambdas/:privateKey/agent` (`offer`) expose the
+agent's capabilities (`attachments`, `returnsFiles`, `web`, `searches`,
+`cancels`, `asks`) and its option metadata (`options`: labels and active
+defaults, used for displaying what runs wrote). A run records the resolved
+option values it ran on (`options`), and they are logged with the prompt.
 
 **The runner** maps each model to an identifier of Anthropic's -
 `AGENT_MODEL` for Opus (named before there was a choice), `AGENT_SONNET_MODEL`,
@@ -4476,7 +4456,7 @@ a JSON array, or in the file `AGENT_HOSTS_FILE` names:
 
 What they share is the credential - one subscription's limits or one
 account's bill - the models it runs as and the room for builds. Each
-installation's panel still decides its own models, efforts, password and
+installation's panel still decides its own default options, limits and
 switches.
 
 **Installations that come and go** are named in `AGENT_HOSTS_FILE`, which the

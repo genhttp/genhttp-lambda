@@ -4,7 +4,6 @@ import { Composer } from '@genhttp-lambda/kit/agent/Composer';
 import { useAllowanceReset } from '@genhttp-lambda/kit/agent/useAllowanceReset';
 import { useRememberedOnline } from '@genhttp-lambda/kit/agent/useRememberedOnline';
 import type { AgentState, ChangeJob } from '@genhttp-lambda/kit/api';
-import { AgentChoice, type AgentChoiceState } from '@genhttp-lambda/kit/components/AgentChoice';
 import { IconAlert, IconDraft } from '@genhttp-lambda/kit/components/Icons';
 import { useAttachments } from '@genhttp-lambda/kit/components/useAttachments';
 import { useLanguage, useT } from '@genhttp-lambda/kit/i18n';
@@ -13,14 +12,14 @@ import { useEditorT } from '../../i18n';
 import type { Control } from '../context';
 
 /**
- * The box a change is asked for in: what to change, in which draft, whether
- * it goes online once it works, and on what the agent makes it.
+ * The box a change is asked for in: what to change, in which draft, and whether
+ * it goes online once it works.
  *
  * The kit's box (agent/Composer), the one /build asks in, drawn square as
- * the editor's panes are: Enter sends, the paper clip, the switch and the
- * options are in the bar under the words, and while the agent works the
- * button stops it - so a change is asked for the same way an app is. Which
- * draft it goes into is the editor's own, above the box.
+ * the editor's panes are: Enter sends, the paper clip and the go-online switch
+ * are in the bar under the words, and while the agent works the button stops
+ * it - so a change is asked for the same way an app is. Which draft it goes
+ * into is the editor's own, above the box.
  */
 export function ChangeBox({
   control,
@@ -31,7 +30,6 @@ export function ChangeBox({
   next,
   target,
   answering,
-  choice,
   running,
   stopping,
   onStop,
@@ -47,7 +45,6 @@ export function ChangeBox({
   target: string | null;
   /** The change whose question the next message answers, where the last one asked. */
   answering: ChangeJob | null;
-  choice: AgentChoiceState;
   /** Whether a change is under way, which the button stops rather than sending another. */
   running: boolean;
   stopping: boolean;
@@ -77,7 +74,7 @@ export function ChangeBox({
   const spent = state.left <= 0;
   const wanted = prompt.trim();
   const room = where !== '' || !full;
-  const ready = wanted.length >= 3 && !sending && !spent && room && choice.ready && !attachments.uploading;
+  const ready = wanted.length >= 3 && !sending && !spent && room && !attachments.uploading;
 
   async function send() {
     if (!ready || running) {
@@ -90,7 +87,6 @@ export function ChangeBox({
     const refused = await control.agent.start({
       prompt: wanted,
       deploy: online,
-      ...choice.request,
       language,
       feature: where || undefined,
       view: control.simple ? 'simple' : 'full',
@@ -158,17 +154,12 @@ export function ChangeBox({
         attachments={attachments}
         send={said.send}
         controls={
-          <>
-            <span className="flex items-center gap-2" title={onlineMeans}>
-              <Switch on={online} onToggle={toggleOnline} labelledBy="change-online" />
-              <span id="change-online">{said.goOnline}</span>
-            </span>
-
-            <AgentChoice choice={choice} />
-          </>
+          <span className="flex items-center gap-2" title={onlineMeans}>
+            <Switch on={online} onToggle={toggleOnline} labelledBy="change-online" />
+            <span id="change-online">{said.goOnline}</span>
+          </span>
         }
         aside={<Allowance state={state} />}
-        footer={choice.guarded ? said.unlimited : undefined}
       />
 
       {!room && (
