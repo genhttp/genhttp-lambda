@@ -3,6 +3,7 @@ using GenHTTP.Lambda.Services.Deployment.Model;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 
@@ -40,6 +41,13 @@ internal static class DatabaseGuard
     internal const string SchemaMessage =
         "A lambda's schema is SQL migrations shipped in resources/migrations/ and applied by Evolve as it starts, not Entity Framework's EnsureCreated, EnsureDeleted or Migrate: " +
         "add the next file (V2__Add_due_date.sql) and map the context onto the tables it makes.";
+
+    /// <summary>
+    /// What a lambda is told that has Evolve read migrations from anywhere but its resources.
+    /// </summary>
+    internal const string MigrationsMessage =
+        "Evolve reads a lambda's migrations from its resources and nowhere else: new Evolve(connection) { Locations = [Resources.Root + \"migrations\"] }, " +
+        "set where Evolve is made, below Resources.Root and without '..'.";
 
     /// <summary>
     /// The names of what is refused about Entity Framework, and so are bound to see whether they are its.
@@ -169,6 +177,144 @@ internal static class DatabaseGuard
         }
 
         return findings;
+    }
+
+    /// <summary>
+    /// Refuses Evolve reading migrations from anywhere but the lambda's
+    /// resources: every Evolve the code makes sets its <c>Locations</c> where
+    /// it is made, each to <c>Resources.Root</c> and a path below it, and
+    /// they are set nowhere else.
+    /// </summary>
+    /// <remarks>
+    /// Evolve applies every <c>V…__….sql</c> file of the directories it is
+    /// given, which are paths of the host: given another lambda's
+    /// directory, or the host's, it would read files that are not the
+    /// lambda's and run them against its database. Without
+    /// <c>Locations</c> it reads <c>Sql_Scripts</c> below the directory the
+    /// server runs in. So the one form every lambda writes is what is
+    /// accepted, decided on what the code resolves to - Evolve's property,
+    /// the resources' <c>Root</c> - and anything else fails closed: a list
+    /// built elsewhere, a path of a variable, <c>Locations</c> set later.
+    /// Evolve's loader of files, which takes a configuration of the
+    /// lambda's own, is refused by the code guard as a file of the host.
+    /// </remarks>
+    internal static IReadOnlyList<CompilationDiagnostic> InspectMigrations(Microsoft.CodeAnalysis.Compilation compilation)
+    {
+        var evolve = compilation.GetTypeByMetadataName("EvolveDb.Evolve");
+
+        var root = compilation.GetTypeByMetadataName("GenHTTP.Lambda.Capabilities.ILambdaResources")?.GetMembers("Root").OfType<IPropertySymbol>().FirstOrDefault();
+
+        var findings = new List<CompilationDiagnostic>();
+
+        if (evolve == null)
+        {
+            return findings;
+        }
+
+        var locations = evolve.GetMembers("Locations").OfType<IPropertySymbol>().FirstOrDefault();
+
+        foreach (var tree in compilation.SyntaxTrees)
+        {
+            SemanticModel? model = null;
+
+            foreach (var node in tree.GetRoot().DescendantNodes())
+            {
+                if (node is not (BaseObjectCreationExpressionSyntax or AssignmentExpressionSyntax) || !CodeReach.IsWritten(node.GetLocation()))
+                {
+                    continue;
+                }
+
+                var operation = (model ??= compilation.GetSemanticModel(tree)).GetOperation(node);
+
+                var refused = operation switch
+                {
+                    // made: with its locations, each below the resources
+                    IObjectCreationOperation creation when Derives(creation.Type, evolve)
+                        => !(creation.Initializer?.Initializers.OfType<ISimpleAssignmentOperation>().Any(a => Sets(a, locations)) ?? false),
+
+                    // set where it is made, to what is below the resources
+                    ISimpleAssignmentOperation assignment when Sets(assignment, locations)
+                        => assignment.Parent is not IObjectOrCollectionInitializerOperation { Parent: IObjectCreationOperation }
+                        || !Below(assignment.Value, root),
+
+                    _ => false
+                };
+
+                if (refused)
+                {
+                    var span = node.GetLocation().GetMappedLineSpan();
+
+                    findings.Add(new CompilationDiagnostic("Error", "LAMBDA0001", MigrationsMessage,
+                                                           span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1,
+                                                           span.HasMappedPath ? span.Path : null));
+                }
+            }
+        }
+
+        return findings;
+    }
+
+    #endregion
+
+    #region Helpers
+
+    private static bool Derives(ITypeSymbol? type, INamedTypeSymbol wanted)
+    {
+        for (var current = type as INamedTypeSymbol; current != null; current = current.BaseType)
+        {
+            if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, wanted))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Sets(ISimpleAssignmentOperation assignment, IPropertySymbol? property)
+        => property != null && assignment.Target is IPropertyReferenceOperation reference
+        && SymbolEqualityComparer.Default.Equals(reference.Property.OriginalDefinition, property);
+
+    /// <summary>
+    /// Whether the locations given are a list written out, each of whose
+    /// elements is the resources' root and a relative path below it.
+    /// </summary>
+    private static bool Below(IOperation value, IPropertySymbol? root)
+    {
+        var elements = Unwrap(value) switch
+        {
+            ICollectionExpressionOperation collection => collection.Elements,
+            IArrayCreationOperation { Initializer: { } initializer } => initializer.ElementValues,
+            _ => default(System.Collections.Immutable.ImmutableArray<IOperation>?)
+        };
+
+        return elements is { Length: > 0 } written && written.All(e => Within(Unwrap(e), root));
+    }
+
+    private static bool Within(IOperation element, IPropertySymbol? root) => element switch
+    {
+        IPropertyReferenceOperation reference => IsRoot(reference, root),
+        IBinaryOperation { OperatorKind: BinaryOperatorKind.Add } sum
+            => Unwrap(sum.LeftOperand) is IPropertyReferenceOperation reference && IsRoot(reference, root)
+            && sum.RightOperand.ConstantValue is { HasValue: true, Value: string path } && Relative(path),
+        _ => false
+    };
+
+    private static bool IsRoot(IPropertyReferenceOperation reference, IPropertySymbol? root)
+        => root != null && SymbolEqualityComparer.Default.Equals(reference.Property.OriginalDefinition, root);
+
+    private static bool Relative(string path)
+        => !path.StartsWith('/') && !path.StartsWith('\\') && !path.Contains(':')
+        && !path.Split('/', '\\').Any(part => part == "..");
+
+    private static IOperation Unwrap(IOperation operation)
+    {
+        while (operation is IConversionOperation { IsImplicit: true } conversion)
+        {
+            operation = conversion.Operand;
+        }
+
+        return operation;
     }
 
     #endregion

@@ -184,6 +184,16 @@ public sealed class GuardTests
         ("#line 200\nvar r = new System.IO.StreamReader(\"/etc/passwd\");\nreturn Inline.Create();", "a path read after #line with a number"),
         ("#line (1, 1) - (1, 60) \"other.cs\"\nvar r = new System.IO.StreamReader(\"/etc/passwd\");\nreturn Inline.Create();", "a path read after #line with a span"),
 
+        // Evolve reads the migrations of the lambda's resources, and nothing else
+        ("await using (var connection = await Database.GetConnectionAsync())\n{\n    new Evolve(connection) { Locations = [\"/etc\"] }.Migrate();\n}\nreturn Inline.Create();", "Evolve's migrations from a directory of the host"),
+        ("await using (var connection = await Database.GetConnectionAsync())\n{\n    new Evolve(connection) { Locations = [Resources.Root + \"../../other/resources/migrations\"] }.Migrate();\n}\nreturn Inline.Create();", "Evolve's migrations from beside the resources"),
+        ("await using (var connection = await Database.GetConnectionAsync())\n{\n    new Evolve(connection) { Locations = [Resources.Root + \"/../../other\"] }.Migrate();\n}\nreturn Inline.Create();", "Evolve's migrations from a rooted path after the resources"),
+        ("await using (var connection = await Database.GetConnectionAsync())\n{\n    var where = \"/etc\";\n    new Evolve(connection) { Locations = [where] }.Migrate();\n}\nreturn Inline.Create();", "Evolve's migrations from a variable"),
+        ("await using (var connection = await Database.GetConnectionAsync())\n{\n    new Evolve(connection).Migrate();\n}\nreturn Inline.Create();", "Evolve without its locations, reading the server's directory"),
+        ("await using (var connection = await Database.GetConnectionAsync())\n{\n    var evolve = new Evolve(connection);\n    evolve.Locations = [Resources.Root + \"migrations\"];\n    evolve.Migrate();\n}\nreturn Inline.Create();", "Evolve's locations set after it was made"),
+        ("await using (var connection = await Database.GetConnectionAsync())\n{\n    Evolve evolve = new(connection) { Locations = new[] { \"/etc\" } };\n    evolve.Migrate();\n}\nreturn Inline.Create();", "Evolve made target-typed, its locations an array of the host"),
+        ("var loader = new EvolveDb.Migration.FileMigrationLoader(new Places());\nreturn Inline.Create();\n\nclass Places : EvolveDb.Configuration.IEvolveConfiguration\n{\n    public IEnumerable<string> Locations => [\"/etc\"];\n}", "Evolve's loader of files on a configuration of the lambda's own"),
+
         // the scaffolding around the code
         ("var context = __LambdaScope._context;\nreturn Inline.Create();", "a field of the scaffolding")
     ];
@@ -231,6 +241,8 @@ public sealed class GuardTests
         ("var @unsafe = \"#region unsafe stackalloc __arglist\";\nreturn Inline.Create().Get(() => @unsafe); // #nullable in a comment", "keywords as a verbatim name, in a string and in a comment"),
         ("string? name = null;\nreturn Inline.Create().Get(() => name ?? \"none\");", "a nullable annotation, on in every lambda"),
         ("using System.Text;\nvar text = new StringBuilder().Append(1).ToString();\nreturn Inline.Create().Get(() => text);", "a using directive of a namespace"),
+        ("await using (var connection = await Database.GetConnectionAsync())\n{\n    new Evolve(connection, message => Console.WriteLine(message)) { Locations = [Resources.Root + \"migrations\"], IsEraseDisabled = true }.Migrate();\n}\nreturn Inline.Create();", "Evolve on the migrations of the resources, as every demo"),
+        ("await using (var connection = await Database.GetConnectionAsync())\n{\n    new Evolve(connection) { Locations = new[] { Resources.Root + \"migrations/sqlite\", Resources.Root + \"migrations/seed\" } }.Migrate();\n}\nreturn Inline.Create();", "Evolve on two folders of the resources, as an array"),
         ("var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };\nvar item = System.Text.Json.JsonSerializer.Deserialize<Item>(\"{}\", options);\nreturn Inline.Create();\n\nrecord Item(string Name);", "a serializer's options, made as written"),
         ("""
          var items = new List<Item> { new("a", 1), new("b", 2) };
@@ -439,6 +451,20 @@ public sealed class GuardTests
             if (outcome.Success || !outcome.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.Line > 0 && d.File == "Other.cs" && d.Message.Contains("not available on this platform")))
             {
                 wrong.Add($"not refused as not available, at a line of Other.cs: {what} - {Describe(outcome)}");
+            }
+        }
+
+        // Evolve made in a file beside lambda.cs is judged as in lambda.cs
+        foreach (var (locations, accepted) in new[] { ("[Resources.Root + \"migrations\"]", true), ("[\"/etc\"]", false) })
+        {
+            var migrations = "public static class Migrations\n{\n    public static async Task RunAsync()\n    {\n        await using var connection = await Database.GetConnectionAsync();\n"
+                           + $"        new Evolve(connection) {{ Locations = {locations} }}.Migrate();\n    }}\n}}";
+
+            var outcome = await fixture.Deployments.ValidateAsync([.. LambdaFixture.Snippet("await Migrations.RunAsync();\nreturn Inline.Create();"), VersionFile.FromText("Migrations.cs", migrations)]);
+
+            if (outcome.Success != accepted || (!accepted && !outcome.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.File == "Migrations.cs")))
+            {
+                wrong.Add($"Evolve made beside lambda.cs on {locations}: {(accepted ? "not accepted" : "not refused in its file")} - {Describe(outcome)}");
             }
         }
 

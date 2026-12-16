@@ -819,7 +819,10 @@ comes into the context from outside, because inside a `DbContext`, `Database`
 is the context's own (the compiler's message says so, and names
 `LambdaEnvironment.Database`). `System.Data.Common`,
 `Microsoft.EntityFrameworkCore` and `EvolveDb` are imported in every file,
-like the GenHTTP modules. Agents are told to await what goes to the database
+like the GenHTTP modules. Evolve's `Locations` are paths of the host, so the
+code guard holds them to the form above: set where Evolve is made, each
+`Resources.Root` and a path below it without `..` (an Evolve made without
+them would read `Sql_Scripts` of the server's directory). Agents are told to await what goes to the database
 - `ToListAsync`, `SaveChangesAsync` - in routes that are async: a database on
 another machine is then waited for without holding a thread, and SQLite
 answers at once either way. This is said, not enforced. The demos all keep

@@ -92,7 +92,11 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   database, SQLite's extensions and pools, factories and data sources,
   `UseSqlite` without the lambda's connection, EF's doors to its services and
   options extensions, Npgsql's clones and builders - beside what
-  [data.md](data.md) lists.
+  [data.md](data.md) lists. Evolve reads the lambda's resources only: every
+  Evolve is made with its `Locations`, each `Resources.Root` and a relative
+  path without `..`, set nowhere else (`DatabaseGuard.InspectMigrations`) -
+  a host path otherwise, its default the server's directory; its loader of
+  files is refused.
 - **Listening and sockets of the machine**, even where the lambda connects:
   listeners, `Bind`/`Listen`/`Accept`, a port taken by `UdpClient`, Unix
   domain sockets, `SocketAddress`, a socket made of a handle.
@@ -147,10 +151,6 @@ The threat model: what a lambda can still do, and why that is accepted.
   connect - other servers, internal ones of the installation among them
   (the build agent, a cloud's metadata address). The operator grants
   connectivity knowing that.
-- **Evolve reads the migrations from whatever directory it is pointed at**:
-  `Locations` is a host path (`Resources.Root + "migrations"`), so a lambda
-  can apply the `V…__….sql` files of another directory to its own database.
-  To be closed by giving Evolve the lambda's migrations only.
 - **Callbacks**: the platform and GenHTTP call what a lambda overrides
   (handlers, concerns, streams, `ToString`); that code is the lambda's and
   judged as such.
