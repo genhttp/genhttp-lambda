@@ -47,7 +47,12 @@ internal static class LambdaCompiler
             // against an older framework than the one it runs on - Microsoft.Data.Sqlite
             // on .NET 11 - which the SDK silences in every project for the same reason
             ["CS1701"] = ReportDiagnostic.Suppress,
-            ["CS1702"] = ReportDiagnostic.Suppress
+            ["CS1702"] = ReportDiagnostic.Suppress,
+            // "the using directive appeared previously": every file imports
+            // the modules and what lambdas use most (ModuleCatalog.Imports)
+            // ahead of the author's usings, which a local build of a clone
+            // needs - saying so would only tell agents to remove them
+            ["CS0105"] = ReportDiagnostic.Suppress
         });
 
     #region Functionality
