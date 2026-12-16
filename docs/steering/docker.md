@@ -46,4 +46,7 @@ Read whole before changing a Dockerfile (`Hosts/*/Dockerfile`, `deploy/claude-co
   nothing depends on it, so a pull request below it shows red and the images
   still build: whether it is merged is the owner's to decide. Coverage is
   that of the .NET tests; `Frontend`, `deploy`, `docs` and `Testing` are
-  analyzed but not counted.
+  analyzed but not counted. Coverage is that of lines and conditions together
+  **(owner)**, though an `await` inside `await using` counts branches nobody
+  wrote. CA1873 is off **(owner)** (`Directory.Build.props`): every log call
+  with arguments trips it, and every change logs.
