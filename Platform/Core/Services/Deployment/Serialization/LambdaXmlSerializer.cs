@@ -58,13 +58,13 @@ internal sealed class LambdaXmlSerializer : IXmlSerializer
         return buffer.ToArray();
     }
 
-    public async ValueTask SerializeAsync<T>(Stream target, T value, XmlOptions? options = null, CancellationToken cancellation = default)
+    public ValueTask SerializeAsync<T>(Stream target, T value, XmlOptions? options = null, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(target);
 
         var bytes = SerializeBytes(value, options);
 
-        await target.WriteAsync(bytes, cancellation);
+        return target.WriteAsync(bytes, cancellation);
     }
 
     public T? Deserialize<T>(string xml, XmlOptions? options = null)

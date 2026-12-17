@@ -41,13 +41,13 @@ internal sealed class LambdaYamlSerializer : IYamlSerializer
     public byte[] SerializeBytes<T>(T value, YamlOptions? options = null)
         => SerializationBounds.Utf8NoBom.GetBytes(Serialize(value, options));
 
-    public async ValueTask SerializeAsync<T>(Stream target, T value, YamlOptions? options = null, CancellationToken cancellation = default)
+    public ValueTask SerializeAsync<T>(Stream target, T value, YamlOptions? options = null, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(target);
 
         var bytes = SerializeBytes(value, options);
 
-        await target.WriteAsync(bytes, cancellation);
+        return target.WriteAsync(bytes, cancellation);
     }
 
     public T? Deserialize<T>(string yaml, YamlOptions? options = null)
@@ -278,7 +278,7 @@ file sealed class AttributeTypeInspector(ITypeInspector inner) : TypeInspectorSk
 
     public override bool HasParseMethod(Type type) => inner.HasParseMethod(type);
 
-    public override object? Parse(string value, Type type) => inner.Parse(value, type);
+    public override object? Parse(string value, Type expectedType) => inner.Parse(value, expectedType);
 
     public override IEnumerable<IPropertyDescriptor> GetProperties(Type type, object? container)
     {

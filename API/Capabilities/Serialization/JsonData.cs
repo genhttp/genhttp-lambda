@@ -138,10 +138,7 @@ public sealed class JsonData
     /// <summary>Creates an array <see cref="JsonData"/> node.</summary>
     public static JsonData FromArray(IEnumerable<JsonData> items)
     {
-        if (items == null)
-        {
-            throw new ArgumentNullException(nameof(items));
-        }
+        ArgumentNullException.ThrowIfNull(items);
 
         var copy = items.Select(i => i ?? Null).ToArray();
 
@@ -151,10 +148,7 @@ public sealed class JsonData
     /// <summary>Creates an object <see cref="JsonData"/> node.</summary>
     public static JsonData FromObject(IEnumerable<KeyValuePair<string, JsonData>> properties)
     {
-        if (properties == null)
-        {
-            throw new ArgumentNullException(nameof(properties));
-        }
+        ArgumentNullException.ThrowIfNull(properties);
 
         var copy = new Dictionary<string, JsonData>(StringComparer.Ordinal);
 

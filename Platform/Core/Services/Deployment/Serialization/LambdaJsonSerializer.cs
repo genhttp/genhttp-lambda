@@ -40,13 +40,13 @@ internal sealed class LambdaJsonSerializer : IJsonSerializer
         return JsonSerializer.SerializeToUtf8Bytes(value, Resolve(options));
     }
 
-    public async ValueTask SerializeAsync<T>(Stream target, T value, JsonOptions? options = null, CancellationToken cancellation = default)
+    public ValueTask SerializeAsync<T>(Stream target, T value, JsonOptions? options = null, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(target);
 
         _guard.EnsureSerializable(typeof(T), value);
 
-        await JsonSerializer.SerializeAsync(target, value, Resolve(options), cancellation);
+        return new ValueTask(JsonSerializer.SerializeAsync(target, value, Resolve(options), cancellation));
     }
 
     public T? Deserialize<T>(string json, JsonOptions? options = null)

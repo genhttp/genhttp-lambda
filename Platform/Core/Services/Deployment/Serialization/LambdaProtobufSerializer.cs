@@ -42,13 +42,13 @@ internal sealed class LambdaProtobufSerializer : IProtobufSerializer
         return buffer.ToArray();
     }
 
-    public async ValueTask SerializeAsync<T>(Stream target, T value, CancellationToken cancellation = default)
+    public ValueTask SerializeAsync<T>(Stream target, T value, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(target);
 
         var bytes = Serialize(value);
 
-        await target.WriteAsync(bytes, cancellation);
+        return target.WriteAsync(bytes, cancellation);
     }
 
     public T? Deserialize<T>(ReadOnlySpan<byte> data)

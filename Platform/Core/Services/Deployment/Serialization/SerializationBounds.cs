@@ -47,7 +47,7 @@ internal static class SerializationBounds
     /// Reads a stream up to <see cref="MaxPayloadBytes"/> bytes, refusing
     /// payloads that exceed the limit without buffering unbounded input.
     /// </summary>
-    internal static async ValueTask<byte[]> ReadBoundedAsync(Stream stream, string format, CancellationToken cancellation)
+    internal static ValueTask<byte[]> ReadBoundedAsync(Stream stream, string format, CancellationToken cancellation)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
@@ -56,6 +56,11 @@ internal static class SerializationBounds
             throw new InvalidOperationException($"The {format} payload exceeds the maximum allowed size of {MaxPayloadBytes} bytes.");
         }
 
+        return ReadChunksAsync(stream, format, cancellation);
+    }
+
+    private static async ValueTask<byte[]> ReadChunksAsync(Stream stream, string format, CancellationToken cancellation)
+    {
         using var buffer = new MemoryStream();
 
         var chunk = new byte[16 * 1024];
