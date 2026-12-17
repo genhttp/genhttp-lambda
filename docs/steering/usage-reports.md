@@ -19,7 +19,9 @@ banner or prompt.
   what they were about.
 - A new field keeps to that, is added rather than renamed, and is described in
   `docs/telemetry.md`. It never delays startup or a request: a background job,
-  one attempt a day with a time limit, one warning when it fails.
+  one attempt a day with a time limit, one warning when it fails, and a problem
+  for the operator (`usage-report`) until a report arrives or reports are
+  switched off - in the panel's Problems, not a banner.
 - The cloud sends none. The collector is the lambda `telemetry` on genhttp.dev;
   keep its front page, `docs/telemetry.md` and the code saying the same.
 

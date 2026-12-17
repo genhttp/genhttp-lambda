@@ -19,7 +19,7 @@ internal static class OperatorEndpoint
 {
 
     internal static IHandlerBuilder Create(LambdaOperatorTools lambdas, CapabilityOperatorTools capabilities, OverviewOperatorTools overview, SecurityOperatorTools security,
-                                           SettingsOperatorTools settings, GuideOperatorTools guide, AgentOperatorTools agent,
+                                           ProblemOperatorTools problems, SettingsOperatorTools settings, GuideOperatorTools guide, AgentOperatorTools agent,
                                            MonitoringOperatorTools monitoring, SharedFileTools files, BrandingTools? branding)
     {
         var tools = Tools.Create()
@@ -29,6 +29,7 @@ internal static class OperatorEndpoint
                          .Add(capabilities)
                          .Add(overview)
                          .Add(security)
+                         .Add(problems)
                          .Add(settings)
                          .Add(guide)
                          .Add(agent)
@@ -71,7 +72,8 @@ internal static class OperatorEndpoint
         "away - and before blocking a lambda or an address, say what you will do and why, and wait for the operator to",
         "agree.",
         "",
-        "Settings and limits apply to the whole installation, from the next request on. Start with read_overview."
+        "Settings and limits apply to the whole installation, from the next request on. Start with read_overview;",
+        "list_problems has what keeps going wrong."
     ]);
 
 }

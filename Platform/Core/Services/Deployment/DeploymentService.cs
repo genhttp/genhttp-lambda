@@ -6,9 +6,11 @@ using GenHTTP.Api.Content;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Databases;
+using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment.Compilation;
 using GenHTTP.Lambda.Services.Deployment.Model;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.Storage;
 using GenHTTP.Lambda.Services.Settings;
 
@@ -70,6 +72,8 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
     private IDatabaseProvider Provider { get; }
 
+    private IProblemReporter Problems { get; }
+
     private ILogger Logger { get; }
 
     #endregion
@@ -77,7 +81,8 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
     #region Initialization
 
     public DeploymentService(IStorageService storage, CompiledAssemblies assemblies, CompilationGate compiling, ServerRegistry servers, ICapabilityCatalog capabilities,
-                             ICapabilityRules rules, ILimitsService limits, IDatabaseProvider provider, ILogger<DeploymentService> logger)
+                             ICapabilityRules rules, ILimitsService limits, IDatabaseProvider provider, IProblemReporter problems,
+                             ILogger<DeploymentService> logger)
     {
         Storage = storage;
         Assemblies = assemblies;
@@ -87,6 +92,7 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
         Rules = rules;
         Limits = limits;
         Provider = provider;
+        Problems = problems;
         Logger = logger;
 
         ModuleCatalog.LoadModules();
@@ -128,8 +134,18 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
     public CodeSurface SurfaceOf(BuildSettings settings) => CodeSurface.Of(CapabilityGate.Of(Capabilities.Installed, settings), Provider.Binding);
 
-    public ValueTask<CompilationOutcome> ActivateAsync(long lambdaId, int version, BuildSettings settings, CancellationToken cancellation = default)
-        => ActivateAsync(new Slot(lambdaId, null), version, settings, () => Storage.Read(lambdaId, version), cancellation);
+    public async ValueTask<CompilationOutcome> ActivateAsync(long lambdaId, int version, BuildSettings settings, CancellationToken cancellation = default)
+    {
+        var outcome = await ActivateAsync(new Slot(lambdaId, null), version, settings, () => Storage.Read(lambdaId, version), cancellation);
+
+        // the version a problem is about may be put online again, and build now
+        if (outcome.Success)
+        {
+            Problems.Recover(ProblemKind.LambdaBuild, ProblemSubjects.Build(lambdaId, version));
+        }
+
+        return outcome;
+    }
 
     public ValueTask<IHandler> ResolveAsync(long lambdaId, int version, BuildSettings settings, CancellationToken cancellation = default)
         => ResolveAsync(new Slot(lambdaId, null), version, settings, cancellation);
@@ -390,13 +406,21 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
     /// Builds what a slot is to serve from what is stored for it, as a
     /// request found it not built yet.
     /// </summary>
+    /// <remarks>
+    /// What a lambda has online and does not build - its code used what its
+    /// lambda may no longer use, the platform changed under it, its startup
+    /// fails - is a problem of the operator's: said in the log as an error,
+    /// with everything the compiler said, under the lambda's own name where
+    /// a request or the warm-up is asking for it, and noticed as a problem.
+    /// A preview is the agent's to fix, and not a problem.
+    /// </remarks>
     private async ValueTask<IHandler> BuildToServeAsync(Slot slot, int stamp, BuildSettings settings, CancellationToken cancellation)
     {
         // the same thing failed a moment ago and nothing about it has changed:
         // compiling it again for every visitor would change nothing but the load
         if (_broken.TryGetValue(slot, out var breakage) && breakage.Matches(stamp, settings))
         {
-            throw new InvalidOperationException(breakage.Message);
+            throw new LambdaBuildException(breakage.Message);
         }
 
         var outcome = await ActivateAsync(slot, stamp, settings, () => Stored(slot, stamp), cancellation);
@@ -409,10 +433,38 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
             _broken[slot] = new Breakage(stamp, settings, reason);
 
-            throw new InvalidOperationException(reason);
+            if (slot.FeatureId == null)
+            {
+                Logger.LogError("Failed to build version {Version} of lambda #{LambdaId} as it is online:\n{Diagnostics}",
+                                stamp, slot.LambdaId, Diagnostics(outcome.Diagnostics));
+
+                Problems.Notice(ProblemNotices.Build(slot.LambdaId, stamp, outcome.Diagnostics));
+            }
+
+            throw new LambdaBuildException(reason);
+        }
+
+        if (slot.FeatureId == null)
+        {
+            Problems.Recover(ProblemKind.LambdaBuild, ProblemSubjects.Build(slot.LambdaId, stamp));
         }
 
         return _deployed[slot].Handler;
+    }
+
+    /// <summary>
+    /// What a build said, a line each, as the log keeps it.
+    /// </summary>
+    private static string Diagnostics(IReadOnlyList<CompilationDiagnostic> diagnostics)
+    {
+        if (diagnostics.Count == 0)
+        {
+            return "  (nothing was said why)";
+        }
+
+        return string.Join('\n', diagnostics.Select(d => d.File is { } file
+            ? $"  {file}({d.Line},{d.Column}): {d.Severity} {d.Id}: {d.Message}"
+            : $"  {d.Severity} {d.Id}: {d.Message}"));
     }
 
     /// <summary>

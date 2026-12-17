@@ -8,6 +8,7 @@ using GenHTTP.Lambda.Api.Secrets;
 using GenHTTP.Lambda.Capabilities;
 using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Meta;
+using GenHTTP.Lambda.Services.Problems;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -34,7 +35,7 @@ namespace GenHTTP.Lambda.Services.Secrets;
 /// switched on, what a name may be, how large a value and how many of them.
 /// Where they are kept is the integration's (<see cref="ISecretProvider"/>).
 /// </remarks>
-public sealed partial class SecretVault(IDbContextFactory<LambdaDbContext> databases, ISecretProvider provider) : ISecretVault
+public sealed partial class SecretVault(IDbContextFactory<LambdaDbContext> databases, ISecretProvider provider, IProblemReporter problems) : ISecretVault
 {
 
     /// <summary>
@@ -89,7 +90,7 @@ public sealed partial class SecretVault(IDbContextFactory<LambdaDbContext> datab
             return required ? throw new InvalidOperationException(DataKinds.SecretsOff) : null;
         }
 
-        if ((name == null ? null : snapshot.Values.Read(name)) is not { } value)
+        if ((name == null ? null : Open(scope, snapshot.Values, name)) is not { } value)
         {
             if (!required)
             {
@@ -103,6 +104,27 @@ public sealed partial class SecretVault(IDbContextFactory<LambdaDbContext> datab
         }
 
         return value;
+    }
+
+    /// <summary>
+    /// The value of a secret as the integration opens it.
+    /// </summary>
+    /// <remarks>
+    /// One it cannot open - sealed with another key than the server has, as a
+    /// rule, after a move without the key - is a problem of the operator's:
+    /// no owner can do anything about it. The lambda is told as before.
+    /// </remarks>
+    private string? Open(DataScope scope, ISecretSet values, string name)
+    {
+        try
+        {
+            return values.Read(name);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            problems.Notice(ProblemNotices.Secret(scope.LambdaId, name, e.Message));
+            throw;
+        }
     }
 
     /// <summary>

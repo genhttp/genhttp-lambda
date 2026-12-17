@@ -9,6 +9,7 @@ using GenHTTP.Lambda.Services.Data;
 using GenHTTP.Lambda.Services.Databases;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Meta.Model;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.Secrets;
 
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,7 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// is its public key, announced - and whose tier nobody else may set.
 /// </remarks>
 public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning versions, IDbContextFactory<LambdaDbContext> databases, ISecretVault secrets, IDatabaseVault stores,
-                               ICapabilityRules capabilities, IPreparationLane lane, ILogger<DemoSeeder> logger)
+                               ICapabilityRules capabilities, IPreparationLane lane, IProblemReporter problems, ILogger<DemoSeeder> logger)
 {
 
     /// <summary>
@@ -54,12 +55,16 @@ public sealed class DemoSeeder(ILambdaCatalog catalog, ILambdaVersioning version
                 {
                     seeded++;
                 }
+
+                problems.Recover(ProblemKind.DemoPreparation, ProblemSubjects.Demo(demo.Id));
             }
             catch (Exception e) when (e is not OperationCanceledException || !cancellation.IsCancellationRequested)
             {
                 // one demo that will not compile is not a reason for the
                 // installation to be without the others
                 logger.LogWarning(e, "Failed to prepare demo {Demo}", demo.Id);
+
+                problems.Notice(ProblemNotices.Demo(demo.Id, e.Message));
             }
         }
 

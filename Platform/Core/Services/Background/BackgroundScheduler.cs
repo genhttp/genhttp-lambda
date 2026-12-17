@@ -1,3 +1,6 @@
+using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Services.Problems;
+
 using Microsoft.Extensions.Logging;
 
 namespace GenHTTP.Lambda.Services.Background;
@@ -6,7 +9,14 @@ namespace GenHTTP.Lambda.Services.Background;
 /// Runs the background jobs of the application. GenHTTP has no scheduler of its
 /// own and this needs no more than a loop per job.
 /// </summary>
-public sealed class BackgroundScheduler(IEnumerable<IBackgroundJob> jobs, ILogger<BackgroundScheduler> logger) : IAsyncDisposable
+/// <remarks>
+/// A job failing several times in a row is a problem of the operator's,
+/// over with its next success (<see cref="JobStreak"/>) - where there is an
+/// installation to have problems: the jobs of the process, which the
+/// platforms of a process share (<c>LambdaRuntime</c>), are not any one's,
+/// and only said in the log.
+/// </remarks>
+public sealed class BackgroundScheduler(IEnumerable<IBackgroundJob> jobs, ILogger<BackgroundScheduler> logger, IProblemReporter? problems = null) : IAsyncDisposable
 {
     private readonly CancellationTokenSource _shutdown = new();
 
@@ -42,11 +52,18 @@ public sealed class BackgroundScheduler(IEnumerable<IBackgroundJob> jobs, ILogge
     {
         using var timer = new PeriodicTimer(job.Interval);
 
+        var streak = new JobStreak();
+
         do
         {
             try
             {
                 await job.ExecuteAsync(cancellation);
+
+                if (streak.Succeeded())
+                {
+                    problems?.Recover(ProblemKind.JobFailing, ProblemSubjects.Job(job.Name));
+                }
             }
             catch (OperationCanceledException)
             {
@@ -55,6 +72,11 @@ public sealed class BackgroundScheduler(IEnumerable<IBackgroundJob> jobs, ILogge
             catch (Exception e)
             {
                 logger.LogWarning(e, "Failed background job {Job}", job.Name);
+
+                if (streak.Failed())
+                {
+                    problems?.Notice(ProblemNotices.Job(job.Name, streak.InARow, e));
+                }
             }
         }
         while (await SafeWaitAsync(timer, cancellation));

@@ -53,16 +53,20 @@ public sealed class LambdaWarmup(ILambdaResolution resolution, IDeploymentServic
     /// another, until all are or the server stops.
     /// </summary>
     /// <remarks>
-    /// One that does not build is said in the log and left to its first
-    /// request, as before - which is told why at once rather than building it
-    /// again (see the deployment service) - and the others are warmed all the
-    /// same.
+    /// One that does not build is said in the log by the deployment service,
+    /// as an error with what the compiler said, noticed as a problem and left
+    /// to its first request - which is told why at once rather than building
+    /// it again - and the others are warmed all the same. What failed is
+    /// named once more in the line that closes the warm-up, so a restart
+    /// that left lambdas broken says so where it says it is done.
     /// </remarks>
     public async ValueTask WarmUpAsync(CancellationToken cancellation = default)
     {
         var watch = Stopwatch.StartNew();
 
         var warmed = 0;
+
+        var failed = new List<string>();
 
         foreach (var id in await CandidatesAsync(cancellation))
         {
@@ -101,17 +105,42 @@ public sealed class LambdaWarmup(ILambdaResolution resolution, IDeploymentServic
             {
                 return;
             }
+            catch (LambdaBuildException e)
+            {
+                // said with everything the compiler said as it failed
+                logger.LogDebug(e, "Failed to warm up lambda {Lambda}", name ?? $"#{id}");
+
+                failed.Add(name ?? $"#{id}");
+            }
             catch (Exception e)
             {
                 logger.LogWarning(e, "Failed to warm up lambda {Lambda}", name ?? $"#{id}");
+
+                failed.Add(name ?? $"#{id}");
             }
         }
 
-        if (warmed > 0)
+        if (failed.Count > 0)
+        {
+            logger.LogWarning("Warmed up {Count} lambda(s) in {Elapsed} ms, {Failed} failed: {Lambdas}",
+                              warmed, watch.ElapsedMilliseconds, failed.Count, Named(failed));
+        }
+        else if (warmed > 0)
         {
             logger.LogInformation("Warmed up {Count} lambda(s) in {Elapsed} ms", warmed, watch.ElapsedMilliseconds);
         }
     }
+
+    /// <summary>
+    /// The lambdas that failed, as the closing line names them - a few, and
+    /// how many more: the problems list them all.
+    /// </summary>
+    private static string Named(List<string> failed)
+        => failed.Count <= MostNamed
+            ? string.Join(", ", failed)
+            : $"{string.Join(", ", failed.Take(MostNamed))} and {failed.Count - MostNamed} more";
+
+    private const int MostNamed = 10;
 
     /// <summary>
     /// The lambdas of the tiers kept warm that have something online and are

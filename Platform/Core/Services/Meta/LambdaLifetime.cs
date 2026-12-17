@@ -2,6 +2,7 @@ using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Meta.Model;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Services.Telemetry;
 
@@ -27,7 +28,8 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// together, so that what an owner is told is what happens.
 /// </remarks>
 public sealed class LambdaLifetime(IDbContextFactory<LambdaDbContext> databases, ITelemetryService telemetry, IDeploymentService deployments,
-                                   LambdaHistory history, LambdaRemoval removal, ILimitsService limits, ILogger<LambdaLifetime> logger)
+                                   LambdaHistory history, LambdaRemoval removal, ILimitsService limits, IProblemService problems,
+                                   ILogger<LambdaLifetime> logger)
 {
 
     #region Deadlines
@@ -162,6 +164,11 @@ public sealed class LambdaLifetime(IDbContextFactory<LambdaDbContext> databases,
         if (undeployed > 0)
         {
             await database.SaveChangesAsync(CancellationToken.None);
+
+            foreach (var lambda in running.Where(l => l.ActiveVersion == null))
+            {
+                await problems.SettleAsync(lambda.Id, ProblemResolution.Offline, cancellation: CancellationToken.None);
+            }
         }
 
         if (undeployed > 0 || expired.Count > 0)

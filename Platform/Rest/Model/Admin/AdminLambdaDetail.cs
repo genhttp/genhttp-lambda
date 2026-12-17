@@ -42,7 +42,9 @@ public sealed record AdminLambdaDetail(
     [Summary("How busy it is on a typical day by the hour, from the requests it answered - not its drafts' previews")]
     TypicalDay? TypicalDay = null,
     [Summary("What the last optimization of its database did; absent before the first, and where it keeps none")]
-    OptimizationRecord? Optimization = null
+    OptimizationRecord? Optimization = null,
+    [Summary("Its problems that are open or dismissed, the open ones first - at most five, without their details (`GET /admin/problems?lambda=`)")]
+    IReadOnlyList<AdminProblem>? Problems = null
 )
 {
 
@@ -69,7 +71,8 @@ public sealed record AdminLambdaDetail(
             detail.Source is { } source ? SourceSettingsResponse.Of(source) : null,
             [.. detail.Features.Select(FeatureResource.Describe)],
             detail.TypicalDay,
-            detail.Optimization
+            detail.Optimization,
+            [.. detail.Problems.Select(p => AdminProblem.Of(p))]
         );
     }
 

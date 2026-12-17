@@ -159,6 +159,12 @@ public static class OperationLog
     public static void AddressBlockRemoved(this ILogger logger, long block)
         => logger.LogInformation("Removed address block #{Block} by operator", block);
 
+    public static void ProblemDismissed(this ILogger logger, long problem)
+        => logger.LogInformation("Dismissed problem #{Problem} by operator", problem);
+
+    public static void ProblemResolved(this ILogger logger, long problem)
+        => logger.LogInformation("Resolved problem #{Problem} by operator", problem);
+
     public static void SettingsChanged(this ILogger logger, SiteSettings saved)
         => logger.LogInformation("Updated settings optimizeDatabases {OptimizeDatabases} profile {Profile} by operator", saved.OptimizeDatabases,
                                  InstallationProfiles.NameOf(saved.Profile));

@@ -10,6 +10,7 @@ using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Logging;
 using GenHTTP.Lambda.Services.Meta.Model;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Services.Storage;
 
@@ -25,7 +26,8 @@ namespace GenHTTP.Lambda.Services.Meta;
 public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> databases, IStorageService storage, IDeploymentService deployments,
                                      LambdaOptions options, ILimitsService limits, ICapabilityRules capabilities, ILogService log, LambdaHistory history,
                                      LambdaDescriber describer,
-                                     VersionFactsCache facts, LambdaTurns turns, IAgentJournal journal, ILogger<LambdaVersioning> logger)
+                                     VersionFactsCache facts, LambdaTurns turns, IAgentJournal journal, IProblemService problems,
+                                     ILogger<LambdaVersioning> logger)
     : ILambdaVersioning
 {
 
@@ -310,6 +312,9 @@ public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> database
 
         await history.PruneActivationsAsync(database, lambda.Id);
 
+        // what failed to build of the version it had online is over
+        await problems.SettleAsync(lambda.Id, ProblemResolution.Deployed, target);
+
         await journal.RecordAsync(author, new AgentEffect(AgentEffectKind.Deployed, lambda.Id, target), CancellationToken.None);
 
         return new DeploymentResult(true, await describer.DescribeAsync(database, lambda), outcome.Diagnostics);
@@ -341,6 +346,8 @@ public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> database
             await database.SaveChangesAsync();
 
             deployments.Evict(lambda.Id);
+
+            await problems.SettleAsync(lambda.Id, ProblemResolution.Offline);
 
             logger.LogInformation("Undeployed lambda {Lambda} #{LambdaId}", lambda.PublicKey, lambda.Id);
         }

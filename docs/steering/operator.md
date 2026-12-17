@@ -1,6 +1,6 @@
-# Blocking and the operator's doors
+# Blocking, problems and the operator's doors
 
-Read whole before changing blocking (`LambdaGuard.EnsureUnblocked`, address blocks), the operator's panel (`Platform/Administration`, `Frontend/Administration`) or the operator's MCP endpoint (`/admin/mcp`) - and before adding a door, an operator route or a section to the editor. Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+Read whole before changing blocking (`LambdaGuard.EnsureUnblocked`, address blocks), problems (`Services/Problems`, `IProblemReporter`), the operator's panel (`Platform/Administration`, `Frontend/Administration`) or the operator's MCP endpoint (`/admin/mcp`) - and before adding a door, an operator route or a section to the editor. Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
 
 ## Blocking
 
@@ -31,10 +31,65 @@ only.
   **Blocks lapse after two weeks (owner)** (`AddressBlockJob`): addresses
   change hands.
 
+## Problems
+
+What keeps going wrong across the servers of an installation, so that the
+operator works towards an empty inbox (`Services/Problems`).
+
+- **A problem is a kind and a subject (owner)** (`ProblemKind`,
+  `ProblemSubjects`): every server that sees the same thing updates one
+  record - first and last seen, how often, which servers (`LambdaOptions.Node`)
+  and releases (`LambdaOptions.Release`) saw it, and what was said last (every
+  diagnostic of a build, capped). The kinds: the version a lambda has online,
+  unblocked, does not build or start (`lambda-build`; its subject is the lambda
+  and the version, so another version failing is another problem); a demo not
+  prepared; a job failing three times in a row (`JobStreak`) **(open)**; the
+  usage report not arriving; a secret that does not open; data of a deleted
+  lambda or draft left behind. A draft failing is the owner's, not a problem.
+- **Never code, secret values, file contents or editor keys (owner)** in a
+  problem; a lambda is its id and its public key, kept as a label once it is
+  deleted. Servers, releases and notes are the operator's: on the panel, the
+  operator's API and MCP, never a door an owner uses.
+- **Seen while serving, written by a job (owner)**: a source tells
+  `IProblemReporter` (`ProblemQueue`: in memory, coalesced by kind and
+  subject, bounded, never throws, depends on nothing); `ProblemJob` writes
+  every 30 seconds, and every read of problems and shutting down flush first.
+  Serving never waits on the database for it. The queue is a platform's,
+  never a static.
+- **Open, dismissed, resolved (owner)**. Open is counted (the dashboard, the
+  mark beside Problems). Dismissed leaves the counts and stays dismissed while
+  it recurs on any server or release, still recording what was seen; it still
+  resolves itself once its cause heals, and a recurrence after that opens a new
+  problem. Resolved is kept as it was closed; a recurrence opens a new one. At
+  most one active (open or dismissed) per kind and subject
+  (`ux_problems_active`).
+- **What resolves (owner)**: its source recovering (a build, a demo, a job, a
+  report); another version going online, the lambda taken offline, blocked or
+  deleted - each with its reason; usage reports switched off; the operator,
+  with a note. Secrets and data left behind only by the operator **(open)**.
+  Deleting a lambda resolves and detaches its problems. Resolved problems are
+  removed after 30 days.
+- **Rolling updates (owner)**: a recovery heals a problem only where its
+  server runs the release that saw it last or a newer one (`ReleaseOrder`); a
+  release without a number counts as older than any. A notice that arrives
+  after its problem was settled, or about a version no longer online, opens
+  nothing (`ProblemRecords.StillTrueAsync`, reconciled after each write).
+- **One writer**: every change of state goes through `ProblemRecords`, which
+  tells each `IProblemObserver` once per transition (`ProblemLog` today).
+  Notifications and owners' banners, when they come, subscribe there rather
+  than to a source.
+- A failed build of a version online is logged at error, in the lambda's log,
+  with every diagnostic; warm-up ends naming what failed. Dismissing and
+  resolving are logged in `OperationLog`.
+- **Panel**: Operations → Problems, open first, narrowed by state, kind and
+  lambda, each with its page; dismiss and resolve in a dialog with a note. The
+  dashboard's notice names the first lambdas; a lambda's page shows its active
+  problems first.
+
 ## The operator's panel
 
 **(owner)** Sections in groups like the editor's (the kit's `Navigation`):
-Dashboard; Lambdas; Security; Performance; Platform. A new section joins the
+Dashboard; Lambdas; Security; Operations; Platform. A new section joins the
 group it belongs to; an empty group is hidden. A mark beside a section says what
 waits there (`GET /admin/overview`, read as the operator moves, never on a
 timer).

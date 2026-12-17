@@ -27,4 +27,11 @@ internal static class StoredValues
     public static EditorView View(short number)
         => Enum.IsDefined((EditorView)number) ? (EditorView)number : EditorView.Full;
 
+    /// <remarks>
+    /// Resolved where no member has the number: what asks least of the
+    /// operator, and never counted as one of the active ones.
+    /// </remarks>
+    public static ProblemState Problem(short number)
+        => Enum.IsDefined((ProblemState)number) ? (ProblemState)number : ProblemState.Resolved;
+
 }

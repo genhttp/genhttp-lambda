@@ -23,10 +23,10 @@ public sealed class AdminOverviewResource(IOperatorOverview overview, ICensusSer
     [Summary("Reads the installation at a glance")]
     [Remarks("""
              What the operator's dashboards draw that is not about the machine: the lambdas counted - in which state and tier, how
-             recent, which of the platform's features they use, where their versions came from - what waits for a decision, the
-             room left on the volume of the data directory, the newest lambdas and the ones that failed in the last hour. The
-             demos are counted apart and in nothing else. A few counts on the platform's database; the free space is read as it
-             is asked for.
+             recent, which of the platform's features they use, where their versions came from - what waits for a decision or
+             attention (the open problems among it), the room left on the volume of the data directory, the newest lambdas and
+             the ones that failed in the last hour. The demos are counted apart and in nothing else. A few counts on the
+             platform's database; the free space is read as it is asked for.
              """)]
     [return: Summary("The installation at a glance")]
     public async ValueTask<AdminOverviewResponse> GetOverview(IRequest request)
@@ -41,7 +41,7 @@ public sealed class AdminOverviewResource(IOperatorOverview overview, ICensusSer
                 read.Attention.AddressBlocks,
                 read.Attention.CallerBlocked,
                 read.Attention.UsageReportEnabled,
-                read.Attention.UsageReportFailure
+                AdminProblemAttention.Of(read.Attention.Problems)
             ),
             read.Disk is { } disk ? new AdminDiskResponse(disk.Size, disk.Free) : null,
             [.. read.Newest.Select(AdminLambda.Of)],
