@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 
 using GenHTTP.Api.Protocol;
 
@@ -33,6 +34,16 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
     private static readonly ByteString UserAgent = new("User-Agent");
 
     /// <summary>
+    /// The methods nearly every request is sent with, as the strings the log
+    /// names them by.
+    /// </summary>
+    /// <remarks>
+    /// Read off every request, and making a string of a method makes a new
+    /// one each time.
+    /// </remarks>
+    private static readonly string[] Methods = ["GET", "POST", "HEAD", "PUT", "DELETE", "PATCH", "OPTIONS"];
+
+    /// <summary>
     /// Who this is, as every event of the request names them - made once, and
     /// shared by all of them.
     /// </summary>
@@ -64,7 +75,7 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
         return new CallerInfo(
             client,
             Trim(request.Header.Headers.GetEntry(UserAgent)?.ToString(), 200),
-            request.Header.Method.ToString(),
+            NameOf(request.Header.Method),
             request.Header.Path.ToString(),
             // looked up once here rather than per line, and the codes are
             // already shared by the table that produced them
@@ -75,6 +86,22 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
             domain,
             addresses ? request.Client.Address : null
         );
+    }
+
+    private static string NameOf(RequestMethod method)
+    {
+        var name = method.Bytes.Span;
+
+        foreach (var known in Methods)
+        {
+            // exactly as sent, as ToString would have made it
+            if (Ascii.Equals(name, known))
+            {
+                return known;
+            }
+        }
+
+        return method.ToString();
     }
 
     private static string? Format(IPAddress? address)
