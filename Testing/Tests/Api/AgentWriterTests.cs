@@ -289,6 +289,71 @@ public sealed class AgentWriterTests
     }
 
     [TestMethod]
+    public async Task AnyAgentHeaderFailsClosedAtOwnerOnlyDoors()
+    {
+        await using var agent = FakeAgent.Start();
+        await using var fixture = await WithAgentAsync(agent);
+
+        var target = await fixture.CreateLambdaAsync("guarded");
+
+        // enable secrets and open a connectivity request so owner-only actions have real targets
+        using (var enabled = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{target.PrivateKey}/capabilities/secrets"))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, enabled.StatusCode, await enabled.Content.ReadAsStringAsync());
+        }
+
+        using (var requested = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{target.PrivateKey}/capabilities/connectivity/request",
+                                                       new CapabilityRequest("api.example.com, for testing")))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, requested.StatusCode, await requested.Content.ReadAsStringAsync());
+        }
+
+        // issue a real ticket and immediately end its run so it is expired
+        var expired = await TicketAsync(fixture, agent, target.PrivateKey, "sonnet", "low");
+
+        await using (var database = await Databases(fixture).CreateDbContextAsync())
+        {
+            await database.AgentRuns.ExecuteUpdateAsync(r => r.SetProperty(e => e.State, AgentRunState.Ended).SetProperty(e => e.Ended, DateTime.UtcNow.AddHours(-1)));
+        }
+
+        // every form of X-Lambda-Agent - forged, lowercase, empty, or expired - must fail closed
+        var cases = new (string Header, string Value, string Label)[]
+        {
+            ("X-Lambda-Agent", "dummy-not-issued", "unknown credential"),
+            ("x-lambda-agent", "dummy-not-issued", "lowercase header"),
+            ("X-Lambda-Agent", "", "empty header"),
+            ("X-Lambda-Agent", expired, "expired run credential")
+        };
+
+        foreach (var (header, value, label) in cases)
+        {
+            await AssertForbiddenAsync(fixture, HttpMethod.Delete, $"/api/v1/lambdas/{target.PrivateKey}", header, value, $"{label}: delete lambda");
+            await AssertForbiddenAsync(fixture, HttpMethod.Put, $"/api/v1/lambdas/{target.PrivateKey}/secrets/TOKEN", header, value, $"{label}: set secret", "{\"value\":\"abc\"}");
+            await AssertForbiddenAsync(fixture, HttpMethod.Delete, $"/api/v1/lambdas/{target.PrivateKey}/secrets/TOKEN", header, value, $"{label}: delete secret");
+            await AssertForbiddenAsync(fixture, HttpMethod.Delete, $"/api/v1/lambdas/{target.PrivateKey}/capabilities/workspace", header, value, $"{label}: disable capability");
+            await AssertForbiddenAsync(fixture, HttpMethod.Delete, $"/api/v1/lambdas/{target.PrivateKey}/capabilities/connectivity/request", header, value, $"{label}: withdraw capability");
+            await AssertForbiddenAsync(fixture, HttpMethod.Patch, $"/api/v1/lambdas/{target.PrivateKey}/database/tables/notes/rows", header, value, $"{label}: patch row",
+                                       "{\"key\":{\"id\":1},\"values\":{\"text\":\"x\"}}");
+            await AssertForbiddenAsync(fixture, HttpMethod.Delete, $"/api/v1/lambdas/{target.PrivateKey}/database/tables/notes/rows", header, value, $"{label}: delete row",
+                                       "{\"key\":{\"id\":1}}");
+
+            await AssertToolRefusedAsync(fixture, "set_secret", new JsonObject { ["privateKey"] = target.PrivateKey, ["name"] = "TOKEN", ["value"] = "abc" }, header, value, $"{label}: mcp set_secret");
+            await AssertToolRefusedAsync(fixture, "delete_secret", new JsonObject { ["privateKey"] = target.PrivateKey, ["name"] = "TOKEN" }, header, value, $"{label}: mcp delete_secret");
+            await AssertToolRefusedAsync(fixture, "request_capability", new JsonObject { ["privateKey"] = target.PrivateKey, ["capability"] = "connectivity", ["withdraw"] = true }, header, value, $"{label}: mcp withdraw");
+        }
+
+        // without the header, the owner still performs every one of those actions
+        await CallToolAsync(fixture, "set_secret", new JsonObject { ["privateKey"] = target.PrivateKey, ["name"] = "TOKEN", ["value"] = "abc" }, null);
+        await CallToolAsync(fixture, "delete_secret", new JsonObject { ["privateKey"] = target.PrivateKey, ["name"] = "TOKEN" }, null);
+        await CallToolAsync(fixture, "request_capability", new JsonObject { ["privateKey"] = target.PrivateKey, ["capability"] = "connectivity", ["withdraw"] = true }, null);
+
+        using (var deleted = await fixture.SendAsync(HttpMethod.Delete, $"/api/v1/lambdas/{target.PrivateKey}"))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, deleted.StatusCode, "the owner can still delete the lambda");
+        }
+    }
+
+    [TestMethod]
     public async Task ATicketOutlivesARestartOfTheServer()
     {
         var directory = Path.Combine(Path.GetTempPath(), "genhttp-lambda-tests", Guid.NewGuid().ToString("n"));
@@ -413,6 +478,42 @@ public sealed class AgentWriterTests
         Assert.IsFalse(result["isError"]?.GetValue<bool>() ?? false, result.ToJsonString());
 
         return result["structuredContent"]!;
+    }
+
+    private static async Task AssertForbiddenAsync(LambdaFixture fixture, HttpMethod method, string path, string header, string value, string because, string? json = null)
+    {
+        using var request = fixture.Host.GetRequest(path, method);
+
+        request.Headers.TryAddWithoutValidation(header, value);
+
+        if (json != null)
+        {
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        }
+
+        using var response = await fixture.Host.GetResponseAsync(request);
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode, because);
+    }
+
+    private static async Task AssertToolRefusedAsync(LambdaFixture fixture, string tool, JsonObject arguments, string header, string value, string because)
+    {
+        using var request = fixture.Host.GetRequest("/mcp", HttpMethod.Post);
+
+        request.Headers.Add("Accept", "application/json, text/event-stream");
+        request.Headers.TryAddWithoutValidation(header, value);
+
+        request.Content = new StringContent(new JsonObject
+        {
+            ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call",
+            ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = arguments }
+        }.ToJsonString(), Encoding.UTF8, "application/json");
+
+        using var response = await fixture.Host.GetResponseAsync(request);
+
+        var result = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["result"]!;
+
+        Assert.IsTrue(result["isError"]?.GetValue<bool>() ?? false, $"{because}: {result.ToJsonString()}");
     }
 
     #endregion
