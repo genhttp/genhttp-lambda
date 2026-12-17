@@ -3,6 +3,7 @@ using System.Data.Common;
 
 using GenHTTP.Api.Content;
 
+using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Databases;
@@ -46,11 +47,20 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
     private readonly LambdaConnections _connections = new();
 
     /// <summary>
-    /// Lets one lambda of the platform be built at a time, from what it ships
-    /// to its handler being prepared. What is compiled on the way takes the
-    /// turn of the process as well (<see cref="CompilationGate"/>).
+    /// Lets each slot (a lambda or one of its feature previews) be built once
+    /// at a time, without blocking other lambdas while its startup runs.
+    /// What is compiled on the way still takes the turn of the process
+    /// (<see cref="CompilationGate"/>).
     /// </summary>
-    private readonly SemaphoreSlim _building = new(1, 1);
+    private readonly Lock _gatesLock = new();
+
+    private readonly Dictionary<Slot, SlotGate> _gates = [];
+
+    /// <summary>
+    /// Builds currently in flight per slot, so stopping, blocking or deleting
+    /// a lambda cancels a hung startup instead of waiting for its timeout.
+    /// </summary>
+    private readonly ConcurrentDictionary<Slot, CancellationTokenSource> _active = [];
 
     #region Get-/Setters
 
@@ -70,6 +80,8 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
     private IDatabaseProvider Provider { get; }
 
+    private LambdaOptions Options { get; }
+
     private ILogger Logger { get; }
 
     #endregion
@@ -77,7 +89,7 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
     #region Initialization
 
     public DeploymentService(IStorageService storage, CompiledAssemblies assemblies, CompilationGate compiling, ServerRegistry servers, ICapabilityCatalog capabilities,
-                             ICapabilityRules rules, ILimitsService limits, IDatabaseProvider provider, ILogger<DeploymentService> logger)
+                             ICapabilityRules rules, ILimitsService limits, IDatabaseProvider provider, LambdaOptions options, ILogger<DeploymentService> logger)
     {
         Storage = storage;
         Assemblies = assemblies;
@@ -87,6 +99,7 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
         Rules = rules;
         Limits = limits;
         Provider = provider;
+        Options = options;
         Logger = logger;
 
         ModuleCatalog.LoadModules();
@@ -156,34 +169,27 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
         }
 
         /*
-         * Everything from reading the version on happens inside the lock, not
-         * only the compilation. The requests that reach a lambda nobody has
-         * compiled since the server started - or since its connectivity changed - all
-         * arrive here together, and each of them would copy out its resources
-         * and read its C# before queueing for the compiler. The first one does
-         * it and the others find it done.
+         * Everything from reading the version on happens inside the slot's
+         * lock, not only the compilation. The requests that reach a lambda
+         * nobody has compiled since the server started - or since its
+         * connectivity changed - all arrive here together, and each of them
+         * would copy out its resources and read its C# before queueing for the
+         * compiler. The first one does it and the others find it done, while
+         * other lambdas build without waiting for this slot.
          */
-        await _building.WaitAsync(cancellation);
+        using var turn = await EnterSlotAsync(slot, cancellation);
 
-        try
+        if (IsDeployed(slot, stamp, settings))
         {
-            if (IsDeployed(slot, stamp, settings))
-            {
-                return CompilationOutcome.Succeeded();
-            }
+            return CompilationOutcome.Succeeded();
+        }
 
-            /*
-             * Copying out the resources of a version and compiling it takes
-             * from a moment to seconds. The request that asked for it waits
-             * either way; the other connections of its reactor should not
-             * have to (see Offload).
-             */
-            return await Offload.Run(() => BuildAsync(slot, stamp, settings, read, cancellation), cancellation);
-        }
-        finally
-        {
-            _building.Release();
-        }
+        /*
+         * Copying out the resources of a version and compiling it takes from a
+         * moment to seconds. The request that asked for it waits either way;
+         * the other connections of its reactor should not have to (see Offload).
+         */
+        return await Offload.Run(() => BuildAsync(slot, stamp, settings, read, cancellation), cancellation);
     }
 
     /// <summary>
@@ -258,16 +264,29 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
         CompilationOutcome outcome;
 
+        using var evicted = new CancellationTokenSource();
+
+        _active[slot] = evicted;
+
         try
         {
-            outcome = await CompileAsync(slot, stamp, request, cancellation);
-        }
-        catch (OperationCanceledException)
-        {
-            // given up on before its turn came, which says nothing about it
-            Restore(slot);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, evicted.Token);
 
-            throw;
+            try
+            {
+                outcome = await CompileAsync(slot, stamp, request, linked.Token, evicted.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                // given up on before its turn came, which says nothing about it
+                Restore(slot);
+
+                throw;
+            }
+        }
+        finally
+        {
+            _active.TryRemove(KeyValuePair.Create(slot, evicted));
         }
 
         if (outcome.Success)
@@ -282,7 +301,8 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
         return outcome;
     }
 
-    private async ValueTask<CompilationOutcome> CompileAsync(Slot slot, int stamp, CompilationRequest request, CancellationToken cancellation)
+    private async ValueTask<CompilationOutcome> CompileAsync(Slot slot, int stamp, CompilationRequest request, CancellationToken cancellation,
+                                                             CancellationToken evicted)
     {
         try
         {
@@ -299,12 +319,22 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
                 return outcome;
             }
 
-            // its own code, which takes as long as it likes
-            var handler = await LambdaCompiler.InvokeAsync(lambda, request);
+            // its own code, which may block synchronously before its first await
+            // or hang asynchronously: bounded by ExecutionTimeout on a separate
+            // task so the caller and the slot are always released on time
+            var invoke = Offload.Run(() => LambdaCompiler.InvokeAsync(lambda, request));
+
+            await WaitAsync(invoke, slot, stamp, "start", cancellation);
+
+            var handler = await invoke;
+
+            var server = Servers.Require();
 
             using (await Compiling.PrepareAsync(cancellation))
             {
-                await handler.PrepareAsync(Servers.Require());
+                var prepare = Offload.Run(async () => await handler.PrepareAsync(server));
+
+                await WaitAsync(prepare, slot, stamp, "prepare", cancellation);
             }
 
             var broken = HandlerInspector.Inspect(handler);
@@ -314,11 +344,17 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
                 return CompilationOutcome.Failed(broken);
             }
 
+            evicted.ThrowIfCancellationRequested();
+
             _deployed[slot] = new CompiledLambda(stamp, request.Settings, handler);
 
             Logger.LogInformation("Deployed {Slot} build {Stamp}", slot, stamp);
 
             return outcome;
+        }
+        catch (OperationCanceledException) when (evicted.IsCancellationRequested)
+        {
+            return CompilationOutcome.Failed("The deployment was cancelled because the lambda was stopped or deleted.");
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -329,6 +365,90 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
             Logger.LogWarning(e, "Failed to deploy {Slot} build {Stamp}", slot, stamp);
 
             return CompilationOutcome.Failed(e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Awaits a startup or preparation step up to <see cref="LambdaOptions.ExecutionTimeout"/>
+    /// or cancellation, observing any fault that arrives after it was abandoned.
+    /// </summary>
+    private async ValueTask WaitAsync(Task task, Slot slot, int stamp, string phase, CancellationToken cancellation)
+    {
+        try
+        {
+            await task.WaitAsync(Options.ExecutionTimeout, cancellation);
+        }
+        catch (TimeoutException timeout) when (!ReferenceEquals(timeout, task.Exception?.InnerException))
+        {
+            Observe(task, slot, stamp);
+
+            throw new TimeoutException($"The lambda did not {phase} within {Options.ExecutionTimeout.TotalSeconds:0} seconds.");
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            Observe(task, slot, stamp);
+
+            throw;
+        }
+    }
+
+    private void Observe(Task task, Slot slot, int stamp)
+    {
+        _ = task.ContinueWith(
+            failed => Logger.LogWarning(failed.Exception?.GetBaseException(), "Abandoned startup of {Slot} build {Stamp} faulted", slot, stamp),
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default
+        );
+    }
+
+    private async ValueTask<IDisposable> EnterSlotAsync(Slot slot, CancellationToken cancellation)
+    {
+        SlotGate gate;
+
+        lock (_gatesLock)
+        {
+            if (!_gates.TryGetValue(slot, out gate!))
+            {
+                gate = new SlotGate();
+
+                _gates[slot] = gate;
+            }
+
+            gate.Users++;
+        }
+
+        try
+        {
+            await gate.Semaphore.WaitAsync(cancellation);
+        }
+        catch
+        {
+            ReleaseSlot(slot, gate, entered: false);
+
+            throw;
+        }
+
+        return new SlotTurn(this, slot, gate);
+    }
+
+    private void ReleaseSlot(Slot slot, SlotGate gate, bool entered)
+    {
+        if (entered)
+        {
+            gate.Semaphore.Release();
+        }
+
+        lock (_gatesLock)
+        {
+            gate.Users--;
+
+            if (gate.Users == 0)
+            {
+                _gates.Remove(slot);
+
+                gate.Semaphore.Dispose();
+            }
         }
     }
 
@@ -500,7 +620,7 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
     public void EvictAll(long lambdaId)
     {
-        foreach (var slot in _deployed.Keys.Concat(_broken.Keys).Where(s => s.LambdaId == lambdaId).Distinct().ToList())
+        foreach (var slot in _deployed.Keys.Concat(_broken.Keys).Concat(_active.Keys).Where(s => s.LambdaId == lambdaId).Distinct().ToList())
         {
             Drop(slot);
         }
@@ -508,6 +628,11 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
     private void Drop(Slot slot)
     {
+        if (_active.TryGetValue(slot, out var inflight))
+        {
+            Cancel(inflight);
+        }
+
         _broken.TryRemove(slot, out _);
 
         if (_deployed.TryRemove(slot, out _))
@@ -516,10 +641,28 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
         }
     }
 
+    private static void Cancel(CancellationTokenSource source)
+    {
+        try
+        {
+            source.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // the build finished and disposed its token just before eviction
+        }
+    }
+
     public void EvictPreview(long lambdaId, long featureId) => Drop(new Slot(lambdaId, featureId));
 
     public void Dispose()
     {
+        foreach (var inflight in _active.Values)
+        {
+            Cancel(inflight);
+        }
+
+        _active.Clear();
         _deployed.Clear();
         _broken.Clear();
 
@@ -527,6 +670,29 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
     }
 
     #endregion
+
+    /// <summary>
+    /// Ref-counted per-slot lock, removed as soon as the last caller leaves it.
+    /// </summary>
+    private sealed class SlotGate
+    {
+        public SemaphoreSlim Semaphore { get; } = new(1, 1);
+
+        public int Users;
+    }
+
+    private sealed class SlotTurn(DeploymentService service, Slot slot, SlotGate gate) : IDisposable
+    {
+        private int _released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) == 0)
+            {
+                service.ReleaseSlot(slot, gate, entered: true);
+            }
+        }
+    }
 
     /// <summary>
     /// Where a built handler is kept: the lambda itself, or the preview of one

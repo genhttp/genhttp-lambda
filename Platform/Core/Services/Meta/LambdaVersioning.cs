@@ -344,6 +344,11 @@ public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> database
 
             logger.LogInformation("Undeployed lambda {Lambda} #{LambdaId}", lambda.PublicKey, lambda.Id);
         }
+        else
+        {
+            // cancel a first deployment that is still starting up
+            deployments.Evict(lambda.Id);
+        }
 
         return await describer.DescribeAsync(database, lambda);
     }
