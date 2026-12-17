@@ -161,8 +161,10 @@ internal static partial class HostGuard
         ["System.TypedReference"] = Reflection,
         ["System.ArgIterator"] = Reflection,
         ["System.IServiceProvider"] = Reflection,
-        // has a serializer make any type an input names
-        ["Newtonsoft.Json.TypeNameHandling"] = Reflection
+        // has a serializer make any type an input names, or invoke non-public constructors
+        ["Newtonsoft.Json.TypeNameHandling"] = Reflection,
+        ["Newtonsoft.Json.ConstructorHandling"] = Reflection,
+        ["ProtoBuf.MemberSerializationOptions"] = Reflection
     };
 
     /// <summary>
@@ -186,6 +188,7 @@ internal static partial class HostGuard
         ["System.IO.Compression.ZipFile"] = Files,
         ["System.IO.Compression.ZipFileExtensions"] = Files,
         ["System.Formats.Tar.TarFile"] = Files,
+        ["System.Xml.XmlResolver"] = Files,
         ["System.Xml.XmlUrlResolver"] = Files,
         ["System.Xml.XmlSecureResolver"] = Files,
         ["System.Environment"] = Host,
@@ -210,6 +213,19 @@ internal static partial class HostGuard
         ["System.ComponentModel.EventDescriptor"] = Reflection,
         ["System.Security.Cryptography.CryptoConfig"] = Reflection,
         ["System.Runtime.Serialization.FormatterServices"] = Reflection,
+        ["System.Runtime.Serialization.SerializationBinder"] = Reflection,
+        ["System.Runtime.Serialization.DataContractResolver"] = Reflection,
+        ["Newtonsoft.Json.Serialization.DefaultSerializationBinder"] = Reflection,
+        ["Newtonsoft.Json.Serialization.ISerializationBinder"] = Reflection,
+        ["Newtonsoft.Json.Serialization.ReflectionValueProvider"] = Reflection,
+        ["Newtonsoft.Json.Serialization.ExpressionValueProvider"] = Reflection,
+        ["Newtonsoft.Json.Serialization.DynamicValueProvider"] = Reflection,
+        ["Newtonsoft.Json.Serialization.IValueProvider"] = Reflection,
+        ["Newtonsoft.Json.Serialization.ReflectionAttributeProvider"] = Reflection,
+        ["Newtonsoft.Json.Serialization.IAttributeProvider"] = Reflection,
+        ["Newtonsoft.Json.Serialization.DiagnosticsTraceWriter"] = Host,
+        ["ProtoBuf.Serializer+GlobalOptions"] = Shared,
+        ["ProtoBuf.ProtoSurrogateAttribute"] = Reflection,
         ["System.Runtime.CompilerServices.RuntimeHelpers"] = Native,
         ["System.Runtime.CompilerServices.Unsafe"] = Native,
         ["System.Runtime.CompilerServices.ModuleInitializerAttribute"] = Native,
@@ -331,10 +347,30 @@ internal static partial class HostGuard
         new("System.Xml.XmlDocument", "Load", Files, Overloads.PathFirst),
         new("System.Xml.XmlDocument", "Save", Files, Overloads.PathFirst),
         new("System.Xml.XmlDataDocument", "Load", Files, Overloads.PathFirst),
+        // what resolves types or non-public members for serializers
+        new("Newtonsoft.Json.JsonSerializerSettings", "Binder", Reflection),
+        new("Newtonsoft.Json.JsonSerializerSettings", "SerializationBinder", Reflection),
+        new("Newtonsoft.Json.JsonSerializer", "Binder", Reflection),
+        new("Newtonsoft.Json.JsonSerializer", "SerializationBinder", Reflection),
+        new("Newtonsoft.Json.MemberSerialization", "Fields", Reflection),
+        new("Newtonsoft.Json.Serialization.IContractResolver", "ResolveContract", Reflection),
+        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "ResolveContract", Reflection),
+        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "DefaultMembersSearchFlags", Reflection),
+        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "SerializeCompilerGeneratedMembers", Reflection),
+        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "IgnoreSerializableAttribute", Reflection),
+        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "IgnoreSerializableInterface", Reflection),
+        new("ProtoBuf.ProtoMemberAttribute", "DynamicType", Reflection),
+        new("ProtoBuf.ProtoContractAttribute", "SkipConstructor", Reflection),
+        new("ProtoBuf.ImplicitFields", "AllFields", Reflection),
+        new("ProtoBuf.ProtoIncludeAttribute", ".ctor", Reflection, Overloads.SecondString),
+        new("ProtoBuf.ProtoReader", "ReadType", Reflection),
+        new("ProtoBuf.ProtoReader+State", "ReadType", Reflection),
+        new("YamlDotNet.Serialization.BuilderSkeleton`1", "EnablePrivateConstructors", Reflection),
+        new("YamlDotNet.Serialization.BuilderSkeleton`1", "IncludeNonPublicProperties", Reflection),
+        new("YamlDotNet.Serialization.Settings", "AllowPrivateConstructors", Reflection),
+
         // reads the migrations of whatever directories a configuration of the lambda's own names
         new("EvolveDb.Migration.FileMigrationLoader", ".ctor", Files),
-        // what reads the files an entity or a schema names - XmlUrlResolver and its kind are refused as types
-        new("System.Xml.XmlResolver", "FileSystemResolver", Files),
         new("System.Xml.Schema.XmlSchemaCollection", "Add", Files, Overloads.TwoStrings),
         new("System.Xml.Linq.XDocument", "Load", Files, Overloads.PathFirst),
         new("System.Xml.Linq.XDocument", "Save", Files, Overloads.PathFirst),
@@ -1164,7 +1200,10 @@ internal static partial class HostGuard
         OfEndPoint,
 
         /// <summary>Those that take only a string: what to make, by its name.</summary>
-        ByName
+        ByName,
+
+        /// <summary>Those whose second parameter is a string naming a type to resolve at run time.</summary>
+        SecondString
     }
 
     /// <summary>
@@ -1190,6 +1229,7 @@ internal static partial class HostGuard
                 Overloads.OfServer => Receives(receiver, "GenHTTP.Api.Infrastructure.IServer"),
                 Overloads.OfEndPoint => Receives(receiver, "GenHTTP.Api.Infrastructure.IEndPoint"),
                 Overloads.ByName => parameters.Length == 1 && parameters[0].Type.SpecialType == SpecialType.System_String,
+                Overloads.SecondString => parameters.Length >= 2 && parameters[1].Type.SpecialType == SpecialType.System_String,
                 _ => true
             };
         }

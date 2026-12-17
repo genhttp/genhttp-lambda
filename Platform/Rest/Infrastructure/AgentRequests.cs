@@ -19,7 +19,7 @@ internal static class AgentRequests
     /// </summary>
     public static void OwnersOnly(IRequest call, string what)
     {
-        if (AgentCallerConcern.Of(call) != null)
+        if (AgentCallerConcern.IsAgent(call))
         {
             throw new ProviderException(ResponseStatus.Forbidden, $"The installation's agent does not {what} - the owner does, in the editor.");
         }

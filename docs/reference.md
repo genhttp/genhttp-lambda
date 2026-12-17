@@ -2360,11 +2360,15 @@ its own (`IDatabaseVault`, `ISecretVault`, `IDomainRegistry`, `ILogService`,
   the resulting handler. Compiled once, then cached - one handler for what a
   lambda has online, and one for the preview of each of its features - on
   the first request, or as the server starts for the tiers kept warm
-  (`LambdaWarmup` in `Services/Meta`, see [Tiers](#tiers)). One lambda
-  of a platform is built at a time, and one snippet of the process is compiled
-  at a time, whichever platform it belongs to (`CompilationGate`) - compiled,
-  that is: what a lambda does as it starts is its own code, and outside of that
-  turn. What nobody asked for yet - the demos, the lambdas kept warm - is built
+  (`LambdaWarmup` in `Services/Meta`, see [Tiers](#tiers)). Each slot (a
+  lambda or a feature preview) builds one at a time on a lock of its own, so
+  one lambda starting slowly or hanging never blocks any other, and one
+  snippet of the process is compiled at a time, whichever platform it belongs
+  to (`CompilationGate`) - compiled, that is: what a lambda does as it starts
+  is its own code, outside of that turn, and bounded by `ExecutionTimeout`
+  (both its startup and `PrepareAsync`, whether synchronous or asynchronous).
+  Stopping, blocking or deleting a lambda cancels any in-flight build for its
+  slot immediately. What nobody asked for yet - the demos, the lambdas kept warm - is built
   one after another in the whole process (`IPreparationLane`), so a visitor
   waits for one of them at most. An
   assembly stays loaded for the life of the process, so a build is known by
@@ -2481,10 +2485,11 @@ value converted to a type that hides what it is - but handed to a
 constructor assessed to keep it to itself and use it as that type
 (`HttpClient`'s, `Keeping`) - a handler's arguments (`HostGuard.Making.cs`):
 what it could make (public constructors) or set (public setters and fields,
-and what those hold) is judged as if written, to any depth and through the
-lambda's own types (their public members, and those an attribute marks). A
-refusal is `LAMBDA0001` on the line it was written, naming what was reached
-and why.
+and what those hold - enums, abstract types, interfaces and elements of
+populated collections included) is judged as if written, to any depth and
+through the lambda's own types (their public members, and those an attribute
+marks). A refusal is `LAMBDA0001` on the line it was written, naming what
+was reached and why.
 
 What a lambda may use of what it is compiled against is a list
 (`Guard/HostGuard.Available.cs`), and what is not on it is refused as "not
@@ -2498,8 +2503,11 @@ YAML); and type by type `System`, `System.IO`, `System.Threading`,
 `System.Net`, `System.Net.WebSockets`, `System.Security`,
 `System.Security.Cryptography`, `System.ComponentModel`,
 `System.Runtime.CompilerServices` (what awaiting and the caller's name use),
-`System.Runtime.Serialization` and `System.Runtime.ExceptionServices` - each
-type of those either listed or refused as considered, so that one .NET adds
+`System.Runtime.Serialization`, `System.Runtime.ExceptionServices` and
+`Newtonsoft.Json.Serialization` (naming strategies and error handling only;
+binders, contracts and value providers stay out) - each
+type of those either listed or refused as considered, so that one .NET or
+a library adds
 fails `EveryEntryOfThePolicyResolves…` until somebody decides. Asked of a
 type the code names, the type a member is declared on and the arguments of
 a generic method or type, not of what an expression merely is; a member a
@@ -2518,8 +2526,9 @@ temporary files and `InvalidPathChars` stay refused): readers and writers, XML (
 `XDocument`, XPath, data sets, schemas), tar and zip files, mail
 attachments, `Socket.SendFile`, GenHTTP's file and assembly resources,
 `Assets.From(directory)`; external entities are not resolved in .NET unless
-a resolver is set, and those that read files (`XmlUrlResolver`,
-`XmlSecureResolver`, `System.Xml.Resolvers`) are refused. Before any of
+a resolver is set, and `XmlResolver` itself along with the resolvers that
+read files (`XmlUrlResolver`, `XmlSecureResolver`, `System.Xml.Resolvers`)
+are refused. Before any of
 that, the features of C# not available on this platform are refused for
 what they are (`Guard/FeatureGuard.cs`): directives, `dynamic`, unsafe code,
 `extern`, `__arglist` and its kin, `using` aliases and `using static`, and
