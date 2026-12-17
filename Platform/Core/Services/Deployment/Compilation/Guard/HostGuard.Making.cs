@@ -27,17 +27,6 @@ internal static partial class HostGuard
     };
 
     /// <summary>
-    /// Interfaces and base types that may be held and assigned in ordinary code,
-    /// but whose concrete implementations hold refused settable members - so
-    /// reflection must never make or populate them, and converting a concrete
-    /// implementation to one keeps the check on where that value is handed on.
-    /// </summary>
-    private static readonly Dictionary<string, string> Tainted = new(StringComparer.Ordinal)
-    {
-        ["Newtonsoft.Json.Serialization.IContractResolver"] = Reflection
-    };
-
-    /// <summary>
     /// What reflection may not make or fill of a type the code hands to it.
     /// </summary>
     /// <remarks>
@@ -201,11 +190,6 @@ internal static partial class HostGuard
             if (Refused(compilation, type, anywhere: false) is { } refused)
             {
                 return (type, refused);
-            }
-
-            if (Tainted.TryGetValue(FullName(type.OriginalDefinition), out var tainted))
-            {
-                return (type, tainted);
             }
 
             var made = !existing && type is { IsAbstract: false, IsStatic: false, TypeKind: TypeKind.Class or TypeKind.Struct };

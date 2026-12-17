@@ -14,11 +14,10 @@ Read whole before changing what of a capability a lambda may reach: the contract
 - **A claim is what of the assemblies every lambda has belongs to a
   capability** (`CapabilityClaim`: namespaces, types, members by overload):
   refused to a lambda that may not use the capability; granted, judged as
-  anything else. Connectivity claims the mail client, the resolvers of XML,
-  GenHTTP's `WebResource`, `FromWeb` and a bearer issuer, and every reader
-  of XML or a data set that takes an address; the agent its namespace among
-  the contracts. A contract every lambda has (`ILambdaDatabase`) is claimed
-  by its capability without being named.
+  anything else. Connectivity claims the mail client, GenHTTP's `WebResource`,
+  `FromWeb` and a bearer issuer, and every reader of a data set that takes an
+  address; the agent its namespace among the contracts. A contract every lambda
+  has (`ILambdaDatabase`) is claimed by its capability without being named.
 - **A capability only narrows (owner)**: the platform's policy is asked
   first and holds inside every surface; `Refused` takes members out of what
   a surface offers or claims. Nothing a capability declares allows what the

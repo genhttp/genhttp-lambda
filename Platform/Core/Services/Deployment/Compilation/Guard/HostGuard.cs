@@ -79,6 +79,8 @@ internal static partial class HostGuard
 
     private const string NotListed = "it is not among what a lambda may use of what the platform is built on";
 
+    private const string Serialization = "use Serializer.Json, Serializer.Xml, Serializer.Yaml or Serializer.Protobuf instead (platform_guide, serialization)";
+
     #endregion
 
     #region Rules
@@ -101,7 +103,10 @@ internal static partial class HostGuard
         ("System.Runtime.Loader", Reflection),
         ("System.Resources", Reflection),
         ("System.ComponentModel.Design", Reflection),
-        ("System.Runtime.Serialization.Formatters", Reflection),
+        ("System.Runtime.Serialization", Serialization),
+        ("System.Text.Json", Serialization),
+        ("System.Net.Http.Json", Serialization),
+        ("System.Xml", Serialization),
         ("System.Linq.Expressions", Reflection),
         ("Namotion.Reflection", Reflection),
         ("System.Runtime.InteropServices", Native),
@@ -115,7 +120,6 @@ internal static partial class HostGuard
         ("System.IO.MemoryMappedFiles", Files),
         ("System.IO.Enumeration", Files),
         ("System.IO.IsolatedStorage", Files),
-        ("System.Xml.Xsl", Files),
         ("NJsonSchema", Files),
         ("NSwag", Files),
         ("SharpCompress", Files),
@@ -127,7 +131,6 @@ internal static partial class HostGuard
         ("Microsoft.VisualBasic", Host),
         ("Microsoft.CSharp", Dynamic),
         ("System.Dynamic", Dynamic),
-        ("System.Xml.Resolvers", Files),
         ("Microsoft.Extensions.DependencyInjection", Reflection),
         ("SQLitePCL", Native),
         ("Microsoft.CodeAnalysis", Reflection)
@@ -160,11 +163,7 @@ internal static partial class HostGuard
         ["System.RuntimeArgumentHandle"] = Reflection,
         ["System.TypedReference"] = Reflection,
         ["System.ArgIterator"] = Reflection,
-        ["System.IServiceProvider"] = Reflection,
-        // has a serializer make any type an input names, or invoke non-public constructors
-        ["Newtonsoft.Json.TypeNameHandling"] = Reflection,
-        ["Newtonsoft.Json.ConstructorHandling"] = Reflection,
-        ["ProtoBuf.MemberSerializationOptions"] = Reflection
+        ["System.IServiceProvider"] = Reflection
     };
 
     /// <summary>
@@ -188,9 +187,7 @@ internal static partial class HostGuard
         ["System.IO.Compression.ZipFile"] = Files,
         ["System.IO.Compression.ZipFileExtensions"] = Files,
         ["System.Formats.Tar.TarFile"] = Files,
-        ["System.Xml.XmlResolver"] = Files,
-        ["System.Xml.XmlUrlResolver"] = Files,
-        ["System.Xml.XmlSecureResolver"] = Files,
+        ["GenHTTP.Modules.ErrorHandling.Provider.ErrorHandlingContext"] = Serialization,
         ["System.Environment"] = Host,
         ["System.AppContext"] = Host,
         ["System.AppDomain"] = Host,
@@ -212,20 +209,6 @@ internal static partial class HostGuard
         ["System.ComponentModel.PropertyDescriptor"] = Reflection,
         ["System.ComponentModel.EventDescriptor"] = Reflection,
         ["System.Security.Cryptography.CryptoConfig"] = Reflection,
-        ["System.Runtime.Serialization.FormatterServices"] = Reflection,
-        ["System.Runtime.Serialization.SerializationBinder"] = Reflection,
-        ["System.Runtime.Serialization.DataContractResolver"] = Reflection,
-        ["Newtonsoft.Json.Serialization.DefaultSerializationBinder"] = Reflection,
-        ["Newtonsoft.Json.Serialization.ISerializationBinder"] = Reflection,
-        ["Newtonsoft.Json.Serialization.ReflectionValueProvider"] = Reflection,
-        ["Newtonsoft.Json.Serialization.ExpressionValueProvider"] = Reflection,
-        ["Newtonsoft.Json.Serialization.DynamicValueProvider"] = Reflection,
-        ["Newtonsoft.Json.Serialization.IValueProvider"] = Reflection,
-        ["Newtonsoft.Json.Serialization.ReflectionAttributeProvider"] = Reflection,
-        ["Newtonsoft.Json.Serialization.IAttributeProvider"] = Reflection,
-        ["Newtonsoft.Json.Serialization.DiagnosticsTraceWriter"] = Host,
-        ["ProtoBuf.Serializer+GlobalOptions"] = Shared,
-        ["ProtoBuf.ProtoSurrogateAttribute"] = Reflection,
         ["System.Runtime.CompilerServices.RuntimeHelpers"] = Native,
         ["System.Runtime.CompilerServices.Unsafe"] = Native,
         ["System.Runtime.CompilerServices.ModuleInitializerAttribute"] = Native,
@@ -340,50 +323,33 @@ internal static partial class HostGuard
 
         new("System.IO.StreamReader", ".ctor", Files, Overloads.PathFirst),
         new("System.IO.StreamWriter", ".ctor", Files, Overloads.PathFirst),
-        new("System.Xml.XmlReader", "Create", Files, Overloads.PathFirst),
-        new("System.Xml.XmlWriter", "Create", Files, Overloads.PathFirst),
-        new("System.Xml.XmlTextReader", ".ctor", Files, Overloads.PathFirst),
-        new("System.Xml.XmlTextWriter", ".ctor", Files, Overloads.PathFirst),
-        new("System.Xml.XmlDocument", "Load", Files, Overloads.PathFirst),
-        new("System.Xml.XmlDocument", "Save", Files, Overloads.PathFirst),
-        new("System.Xml.XmlDataDocument", "Load", Files, Overloads.PathFirst),
-        // what resolves types or non-public members for serializers
-        new("Newtonsoft.Json.JsonSerializerSettings", "Binder", Reflection),
-        new("Newtonsoft.Json.JsonSerializerSettings", "SerializationBinder", Reflection),
-        new("Newtonsoft.Json.JsonSerializer", "Binder", Reflection),
-        new("Newtonsoft.Json.JsonSerializer", "SerializationBinder", Reflection),
-        new("Newtonsoft.Json.MemberSerialization", "Fields", Reflection),
-        new("Newtonsoft.Json.Serialization.IContractResolver", "ResolveContract", Reflection),
-        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "ResolveContract", Reflection),
-        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "DefaultMembersSearchFlags", Reflection),
-        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "SerializeCompilerGeneratedMembers", Reflection),
-        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "IgnoreSerializableAttribute", Reflection),
-        new("Newtonsoft.Json.Serialization.DefaultContractResolver", "IgnoreSerializableInterface", Reflection),
-        new("ProtoBuf.ProtoMemberAttribute", "DynamicType", Reflection),
-        new("ProtoBuf.ProtoContractAttribute", "SkipConstructor", Reflection),
-        new("ProtoBuf.ImplicitFields", "AllFields", Reflection),
-        new("ProtoBuf.ProtoIncludeAttribute", ".ctor", Reflection, Overloads.SecondString),
-        new("ProtoBuf.ProtoReader", "ReadType", Reflection),
-        new("ProtoBuf.ProtoReader+State", "ReadType", Reflection),
-        new("YamlDotNet.Serialization.BuilderSkeleton`1", "EnablePrivateConstructors", Reflection),
-        new("YamlDotNet.Serialization.BuilderSkeleton`1", "IncludeNonPublicProperties", Reflection),
-        new("YamlDotNet.Serialization.Settings", "AllowPrivateConstructors", Reflection),
+
+        // GenHTTP serializer hooks that bypass platform serializer defaults or expose JsonSerializerOptions
+        new("GenHTTP.Modules.Conversion.Serializers.ISerializationFormat", "DeserializeAsync", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.ISerializationFormat", "SerializeAsync", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Json.JsonFormat", "DeserializeAsync", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Json.JsonFormat", "SerializeAsync", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Json.JsonFormat", "Options", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Json.JsonFormat", "GetDefaultOptions", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Json.JsonContent", ".ctor", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Xml.XmlFormat", "DeserializeAsync", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Xml.XmlFormat", "SerializeAsync", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Yaml.YamlFormat", "DeserializeAsync", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Yaml.YamlFormat", "SerializeAsync", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Forms.FormFormat", "DeserializeAsync", Serialization),
+        new("GenHTTP.Modules.Conversion.Serializers.Forms.FormFormat", "SerializeAsync", Serialization),
+        new("GenHTTP.Modules.Protobuf.Providers.ProtobufFormat", "DeserializeAsync", Serialization),
+        new("GenHTTP.Modules.Protobuf.Providers.ProtobufFormat", "SerializeAsync", Serialization),
+        new("GenHTTP.Modules.Mcp.Provider.ToolsHandlerBuilder", "Serialization", Serialization),
+        new("GenHTTP.Modules.OpenApi.Discovery.SchemaManager", "GetOrCreateSchema", Serialization),
 
         // reads the migrations of whatever directories a configuration of the lambda's own names
         new("EvolveDb.Migration.FileMigrationLoader", ".ctor", Files),
-        new("System.Xml.Schema.XmlSchemaCollection", "Add", Files, Overloads.TwoStrings),
-        new("System.Xml.Linq.XDocument", "Load", Files, Overloads.PathFirst),
-        new("System.Xml.Linq.XDocument", "Save", Files, Overloads.PathFirst),
-        new("System.Xml.Linq.XElement", "Load", Files, Overloads.PathFirst),
-        new("System.Xml.Linq.XElement", "Save", Files, Overloads.PathFirst),
-        new("System.Xml.Linq.XStreamingElement", "Save", Files, Overloads.PathFirst),
-        new("System.Xml.XPath.XPathDocument", ".ctor", Files, Overloads.PathFirst),
-        new("System.Xml.Schema.XmlSchemaSet", "Add", Files, Overloads.TwoStrings),
-        new("System.Data.DataSet", "ReadXml", Files, Overloads.PathFirst), new("System.Data.DataSet", "WriteXml", Files, Overloads.PathFirst),
-        new("System.Data.DataSet", "ReadXmlSchema", Files, Overloads.PathFirst), new("System.Data.DataSet", "WriteXmlSchema", Files, Overloads.PathFirst),
-        new("System.Data.DataSet", "InferXmlSchema", Files, Overloads.PathFirst),
-        new("System.Data.DataTable", "ReadXml", Files, Overloads.PathFirst), new("System.Data.DataTable", "WriteXml", Files, Overloads.PathFirst),
-        new("System.Data.DataTable", "ReadXmlSchema", Files, Overloads.PathFirst), new("System.Data.DataTable", "WriteXmlSchema", Files, Overloads.PathFirst),
+        new("System.Data.DataSet", "ReadXml", Serialization), new("System.Data.DataSet", "WriteXml", Serialization),
+        new("System.Data.DataSet", "ReadXmlSchema", Serialization), new("System.Data.DataSet", "WriteXmlSchema", Serialization),
+        new("System.Data.DataSet", "InferXmlSchema", Serialization),
+        new("System.Data.DataTable", "ReadXml", Serialization), new("System.Data.DataTable", "WriteXml", Serialization),
+        new("System.Data.DataTable", "ReadXmlSchema", Serialization), new("System.Data.DataTable", "WriteXmlSchema", Serialization),
         new("System.Net.Mail.Attachment", ".ctor", Files, Overloads.PathFirst),
         new("System.Net.Mail.AlternateView", ".ctor", Files, Overloads.PathFirst),
         new("System.Net.Mail.LinkedResource", ".ctor", Files, Overloads.PathFirst),
@@ -521,7 +487,7 @@ internal static partial class HostGuard
 
             // what a surface refuses it says whole
             var message = id != "LAMBDA0001" ? reason
-                        : reason == Late ? FeatureGuard.Message("'dynamic'", "use a type, or JsonElement and JsonNode for JSON of no fixed shape")
+                        : reason == Late ? FeatureGuard.Message("'dynamic'", "use a type, or Serializer.Json.Parse(...) (JsonData) for JSON of no fixed shape")
                         : through != null ? $"{what} - reached here without being named: what is handed '{Display(through)}' here may make and fill it by reflection, as a serializer does."
                         : reach.Kind == ReachKind.Implicit ? $"{what} - reached here without being named."
                         : $"{what}.";
@@ -939,7 +905,8 @@ internal static partial class HostGuard
         _ => false
     };
 
-    private static bool IsGenHttp(INamedTypeSymbol? type) => type != null && Contains("GenHTTP", NamespaceOf(type));
+    private static bool IsGenHttp(INamedTypeSymbol? type)
+        => type != null && Contains("GenHTTP", NamespaceOf(type)) && !Contains("GenHTTP.Lambda.Capabilities.Serialization", NamespaceOf(type));
 
     private static bool IsAssessed(INamedTypeSymbol owner, ISymbol member)
         => Assessed.TryGetValue(FullName(owner.OriginalDefinition), out var members) && members.Contains(member.Name);
@@ -1184,9 +1151,6 @@ internal static partial class HostGuard
         /// <summary>A connection cloned, which takes its connection string along.</summary>
         OfConnection,
 
-        /// <summary>Those that take two strings: a namespace and where to load it from.</summary>
-        TwoStrings,
-
         /// <summary>Those that bind to a port: a number or an end point first.</summary>
         PortFirst,
 
@@ -1200,10 +1164,7 @@ internal static partial class HostGuard
         OfEndPoint,
 
         /// <summary>Those that take only a string: what to make, by its name.</summary>
-        ByName,
-
-        /// <summary>Those whose second parameter is a string naming a type to resolve at run time.</summary>
-        SecondString
+        ByName
     }
 
     /// <summary>
@@ -1222,14 +1183,11 @@ internal static partial class HostGuard
                 Overloads.HandleFirst => parameters.Length > 0 && parameters[0].Type.Name is "SafeSocketHandle" or "SocketInformation",
                 Overloads.WithoutConnection => !parameters.Any(p => p.Type.Name == "DbConnection"),
                 Overloads.OfConnection => receiver is INamedTypeSymbol connection && Derives(connection, "System.Data.Common.DbConnection"),
-                Overloads.TwoStrings => parameters.Length >= 2 && parameters[0].Type.SpecialType == SpecialType.System_String
-                                     && parameters[1].Type.SpecialType == SpecialType.System_String,
                 Overloads.PortFirst => parameters.Length > 0 && (parameters[0].Type.SpecialType == SpecialType.System_Int32 || parameters[0].Type.Name == "IPEndPoint"),
                 Overloads.Writing => kind == ReachKind.Written,
                 Overloads.OfServer => Receives(receiver, "GenHTTP.Api.Infrastructure.IServer"),
                 Overloads.OfEndPoint => Receives(receiver, "GenHTTP.Api.Infrastructure.IEndPoint"),
                 Overloads.ByName => parameters.Length == 1 && parameters[0].Type.SpecialType == SpecialType.System_String,
-                Overloads.SecondString => parameters.Length >= 2 && parameters[1].Type.SpecialType == SpecialType.System_String,
                 _ => true
             };
         }

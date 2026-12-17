@@ -8,6 +8,7 @@ using GenHTTP.Lambda.Capabilities.Agent;
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Agents;
+using GenHTTP.Lambda.Services.Deployment.Serialization;
 using GenHTTP.Lambda.Services.Settings;
 
 using Microsoft.EntityFrameworkCore;
@@ -420,10 +421,9 @@ public sealed class AgentTaskExecutor(IDbContextFactory<LambdaDbContext> databas
                 case AgentTaskObject obj:
                     try
                     {
-                        using var doc = JsonDocument.Parse(obj.Json);
-                        list.Add(new ObjectElement(doc.RootElement.Clone(), obj.Name));
+                        list.Add(new ObjectElement(LambdaJsonSerializer.ParseBounded(obj.Json), obj.Name));
                     }
-                    catch (JsonException)
+                    catch (Exception e) when (e is JsonException or InvalidOperationException)
                     {
                         elements = [];
                         error = "The agent produced invalid JSON for a structured output element.";

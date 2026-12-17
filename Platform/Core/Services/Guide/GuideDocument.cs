@@ -176,16 +176,16 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             ## git
 
-            If you can run git, clone the lambda: read_lambda's gitUrl, which holds the editor key - keep it between you and the user. The clone builds and runs with dotnet run, pushes cost no tokens, and its AGENTS.md says how to work there.
+            If you can run git, clone read_lambda's gitUrl (holds the editor key - keep it private). The clone builds with dotnet run, pushes cost no tokens, and its AGENTS.md explains the workflow:
 
-            - It is the exported project: Project.cs is {{entry}}, the rest as in the lambda, around it the platform's files (Program.cs, the .csproj, Platform/, AGENTS.md ...), which a push may not change.
-            - Each commit pushed to main is the next version: linear, no merge commits (git pull --rebase), the message's first line its change. A push to main that does not compile is refused; -o deploy puts it online.
-            - Any other branch is a feature: a push starts or replaces it and puts its preview online. git push origin <branch>:main merges it as a version per commit, a push of the branch with -o merge as one; deleting the branch deletes the feature.
-            - The data is not in the repository. A local build differs: it runs source generators (see compiling) and answers errors in GenHTTP's shape (see requests).
+            - It is the exported project: Project.cs is {{entry}}, the rest as in the lambda, around it the platform's files (Program.cs, .csproj, Platform/, AGENTS.md ...) which pushes may not change.
+            - Each commit on main is a version: linear, no merge commits (git pull --rebase), first line its change; pushes to main must compile (`-o deploy` puts it online).
+            - Other branches are features: pushing starts/updates the preview; `git push origin <branch>:main` merges commit-by-commit, `-o merge` as one version; deleting the branch deletes the feature.
+            - Data stays on the platform. Local builds run source generators (see compiling) and use GenHTTP's default error shape (see requests).
 
             ## restApi
 
-            If you can make HTTP requests, the REST API ({{home}}api/v1/openapi.json) does what these tools do, with files sent as files: GET /api/v1/lambdas/{privateKey}/versions/{version}/zip, POST /api/v1/lambdas/{privateKey}/versions/zip, GET and PUT /api/v1/lambdas/{privateKey}/features/{feature}/zip - edit locally, put it back as often as needed. Saving takes ?deploy=true. A zip holds the files as the lambda names them ({{entry}}, resources/ ...), or as a clone with ?layout=project; zip a folder's contents with its dot files (zip -r ../f.zip .). What its .gitignore files ignore is left out.
+            HTTP clients can use the REST API ({{home}}api/v1/openapi.json) for zip uploads/downloads: `GET /api/v1/lambdas/{privateKey}/versions/{version}/zip`, `POST .../versions/zip`, `GET`/`PUT .../features/{feature}/zip` (`?deploy=true` to deploy, `?layout=project` for clone layout; zip contents with dot files: `zip -r ../f.zip .`; `.gitignore` is honoured).
 
             ## code
 
@@ -193,7 +193,7 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             - Every .cs file, in any folder, is compiled as in a C# project: {{entry}} returns the handler, the others hold types. A test or a tool in C# is not saved as .cs.
             - Every other file - docs/, tests/, what a tool builds from, configuration - is kept, never compiled or served.
-            - Workspace, Resources, Secret and Database work in every .cs file; a type of yours with one of those names hides it - then write LambdaEnvironment.Resources and so on.
+            - Workspace, Resources, Serializer, Secret and Database work in every .cs file; a type of yours with one of those names hides it - then write LambdaEnvironment.Resources and so on.
             - No spaces in names; a .cs file starts with a letter. Taken at the top: Dockerfile, LICENSE, AGENTS.md, CLAUDE.md, .gitignore, .dockerignore, a .csproj, Platform/, bin/, obj/, workspace/, database/. No executables: run a script through its interpreter.
             - Every clone, export and published source carries every file: no key or password in any, .env included.
 
@@ -217,6 +217,16 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             - Names: letters, digits, - _ . and /, with an extension; no dot files, no "..".
             - Each version keeps a copy, read whole on every save and deploy: large data belongs in the workspace.
 
+            ## serialization
+
+            Always available as `Serializer` (`ILambdaSerialization`; `GenHTTP.Lambda.Capabilities.Serialization` is imported everywhere). Direct serializer libraries (`System.Text.Json`, `Newtonsoft.Json`, `System.Xml`, `YamlDotNet`, `ProtoBuf`, `System.Runtime.Serialization`) are disabled; GenHTTP routes still bind/return JSON automatically:
+
+            - `Serializer.Json`: `Serialize<T>`, `SerializeBytes<T>`, `SerializeAsync<T>`, `Deserialize<T>` (string/span/Stream/`JsonData`), `Parse`/`ParseAsync` -> `JsonData` (`data["a"]?[0]?.AsString()`, `AsInt32()`, `Properties`, `Items`, `RawJson`). CamelCase + case-insensitive by default; `JsonOptions(Indented, IgnoreNulls, EnumsAsStrings, CamelCase)`. Records and classes supported.
+            - `Serializer.Xml`: `Serialize<T>`, `Deserialize<T>` (DTDs/resolvers prohibited), `Parse`/`ParseAsync` -> `XmlData` (`Name`, `Value`, `Attribute`, `Element`, `ElementsNamed`, `Descendants`) and `Format(XmlData, XmlOptions?)`.
+            - `Serializer.Yaml`: `Serialize<T>`, `Deserialize<T>`, `Parse`/`ParseAsync` -> `JsonData`; `YamlOptions(YamlNaming.CamelCase|PascalCase|Underscored|Hyphenated)`.
+            - `Serializer.Protobuf`: `Serialize<T>`, `SerializeAsync<T>`, `Deserialize<T>`, `DeserializeAsync<T>`.
+            - XML/YAML/ProtoBuf require a public parameterless constructor and public get/set properties. Customize with `[SerializedName("x")]`, `[SerializedIgnore]`, `[SerializedOrder(1)]` (ProtoBuf field numbers). Only lambda types, primitives, collections and `JsonData`/`XmlData` are serialized.
+
             ## paths
 
             Link relatively everywhere - links, scripts, styles, images, fetch, forms, websockets, redirects: "api/items", "app.css", "./". No leading slash, never the full address. The lambda answers at the root of {{address}} or its domain, but a preview below /features/{feature}/ on this platform{{byPath}}: a leading slash leaves it, and the full address is the live lambda with the real data.
@@ -233,8 +243,8 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             - Imported in every file: {{Imports()}}. Those are the GenHTTP modules available. Anything else needs a using - System.Text.RegularExpressions and System.Net.Http among them.
             - No source generators run ([GeneratedRegex] fails with CS8795): keep a new Regex(...) in a static field. A local build of a clone runs them.
             - Not available: preprocessor directives (#region, #if, #nullable - string? is always on), dynamic, unsafe code and pointers, stackalloc, fixed, extern, __arglist, __makeref, using aliases, using static, [assembly:] and [module:] attributes.
-            - Refused, however written: reflection (of a Type, little but its name), processes, the environment, files beyond Workspace and Resources (readers and XML take a stream or string, never a path or address), the server behind a request beyond request.Server.Running, what all lambdas share (framework statics, Console.SetOut, ArrayPool<T>.Shared), a connection a deserializer would make. Your own type named like a refused one is fine.
-            - Available: GenHTTP, EF Core, Evolve, and .NET's collections, text, JSON, XML, LINQ, numbers, tasks, cryptography; what nobody assessed is refused ("not among what a lambda may use").
+            - Refused, however written: reflection (of a Type, little but its name), processes, the environment, files beyond Workspace and Resources (readers take a stream or string, never a path), direct serializer libraries (use Serializer - see serialization), the server behind a request beyond request.Server.Running, what all lambdas share (framework statics, Console.SetOut, ArrayPool<T>.Shared), a connection a deserializer would make. Your own type named like a refused one is fine.
+            - Available: GenHTTP, EF Core, Evolve, `Serializer` (JSON/XML/YAML/ProtoBuf), and .NET's collections, text, LINQ, numbers, tasks, cryptography; what nobody assessed is refused ("not among what a lambda may use").
             - Never wait for a task (.Result, .Wait(), .GetAwaiter().GetResult(), Task.WaitAll/WaitAny, SemaphoreSlim.Wait()): a request's thread is the one its task finishes on. Await - routes may be async; so are Database, Workspace and Secret (plain forms are for older code) - or await semaphore.WaitAsync(), or lock without an await inside.
 
             ## requests
@@ -267,15 +277,14 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             ## documentationAndTests
 
-            Files of every version's code, never compiled or served: the next agent starts from them, the owner reads them.
+            Files of every version's code, never compiled or served (Markdown, in the user's language):
 
-            - docs/product.md: the app in a sentence or two first (the editor's overview shows it), then who uses it and why, each feature and why, what it deliberately does not do - the user's terms, every request folded in, no code.
-            - docs/decisions.md: an entry per technical decision - what, why, what a change must keep in mind: structure, how data stays readable across versions, secrets, what was left out.
-            - tests/README.md: what must keep working, a line each, with the request and the answer expected, and how to run the scripts beside it - node smoke.mjs <url>, curl or a .http file - against a previewUrl, never the live lambda for a test that writes. Test records go in through the app's routes (demo-crud's seed.mjs).
-            - In proportion: for a small lambda a short paragraph a page and one quick check - no test suite, extra pages or seeded data; they grow with the app.
-            - When: all three with a new lambda's first write_code; with every change, what it affects, in the same save.
-            - Use: read them before changing a lambda; before merging, run tests/README.md against the previewUrl, fix what fails.
-            - Markdown, in the user's language.
+            - docs/product.md: one-two sentence overview first (shown in editor), who uses it, features and non-goals in user terms, no code.
+            - docs/decisions.md: technical decisions (what, why, schema/data compatibility, secrets, trade-offs).
+            - tests/README.md: expected behaviours and how to run scripts beside it (`node smoke.mjs <url>`, curl, `.http`) against previewUrl (never live lambda for writes); seed through routes (demo-crud's seed.mjs).
+            - In proportion: a small lambda needs a short paragraph each and one quick check.
+            - When: all three with first write_code, and updated with every change in the same save.
+            - Use: read before changing a lambda; run tests/README.md against previewUrl before merging and fix failures.
 
             ## beingFound
 
@@ -322,13 +331,13 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             ## openSource
 
-            Only when the user asks, as the tool open_source says. Clones read only from /source/{publicKey}.git. Never published: the data (the database, the workspace, the secrets' values), the specifications, anything about visitors.
+            Only when the user asks (tool open_source). Clones read only from /source/{publicKey}.git. Never published: the data (the database, workspace, secret values), specifications, visitor data.
 
-            Starting from one: with git, create_lambda, clone its gitUrl, copy the source's Project.cs, other top-level .cs files, resources/ and the rest of its code over the clone's, commit, push. Without git, the body of Build() or BuildAsync() in Project.cs becomes {{entry}}, the types after the class below it; other files keep their paths; Program.cs, the .csproj, Platform/, the Dockerfile and ignore files stay behind. Keep to its LICENSE.
+            Starting from one: with git, clone a new lambda and copy Project.cs, other .cs files, resources/ and code over it (leaving Program.cs, .csproj, Platform/, Dockerfile, ignore files). Without git, Project.cs's Build()/BuildAsync() body becomes {{entry}}, types below it; keep its LICENSE.
 
             ## export
 
-            GET {{home}}api/v1/lambdas/{privateKey}/export: the newest version as a standalone .NET 10 project with a Dockerfile and its database, needing nothing from here{{leaving}}. The code is the user's - worth telling them.
+            GET {{home}}api/v1/lambdas/{privateKey}/export: standalone .NET 10 project with Dockerfile and database, needing nothing from here{{leaving}}. Worth telling the user the code is theirs.
             {{terms}}{{Shared(shared, home, sharedAt)}}{{rules}}
             """;
     }

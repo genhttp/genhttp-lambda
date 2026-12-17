@@ -25,9 +25,9 @@ repository on disk.
   to rebase onto `origin/main`. Do the same for any later layout change.
   **What the platform writes is part of the layout**: a change to the files
   of `Platform/` a clone builds with bumps `GitLayouts.Current` (the
-  capabilities made it 3), keeping a named constant for the one before, and
-  the refusal says what moved. Its release notes say that every repository
-  gets a commit on top and an old clone pulls with `--rebase`.
+  serialization capability made it 4), keeping a named constant for the one
+  before, and the refusal says what moved. Its release notes say that every
+  repository gets a commit on top and an old clone pulls with `--rebase`.
 - **The platform's files are refused, not ignored**, with how to undo it.
 - **Each commit pushed to main is a version**: linear, forward only; the newest
   must compile. Pushes go through the same services as every door.
@@ -58,9 +58,9 @@ repository on disk.
   in `Platform/`, a `Dockerfile`; SQLite, EF Core and Evolve only where used,
   the database in `database/`. A test builds the export of every demo.
 - **The code is the same on the platform and in a project (owner)**: what it
-  reaches - `Workspace`, `Resources`, `Secret`, `Database` - is typed by the
-  contracts of `GenHTTP.Lambda.Capabilities` in both, and only what
-  implements them differs. A project carries the local implementations as
+  reaches - `Workspace`, `Resources`, `Serializer`, `Secret`, `Database` - is
+  typed by the contracts of `GenHTTP.Lambda.Capabilities` in both, and only
+  what implements them differs. A project carries the local implementations as
   source in `Platform/Capabilities/` (a folder, environment variables, a
   SQLite file), never a package. The contracts come from their package where
   the build is a release (`LambdaContractsPublished`, which only `release.yml`

@@ -32,12 +32,13 @@ the lambda. Leave `class Project` as it is and work in the body of
     dotnet run            # then open http://localhost:8080/
 
 `Platform/` stands in for what the platform provides, typed by the same
-contracts as there (`ILambdaWorkspace`, `ILambdaResources`, `ILambdaSecrets`,
-`ILambdaDatabase<SqliteConnection>` of `GenHTTP.Lambda.Capabilities`), so the
-code is the same in both places:
+contracts as there (`ILambdaWorkspace`, `ILambdaResources`, `ILambdaSerialization`,
+`ILambdaSecrets`, `ILambdaDatabase<SqliteConnection>` of `GenHTTP.Lambda.Capabilities`),
+so the code is the same in both places:
 
 - `Workspace` is the folder `workspace/`
 - `Resources` is `resources/`, copied beside the program when it is built
+- `Serializer` provides hardened `Json`, `Xml`, `Yaml` and `Protobuf` serialization (`Serializer.Json`, `Serializer.Xml`, `Serializer.Yaml`, `Serializer.Protobuf`)
 - `Secret.ReadAsync("NAME")` reads the environment variable `NAME`
 - `Database.GetConnectionAsync()` opens `database/database.db`, made empty on first use
 
@@ -159,9 +160,12 @@ when a push is refused, the line says why.
   `Websocket.Functional()`. Routes cannot return anonymous types: declare a
   record. The GenHTTP modules are imported in every file already
   (`Platform/Usings.cs`), as on the platform.
-- `Workspace`, `Resources`, `Secret` and `Database` work in every file.
+- `Workspace`, `Resources`, `Serializer`, `Secret` and `Database` work in every file.
   `Resources.App("web")` serves `resources/web/`. `Assets`, the name
-  `Resources` had before, still works in `Project.cs`.
+  `Resources` had before, still works in `Project.cs`. Use `Serializer.Json`,
+  `Serializer.Xml`, `Serializer.Yaml` and `Serializer.Protobuf` for all
+  manual serialization (direct `System.Text.Json`, `Newtonsoft.Json`, `System.Xml`,
+  `YamlDotNet` and `ProtoBuf` usage is refused on the platform).
 - Links are relative: `"api/items"`, `"app.css"`, `"./"` - no leading slash,
   never a full address. The lambda answers at the root of {address}, but as a
   feature at `/features/.../` on the platform; a path starting with `/`
@@ -187,14 +191,15 @@ when a push is refused, the line says why.
   A push with any of them is refused (`LAMBDA0001`).
 - Refused as well, by what the code reaches however it is written:
   reflection, processes, the environment, the file system outside
-  `Workspace` (a reader or XML takes a stream, never a path or an address),
-  the server behind a request, what a deserializer would make of a type it
-  is given (a database connection), and anything else that reaches the host.
-  Of .NET a lambda may use what the platform assessed - collections, text,
-  JSON, XML, LINQ, numbers, tasks, cryptography and the like; the rest is
-  refused as "not among what a lambda may use". All lambdas share one
-  process. Code that compiles here can still be refused
-  there - the push says so.
+  `Workspace` (readers take a stream or string, never a path), direct
+  serializer libraries (`System.Text.Json`, `Newtonsoft.Json`, `System.Xml`,
+  `YamlDotNet`, `ProtoBuf`, `System.Runtime.Serialization` - use `Serializer`
+  instead), the server behind a request, what a deserializer would make of a
+  type it is given (a database connection), and anything else that reaches the
+  host. Of .NET a lambda may use what the platform assessed - collections, text,
+  LINQ, numbers, tasks, cryptography and the like; the rest is refused as
+  "not among what a lambda may use". All lambdas share one process. Code that
+  compiles here can still be refused there - the push says so.
 - What the lambda uses beyond its code - its database, workspace and
   secrets, connecting to other servers (`HttpClient`, sockets, a WebSocket or
   mail client, DNS), and what the installation adds - compiles here, but on

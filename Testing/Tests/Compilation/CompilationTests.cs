@@ -123,16 +123,16 @@ public sealed class CompilationTests
 
         // while what lambdas build with is, with what it needs in turn
         await CompilesAsync(fixture, """
-            var shape = System.Text.Json.JsonSerializer.Serialize(new { Answer = 42 });
-            var parsed = Newtonsoft.Json.Linq.JObject.Parse(shape);
+            var shape = Serializer.Json.Serialize(new { Answer = 42 });
+            var parsed = Serializer.Json.Parse(shape);
 
-            return Inline.Create().Get(() => parsed.ToString());
+            return Inline.Create().Get(() => parsed.RawJson);
             """);
 
         // a using of what every file imports anyway says nothing: agents write
         // them, and a local build of a clone needs them
         var imported = await fixture.Deployments.ValidateAsync(VersionFile.FromSent([
-            new LambdaFile(LambdaSource.EntryName, "using System.Linq;\nusing System.Text.Json;\n\nreturn Inline.Create().Get(() => Listing.Sum());"),
+            new LambdaFile(LambdaSource.EntryName, "using System.Linq;\nusing GenHTTP.Lambda.Capabilities.Serialization;\n\nreturn Inline.Create().Get(() => Listing.Sum());"),
             new LambdaFile("Listing.cs", "using System.Linq;\nusing System.Globalization;\n\npublic static class Listing\n{\n    public static int Sum() => new[] { 1, 2 }.Sum();\n}")
         ]));
 

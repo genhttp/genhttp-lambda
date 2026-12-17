@@ -27,6 +27,19 @@ internal static class SyntaxGuard
     /// </summary>
     private static readonly Dictionary<string, string> BannedNames = Build();
 
+    private static readonly HashSet<string> SerializationNamespaces = new(StringComparer.Ordinal)
+    {
+        "Newtonsoft.Json",
+        "ProtoBuf",
+        "YamlDotNet",
+        "System.Text.Json",
+        "System.Net.Http.Json",
+        "System.Xml",
+        "System.Runtime.Serialization"
+    };
+
+    private const string SerializationHint = "use Serializer.Json, Serializer.Xml, Serializer.Yaml or Serializer.Protobuf instead (platform_guide, serialization)";
+
     private static readonly HashSet<string> BannedNamespaces = new(StringComparer.Ordinal)
     {
         "System.Diagnostics",
@@ -75,6 +88,7 @@ internal static class SyntaxGuard
     private static readonly HashSet<string> AllowedNamespaces = new(StringComparer.Ordinal)
     {
         typeof(GenHTTP.Lambda.Capabilities.ILambdaResources).Namespace!,
+        typeof(GenHTTP.Lambda.Capabilities.Serialization.ILambdaSerialization).Namespace!,
         typeof(GenHTTP.Lambda.Capabilities.Agent.ILambdaAgent).Namespace!,
         "System.Security.Cryptography",
         "Microsoft.Data.Sqlite",
@@ -193,6 +207,15 @@ internal static class SyntaxGuard
             return;
         }
 
+        foreach (var serializer in SerializationNamespaces)
+        {
+            if (name.Equals(serializer, StringComparison.Ordinal) || name.StartsWith(serializer + ".", StringComparison.Ordinal))
+            {
+                findings.Add(Reject($"'{serializer}' is not available inside a lambda ({SerializationHint}).", location));
+                return;
+            }
+        }
+
         foreach (var banned in BannedNamespaces)
         {
             if (name.Equals(banned, StringComparison.Ordinal) || name.StartsWith(banned + ".", StringComparison.Ordinal))
@@ -235,6 +258,15 @@ internal static class SyntaxGuard
     /// </remarks>
     private static void CheckChain(string chain, Location location, List<CompilationDiagnostic> findings, bool connectivity = true)
     {
+        foreach (var serializer in SerializationNamespaces)
+        {
+            if (chain.StartsWith(serializer + ".", StringComparison.Ordinal))
+            {
+                findings.Add(Reject($"'{serializer}' is not available inside a lambda ({SerializationHint}).", location));
+                return;
+            }
+        }
+
         var banned = BannedNamespaces.Where(b => chain.StartsWith(b + ".", StringComparison.Ordinal)).MaxBy(b => b.Length);
 
         if (banned == null)
@@ -476,6 +508,11 @@ internal static class SyntaxGuard
         // containers of the host are not - several take a path or a store
         Add("certificates and key stores of the host are off limits", "X509Store", "X509Certificate", "X509Certificate2",
             "X509Certificate2Collection", "X509CertificateLoader", "X509Chain", "CspParameters", "CngKey", "CngProvider");
+
+        // direct serializer libraries are replaced by the platform's hardened Serializer capability
+        Add(SerializationHint, "JsonSerializer", "JsonSerializerOptions", "JsonDocument", "JsonElement", "JsonNode", "JsonObject", "JsonArray",
+            "JsonConvert", "JObject", "JArray", "JToken", "XmlSerializer", "XmlDocument", "XmlReader", "XmlWriter", "XDocument", "XElement",
+            "DataContractSerializer", "DataContractJsonSerializer");
 
         return banned;
 

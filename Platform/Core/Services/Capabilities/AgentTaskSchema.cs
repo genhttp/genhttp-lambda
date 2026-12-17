@@ -4,6 +4,8 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
+using GenHTTP.Lambda.Capabilities.Serialization;
+
 namespace GenHTTP.Lambda.Services.Capabilities;
 
 /// <summary>
@@ -65,13 +67,16 @@ internal static class AgentTaskSchema
     }
 
     /// <summary>
-    /// Attempts to deserialize a structured <see cref="JsonElement"/> into <typeparamref name="T"/>
+    /// Attempts to deserialize a structured <see cref="JsonData"/> value into <typeparamref name="T"/>
     /// using case-insensitive matching consistent with platform defaults.
     /// </summary>
-    public static bool TryDeserialize<T>(JsonElement element, out T? value)
+    public static bool TryDeserialize<T>(JsonData data, out T? value)
     {
         try
         {
+            using var doc = JsonDocument.Parse(data.RawJson);
+            var element = doc.RootElement;
+
             var parsed = element.Deserialize<T>(JsonOptions);
 
             if (parsed is null)

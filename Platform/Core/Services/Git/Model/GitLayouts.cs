@@ -29,6 +29,9 @@ public static class GitLayouts
     public const int Resources = 2;
 
     /// <summary>As <see cref="Resources"/>, with what stands in for the capabilities the code uses in <c>Platform/Capabilities/</c>.</summary>
-    public const int Current = 3;
+    public const int Capabilities = 3;
+
+    /// <summary>As <see cref="Capabilities"/>, with the implicit <c>Serializer</c> capability in <c>Platform/Capabilities/LocalSerializer.cs</c> and updated imports.</summary>
+    public const int Current = 4;
 
 }

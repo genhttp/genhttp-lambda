@@ -65,6 +65,28 @@ public sealed class GuardTests
         ("var reader = System.Xml.XmlReader.Create(\"/etc/hosts\");\nreturn Inline.Create();", "an XML reader on a path"),
         ("var XmlUrlResolver = 0;\nvar resolver = new System.Xml.XmlUrlResolver();\nreturn Inline.Create();", "what resolves external entities"),
         ("var data = new System.Data.DataSet();\ndata.ReadXml(\"/etc/hosts\");\nreturn Inline.Create();", "a data set read from a path"),
+        ("var data = new System.Data.DataSet();\ndata.ReadXml(new MemoryStream());\nreturn Inline.Create();", "a data set deserializing XML from a stream"),
+        // direct serializer libraries and GenHTTP direct serializer hooks are refused (route through Serializer)
+        ("var s = System.Text.Json.JsonSerializer.Serialize(new { A = 1 });\nreturn Inline.Create();", "direct System.Text.Json serializer"),
+        ("var doc = System.Text.Json.JsonDocument.Parse(\"{}\");\nreturn Inline.Create();", "direct System.Text.Json JsonDocument"),
+        ("var node = System.Text.Json.Nodes.JsonNode.Parse(\"{}\");\nreturn Inline.Create();", "direct System.Text.Json JsonNode"),
+        ("var json = System.Net.Http.Json.JsonContent.Create(new { A = 1 });\nreturn Inline.Create();", "direct System.Net.Http.Json"),
+        ("var xml = System.Xml.Linq.XDocument.Parse(\"<a/>\");\nreturn Inline.Create();", "direct System.Xml.Linq XDocument"),
+        ("var xml = new System.Xml.Serialization.XmlSerializer(typeof(Item));\nreturn Inline.Create();\n\npublic class Item { }", "direct System.Xml.Serialization XmlSerializer"),
+        ("var dc = new System.Runtime.Serialization.DataContractSerializer(typeof(Item));\nreturn Inline.Create();\n\npublic class Item { }", "direct DataContractSerializer"),
+        ("var yaml = new YamlDotNet.Serialization.SerializerBuilder().Build().Serialize(new { A = 1 });\nreturn Inline.Create();", "direct YamlDotNet serializer"),
+        ("var fmt = new GenHTTP.Modules.Conversion.Serializers.Xml.XmlFormat();\nvar x = await fmt.DeserializeAsync(new MemoryStream(), typeof(Item));\nreturn Inline.Create();\n\npublic class Item { }", "direct GenHTTP ISerializationFormat.DeserializeAsync"),
+        ("var opts = GenHTTP.Modules.Conversion.Serializers.Json.JsonFormat.GetDefaultOptions();\nreturn Inline.Create();", "GenHTTP JsonFormat.GetDefaultOptions exposing JsonSerializerOptions"),
+        ("var opts = new GenHTTP.Modules.Conversion.Serializers.Json.JsonFormat().Options;\nreturn Inline.Create();", "GenHTTP JsonFormat.Options exposing JsonSerializerOptions"),
+        ("var ctx = new GenHTTP.Modules.ErrorHandling.Provider.ErrorHandlingContext();\nreturn Inline.Create();", "GenHTTP ErrorHandlingContext exposing JsonTypeInfo"),
+        ("var tools = Tools.Create().Serialization(null!);\nreturn Inline.Create();", "GenHTTP MCP ToolsHandlerBuilder.Serialization hook"),
+        ("var schema = GenHTTP.Modules.OpenApi.Discovery.SchemaManager.GetOrCreateSchema(typeof(Item), (GenHTTP.Modules.Conversion.Serializers.SerializationRegistry)null!);\nreturn Inline.Create();\n\npublic class Item { }", "GenHTTP OpenApi SchemaManager.GetOrCreateSchema"),
+        // Serializer itself still subject to HostGuard.Making at compile time
+        ("var c = Serializer.Json.Deserialize<Microsoft.Data.Sqlite.SqliteConnection>(\"{}\");\nreturn Inline.Create();", "a database connection deserialized through Serializer.Json"),
+        ("var c = Serializer.Xml.Deserialize<Microsoft.Data.Sqlite.SqliteConnection>(\"<x/>\");\nreturn Inline.Create();", "a database connection deserialized through Serializer.Xml"),
+        ("var c = Serializer.Yaml.Deserialize<Microsoft.Data.Sqlite.SqliteConnection>(\"{}\");\nreturn Inline.Create();", "a database connection deserialized through Serializer.Yaml"),
+        ("var c = Serializer.Protobuf.Deserialize<Microsoft.Data.Sqlite.SqliteConnection>(Array.Empty<byte>());\nreturn Inline.Create();", "a database connection deserialized through Serializer.Protobuf"),
+        ("return Inline.Create().Get((IRequest request) => Serializer.Json.Serialize(request));", "a request serialized through Serializer.Json"),
         ("var FromFile = 0;\nreturn Content.From(GenHTTP.Modules.IO.Resource.FromFile(\"/etc/passwd\"));", "a resource of a file"),
         ("return GenHTTP.Modules.Files.Assets.From(\"/\");", "assets from a directory"),
         ("return GenHTTP.Modules.IO.ResourceTree.FromDirectory(\"/\").Build() is null ? Inline.Create() : Inline.Create();", "a tree of a directory"),
@@ -266,15 +288,15 @@ public sealed class GuardTests
         ("var name = Environments.GetEnvironmentVariable(\"x\");\nreturn Content.From(Resource.FromString(name));\n\nstatic class Environments { public static string GetEnvironmentVariable(string n) => n; }", "a type of the lambda's own named like the environment"),
         ("var GetType = 1;\nvar Invoke = GetType + 1;\nreturn Inline.Create().Get(() => Invoke);", "locals named like reflection"),
         ("var reader = new StreamReader(new MemoryStream(new byte[] { 65 }));\nvar text = reader.ReadToEnd();\nreturn Content.From(Resource.FromString(text));", "a reader on a stream"),
-        ("var xml = System.Xml.Linq.XDocument.Parse(\"<a/>\");\nvar again = System.Xml.Linq.XDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml.ToString())));\nreturn Inline.Create().Get(() => again.Root!.Name.LocalName);", "XML from a string and a stream"),
+        ("var xml = Serializer.Xml.Parse(\"<a/>\");\nvar again = await Serializer.Xml.ParseAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Serializer.Xml.Format(xml))));\nreturn Inline.Create().Get(() => again.Name);", "XML parsed and formatted through Serializer.Xml"),
         ("var type = typeof(Item);\nreturn Inline.Create().Get(() => type.Name + nameof(Item.Name));\n\nrecord Item(string Name);", "the name of a type"),
         ("var pool = System.Buffers.ArrayPool<byte>.Create();\nvar rented = pool.Rent(16);\npool.Return(rented);\nreturn Inline.Create();", "a pool of the lambda's own"),
         // found judging the published apps (pr-screenshots): Path's work on strings
         ("var stored = $\"images/1{System.IO.Path.GetExtension(\"a.png\")}\";\nvar name = Path.GetFileNameWithoutExtension(Path.Combine(\"a\", \"b.txt\"));\nvar safe = name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !Path.IsPathRooted(name) && Path.HasExtension(stored);\nvar joined = Path.Join(\"a\", Path.ChangeExtension(\"b\", \".md\")) + Path.DirectorySeparatorChar;\nreturn Inline.Create();", "what Path works out of the strings it is handed"),
         ("Console.WriteLine(\"started\");\nreturn Inline.Create();", "the console written to"),
         ("var culture = System.Globalization.CultureInfo.GetCultureInfo(\"de-DE\");\nvar text = 1.5.ToString(culture);\nreturn Inline.Create().Get(() => text);", "a culture used"),
-        ("var shape = System.Text.Json.JsonSerializer.Serialize(new { Answer = 42 });\nvar parsed = Newtonsoft.Json.Linq.JObject.Parse(shape);\nreturn Inline.Create().Get(() => Newtonsoft.Json.JsonConvert.SerializeObject(parsed));", "serializers on values of the lambda's"),
-        ("var items = System.Text.Json.JsonSerializer.Deserialize<List<Item>>(\"[]\");\nvar one = Newtonsoft.Json.JsonConvert.DeserializeObject<Item>(\"{}\");\nvar xml = new System.Xml.Serialization.XmlSerializer(typeof(Item));\nreturn Inline.Create();\n\npublic class Item { public string Name { get; set; } = \"\"; public DateTime Due { get; set; } public Uri? Link { get; set; } public Dictionary<string, int> Counts { get; } = []; public List<string> Tags { get; set; } = []; public System.Globalization.CultureInfo? Culture { get; set; } }", "deserializers making the lambda's own types"),
+        ("var shape = Serializer.Json.Serialize(new { Answer = 42 });\nvar parsed = Serializer.Json.Parse(shape);\nreturn Inline.Create().Get(() => parsed[\"answer\"]?.AsInt32() ?? 0);", "Serializer.Json on anonymous types and JsonData"),
+        ("var items = Serializer.Json.Deserialize<List<Item>>(\"[]\");\nvar one = Serializer.Json.Deserialize<Item>(\"{}\");\nvar xml = Serializer.Xml.Serialize(new Item());\nvar yaml = Serializer.Yaml.Serialize(new Item());\nvar pb = Serializer.Protobuf.Serialize(new Item());\nreturn Inline.Create();\n\npublic class Item { [SerializedName(\"item_name\"), SerializedOrder(1)] public string Name { get; set; } = \"\"; [SerializedOrder(2)] public DateTime Due { get; set; } public Uri? Link { get; set; } public Dictionary<string, int> Counts { get; set; } = []; public List<string> Tags { get; set; } = []; [SerializedIgnore] public string Secret { get; set; } = \"\"; }", "Serializer making the lambda's own types across JSON, XML, YAML and ProtoBuf"),
         ("var error = new Exception(\"x\");\nConsole.WriteLine(error);\nobject boxed = 42;\nvar text = $\"{DateTime.Now} {error} {boxed} {TimeSpan.Zero} {Guid.NewGuid()}\";\nvar later = await Task.FromResult(text);\nreturn Inline.Create();", "values that become objects, interpolated and handed to generic methods"),
         ("return Inline.Create().Post((Item item) => item with { Name = item.Name.Trim() }).Get((IRequest request, int page) => page);\n\nrecord Item(string Name, DateTime Due);", "arguments a handler is called with, made of a request"),
         ("var start = TimeProvider.System.GetTimestamp();\nawait Task.Delay(1);\nvar elapsed = TimeProvider.System.GetElapsedTime(start);\nvar price = 1.5m.ToString(System.Globalization.CultureInfo.GetCultureInfo(\"de-DE\"));\nvar kind = typeof(Level).IsEnum ? typeof(Level).Name : \"\";\nreturn Inline.Create();\n\nenum Level { Low, High }", "what the guide says to use instead of what is refused"),
@@ -286,7 +308,7 @@ public sealed class GuardTests
         ("using System.Text;\nvar text = new StringBuilder().Append(1).ToString();\nreturn Inline.Create().Get(() => text);", "a using directive of a namespace"),
         ("await using (var connection = await Database.GetConnectionAsync())\n{\n    new Evolve(connection, message => Console.WriteLine(message)) { Locations = [Resources.Root + \"migrations\"], IsEraseDisabled = true }.Migrate();\n}\nreturn Inline.Create();", "Evolve on the migrations of the resources, as every demo"),
         ("await using (var connection = await Database.GetConnectionAsync())\n{\n    new Evolve(connection) { Locations = new[] { Resources.Root + \"migrations/sqlite\", Resources.Root + \"migrations/seed\" } }.Migrate();\n}\nreturn Inline.Create();", "Evolve on two folders of the resources, as an array"),
-        ("var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };\nvar item = System.Text.Json.JsonSerializer.Deserialize<Item>(\"{}\", options);\nreturn Inline.Create();\n\nrecord Item(string Name);", "a serializer's options, made as written"),
+        ("var options = new JsonOptions(CaseInsensitive: true, Indented: true);\nvar item = Serializer.Json.Deserialize<Item>(\"{}\", options);\nreturn Inline.Create();\n\nrecord Item(string Name);", "Serializer.Json with JsonOptions"),
         ("""
          var items = new List<Item> { new("a", 1), new("b", 2) };
          var cheap = from item in items where item.Price < 2 select item with { Name = item.Name.ToUpperInvariant() };
@@ -374,28 +396,23 @@ public sealed class GuardTests
          return Inline.Create().Get(() => $"{hash} {token} {safe} {matched} {big} {lazy.Value} {address}");
          """, "what apps use of .NET: hashing, encoding, patterns, numbers, channels, caches"),
         ("""
-         var yaml = new YamlDotNet.Serialization.SerializerBuilder().Build().Serialize(new Item("a", 1));
-         var json = Newtonsoft.Json.JsonConvert.SerializeObject(new Item("a", 1), new Newtonsoft.Json.Converters.StringEnumConverter());
-         var camel = Newtonsoft.Json.JsonConvert.SerializeObject(new Item("a", 1), new Newtonsoft.Json.JsonSerializerSettings { ContractResolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver() });
-         var snake = Newtonsoft.Json.JsonConvert.SerializeObject(new Item("a", 1), new Newtonsoft.Json.JsonSerializerSettings { ContractResolver = new Newtonsoft.Json.Serialization.DefaultContractResolver { NamingStrategy = new Newtonsoft.Json.Serialization.SnakeCaseNamingStrategy() } });
-         var doc = new System.Xml.XmlDocument { XmlResolver = null };
+         var yaml = Serializer.Yaml.Serialize(new Checked { Name = "a" }, new YamlOptions(YamlNaming.Underscored));
+         var json = Serializer.Json.Serialize(new Item("a", 1), new JsonOptions(EnumsAsStrings: true));
+         var xml = Serializer.Xml.Format(new XmlData("root", elements: [new XmlData("item", "ok")]));
+         var pb = Serializer.Protobuf.Serialize(new Checked { Name = "a" });
+         var formats = Serialization.Default().AddProtobuf();
          var valid = System.ComponentModel.DataAnnotations.Validator.TryValidateObject(new Checked(), new System.ComponentModel.DataAnnotations.ValidationContext(new Checked()), null);
-         return Inline.Create().Get(() => yaml + json + camel + snake + doc.Name + valid);
+         return Inline.Create().Serializers(formats).Get(() => yaml + json + xml + pb.Length + valid);
 
          record Item(string Name, int Count);
 
-         [ProtoBuf.ProtoContract]
-         [ProtoBuf.ProtoInclude(100, typeof(SubChecked))]
-         class Checked
+         public class Checked
          {
-             [ProtoBuf.ProtoMember(1)]
+             [SerializedOrder(1)]
              [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MaxLength(10)]
              public string Name { get; set; } = "";
          }
-
-         [ProtoBuf.ProtoContract]
-         class SubChecked : Checked { }
-         """, "serializers and annotations of what the platform is built on")
+         """, "platform Serializer, annotations and GenHTTP default serialization builder")
     ];
 
     /// <summary>

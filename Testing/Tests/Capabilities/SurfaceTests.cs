@@ -105,7 +105,7 @@ public sealed class SurfaceTests
 
         var connectivity = installed.Single(c => c.Id == CapabilityIds.Connectivity).Compilation.Surface;
 
-        Assert.IsTrue(connectivity.Claims.Members.Count > 20, $"connectivity claims every way of reading XML from an address: {connectivity.Claims.Members.Count}");
+        Assert.IsTrue(connectivity.Claims.Members.Count >= 15, $"connectivity claims DataSet XML-from-address and GenHTTP fetchers: {connectivity.Claims.Members.Count}");
         Assert.IsNotNull(connectivity.Chooses, "and says that the lambda chooses where it connects to");
     }
 

@@ -12,8 +12,9 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   platform can show it, decide about it, compile with it and export it
   without knowing it: `Info`, `Compilation`, `Export`, `Guide`, `Bind`.
 - **Built in: `database`, `workspace`, `secrets`, `connectivity`, and
-  conditionally `agent` (owner).** Resources are no capability; `agent` is
-  stateless, installed iff `Tasks != null`, with host tier overrides via
+  conditionally `agent` (owner).** `Resources` and `Serializer`
+  (`ILambdaSerialization`) are implicit, always available; `agent` is stateless,
+  installed iff `Tasks != null`, with overrides via
   `LambdaOptions.CapabilityDefaults`.
 - **A host adds one in its code** - `.Capability(X.Create(...))` on the
   platform's builder, built once as it starts (`CapabilityContext`). No
@@ -101,8 +102,9 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   (`CapabilityGate`). What it may not use is not there to be named - refused
   as it compiles, never filtered as it runs. Governance, not a sandbox.
 - **The static names stay (owner)**: `Database.*`, `Workspace.*`, `Secret.*`,
-  `Resources.*`, `Agent.*` (auto-importing `GenHTTP.Lambda.Capabilities.Agent`
-  when granted), and SQLite for old code. Existing lambdas compile unchanged.
+  `Resources.*`, `Serializer.*` (auto-importing `…Capabilities.Serialization`),
+  `Agent.*` (auto-importing `…Capabilities.Agent` when granted), and SQLite for
+  old code. Existing lambdas compile unchanged.
 - **Said, not left to the compiler**: a name, namespace or type of a
   capability withheld is `LAMBDA0004` with the capability, what it is and its
   request hint - `LAMBDA0003` for connectivity; what its surface claims or

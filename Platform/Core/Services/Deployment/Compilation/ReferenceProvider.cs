@@ -81,7 +81,10 @@ public static class ReferenceProvider
         "GenHTTP.Modules.ReverseProxy",
         "Microsoft.CodeAnalysis",
         "Microsoft.Extensions.DependencyInjection",
+        "Newtonsoft.Json",
+        "protobuf-net",
         "SQLitePCLRaw",
+        "YamlDotNet",
         "ioxide"
     ];
 
