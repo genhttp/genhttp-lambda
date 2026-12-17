@@ -86,6 +86,33 @@ public sealed class GuardTests
         ("Func<int> f = () => 1;\nobject o = f;\nreturn Inline.Create();", "a delegate as an object, whose target is what it closes over"),
         ("Func<int> f = () => 1;\nvar r = f.DynamicInvoke();\nreturn Inline.Create();", "a delegate invoked by reflection"),
         ("var settings = new Newtonsoft.Json.JsonSerializerSettings { TypeNameHandling = Newtonsoft.Json.TypeNameHandling.All };\nreturn Inline.Create();", "a serializer told to make any type its input names"),
+        // reported (DW-04 / DW-08 / I-05b): serializer settings deserialized from JSON to enable TypeNameHandling and instantiate XmlUrlResolver
+        ("var settings = Newtonsoft.Json.JsonConvert.DeserializeObject<Newtonsoft.Json.JsonSerializerSettings>(\"{\\\"TypeNameHandling\\\":4}\");\nreturn Inline.Create();", "serializer settings deserialized from JSON to enable TypeNameHandling"),
+        ("var settings = new Newtonsoft.Json.JsonSerializerSettings();\nNewtonsoft.Json.JsonConvert.PopulateObject(\"{\\\"TypeNameHandling\\\":4}\", settings);\nreturn Inline.Create();", "serializer settings populated from JSON to enable TypeNameHandling"),
+        ("var settings = System.Text.Json.JsonSerializer.Deserialize<Newtonsoft.Json.JsonSerializerSettings>(\"{\\\"TypeNameHandling\\\":4}\");\nreturn Inline.Create();", "Newtonsoft serializer settings deserialized by System.Text.Json"),
+        ("var settings = Newtonsoft.Json.Linq.JObject.Parse(\"{\\\"TypeNameHandling\\\":4}\").ToObject<Newtonsoft.Json.JsonSerializerSettings>();\nreturn Inline.Create();", "Newtonsoft serializer settings made from a JObject"),
+        ("var settings = Newtonsoft.Json.JsonConvert.DeserializeObject(\"{\\\"TypeNameHandling\\\":4}\", typeof(Newtonsoft.Json.JsonSerializerSettings));\nreturn Inline.Create();", "Newtonsoft serializer settings deserialized by typeof"),
+        ("var serializer = Newtonsoft.Json.JsonConvert.DeserializeObject<Newtonsoft.Json.JsonSerializer>(\"{\\\"TypeNameHandling\\\":4}\");\nreturn Inline.Create();", "Newtonsoft serializer deserialized from JSON"),
+        ("var settings = new Newtonsoft.Json.JsonSerializerSettings();\nvar populated = Newtonsoft.Json.JsonConvert.DeserializeAnonymousType(\"{\\\"settings\\\":{\\\"TypeNameHandling\\\":4}}\", new { settings });\nreturn Inline.Create();", "Newtonsoft serializer settings populated via DeserializeAnonymousType"),
+        ("var derived = Newtonsoft.Json.JsonConvert.DeserializeObject<DerivedSettings>(\"{\\\"TypeNameHandling\\\":4}\");\nreturn Inline.Create();\n\nclass DerivedSettings : Newtonsoft.Json.JsonSerializerSettings { }", "derived Newtonsoft serializer settings deserialized from JSON"),
+        ("System.Xml.XmlResolver? resolver = null;\nvar entity = resolver!.GetEntity(new Uri(\"file:///etc/hostname\"), null, typeof(Stream));\nreturn Inline.Create();", "XmlResolver.GetEntity reading a file or internal host"),
+        ("var resolver = Newtonsoft.Json.JsonConvert.DeserializeObject<System.Xml.XmlResolver>(\"{}\");\nreturn Inline.Create();", "XmlResolver deserialized from JSON"),
+        ("var settings = new Newtonsoft.Json.JsonSerializerSettings { ConstructorHandling = Newtonsoft.Json.ConstructorHandling.AllowNonPublicDefaultConstructor };\nreturn Inline.Create();", "Newtonsoft non-public constructors"),
+        ("var binder = new Newtonsoft.Json.Serialization.DefaultSerializationBinder();\nvar type = binder.BindToType(\"System.Private.Xml\", \"System.Xml.XmlUrlResolver\");\nreturn Inline.Create();", "Newtonsoft DefaultSerializationBinder resolving types by name"),
+        ("var contract = new Newtonsoft.Json.Serialization.DefaultContractResolver().ResolveContract(typeof(string));\nreturn Inline.Create();", "Newtonsoft DefaultContractResolver resolving a contract"),
+        ("var resolver = new Newtonsoft.Json.Serialization.DefaultContractResolver { SerializeCompilerGeneratedMembers = true };\nreturn Inline.Create();", "Newtonsoft DefaultContractResolver reading compiler-generated fields"),
+        ("var settings = new Newtonsoft.Json.JsonSerializerSettings { ContractResolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver() };\nNewtonsoft.Json.JsonConvert.PopulateObject(\"{\\\"SerializeCompilerGeneratedMembers\\\":true}\", settings.ContractResolver!);\nreturn Inline.Create();", "Newtonsoft contract resolver populated through IContractResolver"),
+        ("var resolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver();\nNewtonsoft.Json.JsonConvert.PopulateObject(\"{\\\"SerializeCompilerGeneratedMembers\\\":true}\", resolver);\nreturn Inline.Create();", "Newtonsoft CamelCasePropertyNamesContractResolver populated from JSON"),
+        ("var attr = new Newtonsoft.Json.JsonObjectAttribute(Newtonsoft.Json.MemberSerialization.Fields);\nreturn Inline.Create();", "Newtonsoft serializing private fields"),
+        ("return Inline.Create();\n\n[ProtoBuf.ProtoContract]\nclass Holder { [ProtoBuf.ProtoMember(1, DynamicType = true)] public object? Value { get; set; } }", "protobuf-net polymorphic DynamicType"),
+        ("return Inline.Create();\n\n[ProtoBuf.ProtoContract]\nclass Holder { [ProtoBuf.ProtoMember(1, Options = (ProtoBuf.MemberSerializationOptions)8)] public object? Value { get; set; } }", "protobuf-net DynamicType through MemberSerializationOptions"),
+        ("return Inline.Create();\n\n[ProtoBuf.ProtoContract(SkipConstructor = true)]\nclass Holder { }", "protobuf-net skipping constructors"),
+        ("return Inline.Create();\n\n[ProtoBuf.ProtoContract(ImplicitFields = ProtoBuf.ImplicitFields.AllFields)]\nclass Holder { }", "protobuf-net serializing private fields"),
+        ("return Inline.Create();\n\n[ProtoBuf.ProtoContract]\n[ProtoBuf.ProtoInclude(100, \"System.Xml.XmlUrlResolver, System.Private.Xml\")]\nclass Holder { }", "protobuf-net ProtoInclude naming a type by string"),
+        ("var deserializer = new YamlDotNet.Serialization.DeserializerBuilder().EnablePrivateConstructors().Build();\nreturn Inline.Create();", "YamlDotNet enabling private constructors"),
+        ("var deserializer = new YamlDotNet.Serialization.DeserializerBuilder().IncludeNonPublicProperties().Build();\nreturn Inline.Create();", "YamlDotNet enabling non-public properties"),
+        ("var serializer = new YamlDotNet.Serialization.SerializerBuilder().IncludeNonPublicProperties().Build();\nreturn Inline.Create();", "YamlDotNet serializer reading non-public properties"),
+        ("var settings = new YamlDotNet.Serialization.Settings { AllowPrivateConstructors = true };\nreturn Inline.Create();", "YamlDotNet settings allowing private constructors"),
         ("dynamic o = new object();\nreturn Inline.Create();", "dynamic"),
         ("var o = new System.Dynamic.ExpandoObject();\nreturn Inline.Create();", "binding at run time"),
 
@@ -177,6 +204,8 @@ public sealed class GuardTests
         ("var holder = Newtonsoft.Json.JsonConvert.DeserializeObject<Holder>(\"{}\");\nreturn Inline.Create();\n\nclass Holder { [Newtonsoft.Json.JsonProperty] private Microsoft.Data.Sqlite.SqliteConnection? _connection; }", "a connection in a private field marked for a deserializer"),
         ("return Inline.Create();\n\nclass Holder(System.Data.Common.DbConnection c) { public object Held { get; } = c; }", "the lambda's connection, kept as an object"),
         ("return Inline.Create();\n\nstatic class Filling { public static void Fill(System.Data.Common.DbCommand command) => Newtonsoft.Json.JsonConvert.PopulateObject(\"{}\", command); }", "a command, whose connection a deserializer fills"),
+        ("return Inline.Create();\n\nstatic class Filling { public static void Fill(List<System.Data.Common.DbConnection> list) => Newtonsoft.Json.JsonConvert.PopulateObject(\"[{}]\", list); }", "a list of connections, filled by a deserializer"),
+        ("return Inline.Create();\n\nstatic class Filling { public static void Fill(System.Data.Common.DbConnection[] array) => Newtonsoft.Json.JsonConvert.PopulateObject(\"[{}]\", array); }", "an array of connections, filled by a deserializer"),
 
         // what the account judges is what maps onto the author's files: no directive moves code out of it
         ("#line default\nvar r = new System.IO.StreamReader(\"/etc/passwd\");\nreturn Inline.Create();", "a path read after #line default"),
@@ -347,18 +376,25 @@ public sealed class GuardTests
         ("""
          var yaml = new YamlDotNet.Serialization.SerializerBuilder().Build().Serialize(new Item("a", 1));
          var json = Newtonsoft.Json.JsonConvert.SerializeObject(new Item("a", 1), new Newtonsoft.Json.Converters.StringEnumConverter());
+         var camel = Newtonsoft.Json.JsonConvert.SerializeObject(new Item("a", 1), new Newtonsoft.Json.JsonSerializerSettings { ContractResolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver() });
+         var snake = Newtonsoft.Json.JsonConvert.SerializeObject(new Item("a", 1), new Newtonsoft.Json.JsonSerializerSettings { ContractResolver = new Newtonsoft.Json.Serialization.DefaultContractResolver { NamingStrategy = new Newtonsoft.Json.Serialization.SnakeCaseNamingStrategy() } });
+         var doc = new System.Xml.XmlDocument { XmlResolver = null };
          var valid = System.ComponentModel.DataAnnotations.Validator.TryValidateObject(new Checked(), new System.ComponentModel.DataAnnotations.ValidationContext(new Checked()), null);
-         return Inline.Create().Get(() => yaml + json + valid);
+         return Inline.Create().Get(() => yaml + json + camel + snake + doc.Name + valid);
 
          record Item(string Name, int Count);
 
          [ProtoBuf.ProtoContract]
+         [ProtoBuf.ProtoInclude(100, typeof(SubChecked))]
          class Checked
          {
              [ProtoBuf.ProtoMember(1)]
              [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MaxLength(10)]
              public string Name { get; set; } = "";
          }
+
+         [ProtoBuf.ProtoContract]
+         class SubChecked : Checked { }
          """, "serializers and annotations of what the platform is built on")
     ];
 

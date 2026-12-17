@@ -68,12 +68,13 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
 
 - **Reflection, however it is come by**: what reflection hands out
   (`System.Reflection`, runtime handles, `IServiceProvider`) is refused as
-  the type of any expression - a delegate's `Method`, an exception's
-  `TargetSite`; of `Type` only what describes it (its name, what it is, its
-  generic arguments); `object.GetType()`, `Activator`, `CryptoConfig` and
-  the algorithms it makes by a name (`Create(string)`), `RuntimeHelpers`,
-  `DynamicInvoke`; `TypeNameHandling` anywhere; a delegate never becomes
-  `object`.
+  the type of any expression; of `Type` only what describes it; `object.GetType()`,
+  `Activator`, `CryptoConfig`, `Create(string)` algorithms, `RuntimeHelpers`,
+  `DynamicInvoke`; serializer type resolution and non-public member hooks
+  (Newtonsoft `TypeNameHandling`/`ConstructorHandling`/binders/contracts/fields,
+  protobuf `DynamicType`/options/`SkipConstructor`/string `ProtoInclude`,
+  YamlDotNet private constructors/non-public properties); a delegate never
+  becomes `object`.
 - **The host**: `Environment`, `AppContext`, `AppDomain`, `GC`, threads,
   named handles, `System.Diagnostics`, `Microsoft.VisualBasic`, native code
   and memory (`InteropServices`, `Unsafe`, pointers), the attributes that
@@ -84,7 +85,8 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   allow-list within a refused type); the overloads whose first parameter is
   a path, a file, a URI or a directory by its name (which, in the
   reference). XML from an address is refused even where the lambda
-  connects: an address may be `file:`; so are the resolvers that read files.
+  connects: an address may be `file:`; so is `XmlResolver` and every resolver
+  that reads files or fetches URIs.
 - **What every lambda shares**: writing a static property or field, or
   subscribing to a static event, of a type not the lambda's (the default
   culture, `TaskScheduler.UnobservedTaskException`); `Console.SetOut` and the
@@ -109,14 +111,13 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   listeners, `Bind`/`Listen`/`Accept`, a port taken by `UdpClient`, Unix
   domain sockets, `SocketAddress`, a socket made of a handle.
 - **What reflection makes and fills of what it is handed**: a serializer
-  given a type, a generic method with `new T()`, `PopulateObject`, GenHTTP
-  binding a handler's arguments - what it could make or set of that type
-  is judged as if written, to any depth and through the lambda's own types
-  (`HostGuard.Making.cs`; the reference says how far).
-  `Deserialize<SqliteConnection>` opened any database file. A value
-  converted to a type that shows nothing of what could be filled of it (a
-  connection as `object`) is judged where it is converted, unless a
-  constructor assessed to keep it to itself takes it (`Keeping`).
+  given a type, `new T()`, `PopulateObject`, GenHTTP binding handler
+  arguments - what it could make or set is judged as if written, to any
+  depth, through the lambda's types, enums, abstract types, interfaces and
+  populated collection elements (`HostGuard.Making.cs`; see reference).
+  A value converted to a type that hides what could be filled of it is judged
+  there unless a `Keeping` constructor takes it; a `Tainted` interface
+  (`IContractResolver`) keeps the check on where it is handed on.
 - **What a capability claims** (`SmtpClient`, `FromWeb`) is `LAMBDA0003`
   or `LAMBDA0004`, after the policy - [surfaces.md](surfaces.md).
 - **The scaffolding**: what the platform generates around the code is
@@ -176,11 +177,10 @@ The threat model: what a lambda can still do, and why that is accepted.
   the guard.
 - **Exceptions and stack traces** name the platform's types and paths of
   the host; they are what a lambda's log shows anyway.
-- **Versions built before a tightening are not judged again** until they are
-  built again. Builds live in memory: after a restart every version is
-  compiled by the guard of the running release on its first request, and one
-  it refuses answers with a server error (tried again a minute later) while
-  it stays online in the records - nothing is deleted or rolled back.
+- **Versions built before a tightening** are not judged again until rebuilt;
+  after a restart every version is compiled by the running guard on its first
+  request, and one refused answers 500 (retried a minute later) without being
+  deleted or rolled back.
 - **The first pass's limits on namespaces** are still decided by name (a
   qualified `System.Diagnostics.CodeAnalysis` is refused); what reaches the
   host is decided on the account.

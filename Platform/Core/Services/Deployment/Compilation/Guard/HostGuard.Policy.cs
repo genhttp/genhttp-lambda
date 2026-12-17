@@ -65,7 +65,7 @@ internal static partial class HostGuard
             }
         }
 
-        foreach (var type in Keeping.Where(k => TypesOf(compilation, k).Count == 0))
+        foreach (var type in Keeping.Concat(Tainted.Keys).Where(k => TypesOf(compilation, k).Count == 0))
         {
             unresolved.Add($"type {type}");
         }

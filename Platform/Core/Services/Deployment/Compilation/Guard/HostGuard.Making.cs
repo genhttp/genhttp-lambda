@@ -27,6 +27,17 @@ internal static partial class HostGuard
     };
 
     /// <summary>
+    /// Interfaces and base types that may be held and assigned in ordinary code,
+    /// but whose concrete implementations hold refused settable members - so
+    /// reflection must never make or populate them, and converting a concrete
+    /// implementation to one keeps the check on where that value is handed on.
+    /// </summary>
+    private static readonly Dictionary<string, string> Tainted = new(StringComparer.Ordinal)
+    {
+        ["Newtonsoft.Json.Serialization.IContractResolver"] = Reflection
+    };
+
+    /// <summary>
     /// What reflection may not make or fill of a type the code hands to it.
     /// </summary>
     /// <remarks>
@@ -139,11 +150,23 @@ internal static partial class HostGuard
             {
                 case IArrayTypeSymbol array:
                     next(array.ElementType, false);
+
+                    // PopulateObject on an array populates the elements it already holds
+                    if (existing)
+                    {
+                        next(array.ElementType, true);
+                    }
+
                     return null;
 
-                // what a delegate takes and returns is not made by whoever holds it
-                case INamedTypeSymbol { TypeKind: TypeKind.Delegate or TypeKind.Enum or TypeKind.Error }:
+                case INamedTypeSymbol { TypeKind: TypeKind.Error }:
                     return null;
+
+                // what a delegate takes and returns is not made by whoever holds it,
+                // and an enum has no members to fill - both are still refused where
+                // the type itself is (TypeNameHandling set from JSON as an integer)
+                case INamedTypeSymbol { TypeKind: TypeKind.Delegate or TypeKind.Enum } named:
+                    return Refused(compilation, named, anywhere: false) is { } refused ? (named, refused) : null;
 
                 case INamedTypeSymbol named:
                     return Look(named, existing, next);
@@ -159,6 +182,12 @@ internal static partial class HostGuard
             foreach (var argument in type.TypeArguments)
             {
                 next(argument, false);
+
+                // PopulateObject on a collection (List<DbConnection>) populates what it holds
+                if (existing)
+                {
+                    next(argument, true);
+                }
             }
 
             if (IsOwn(compilation, type))
@@ -167,15 +196,22 @@ internal static partial class HostGuard
                 return null;
             }
 
+            // refused types - abstract ones and interfaces included (XmlResolver,
+            // IServiceProvider), and existing values being populated - never slip past
+            if (Refused(compilation, type, anywhere: false) is { } refused)
+            {
+                return (type, refused);
+            }
+
+            if (Tainted.TryGetValue(FullName(type.OriginalDefinition), out var tainted))
+            {
+                return (type, tainted);
+            }
+
             var made = !existing && type is { IsAbstract: false, IsStatic: false, TypeKind: TypeKind.Class or TypeKind.Struct };
 
             if (made)
             {
-                if (Refused(compilation, type, anywhere: false) is { } refused)
-                {
-                    return (type, refused);
-                }
-
                 if (IsConnection(type))
                 {
                     return (type, Database);

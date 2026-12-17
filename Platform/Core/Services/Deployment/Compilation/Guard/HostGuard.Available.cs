@@ -56,7 +56,7 @@ internal static partial class HostGuard
         "Microsoft.Extensions.Caching.Distributed", "Microsoft.Extensions.Caching.Memory", "Microsoft.Extensions.Logging",
         "Microsoft.Extensions.Logging.Abstractions", "Microsoft.Extensions.Options", "Microsoft.Extensions.Primitives",
         "Microsoft.IdentityModel.JsonWebTokens", "Microsoft.IdentityModel.Tokens", "System.IdentityModel.Tokens.Jwt",
-        "Newtonsoft.Json", "Newtonsoft.Json.Bson", "Newtonsoft.Json.Converters", "Newtonsoft.Json.Linq", "Newtonsoft.Json.Serialization",
+        "Newtonsoft.Json", "Newtonsoft.Json.Bson", "Newtonsoft.Json.Converters", "Newtonsoft.Json.Linq",
         "ProtoBuf", "ProtoBuf.WellKnownTypes",
         "YamlDotNet.Core", "YamlDotNet.Core.Events", "YamlDotNet.RepresentationModel", "YamlDotNet.Serialization",
         "YamlDotNet.Serialization.NamingConventions"
@@ -77,6 +77,12 @@ internal static partial class HostGuard
     /// </remarks>
     private static readonly Dictionary<string, HashSet<string>> Listed = new(StringComparer.Ordinal)
     {
+        ["Newtonsoft.Json.Serialization"] =
+        [
+            "CamelCaseNamingStrategy", "CamelCasePropertyNamesContractResolver", "DefaultContractResolver", "DefaultNamingStrategy",
+            "ErrorContext", "ErrorEventArgs", "IContractResolver", "KebabCaseNamingStrategy", "NamingStrategy", "OnErrorAttribute",
+            "SnakeCaseNamingStrategy"
+        ],
         ["System"] =
         [
             "AccessViolationException", "Action", "Action`1", "Action`10", "Action`11", "Action`12", "Action`13", "Action`14", "Action`15",
@@ -220,6 +226,15 @@ internal static partial class HostGuard
     /// </remarks>
     private static readonly Dictionary<string, HashSet<string>> Unlisted = new(StringComparer.Ordinal)
     {
+        ["Newtonsoft.Json.Serialization"] =
+        [
+            "DefaultSerializationBinder", "DiagnosticsTraceWriter", "DynamicValueProvider", "ExpressionValueProvider", "ExtensionDataGetter",
+            "ExtensionDataSetter", "IAttributeProvider", "IReferenceResolver", "ISerializationBinder", "ITraceWriter", "IValueProvider",
+            "JsonArrayContract", "JsonContainerContract", "JsonContract", "JsonDictionaryContract", "JsonDynamicContract",
+            "JsonISerializableContract", "JsonLinqContract", "JsonObjectContract", "JsonPrimitiveContract", "JsonProperty",
+            "JsonPropertyCollection", "JsonStringContract", "MemoryTraceWriter", "ObjectConstructor`1", "ReflectionAttributeProvider",
+            "ReflectionValueProvider", "SerializationCallback", "SerializationErrorCallback"
+        ],
         ["System"] =
         [
             "Activator", "AppContext", "AppDomain", "AppDomainSetup", "AppDomainUnloadedException", "ApplicationId", "ArgIterator",
