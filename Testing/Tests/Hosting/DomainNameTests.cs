@@ -1,3 +1,7 @@
+using System.Text;
+
+using GenHTTP.Api.Protocol;
+
 using GenHTTP.Lambda.Configuration;
 using GenHTTP.Lambda.Services.Hosting;
 
@@ -74,11 +78,33 @@ public sealed class DomainNameTests
     [DataRow("SHOP.example.com:443", "shop.example.com")]
     [DataRow("shop.example.com.", "shop.example.com")]
     [DataRow("[::1]:8080", null)]
+    [DataRow("  Shop.Example.COM  ", "shop.example.com")]
+    [DataRow(" :443", null)]
     [DataRow("", null)]
     [DataRow(null, null)]
     public void AHostHeaderIsReducedToTheDomainItNames(string? header, string? domain)
     {
-        Assert.AreEqual(domain, DomainNames.Normalize(header));
+        Assert.AreEqual(domain, DomainNames.Normalize(header), "read as a string");
+
+        if (header != null)
+        {
+            Assert.AreEqual(domain, DomainNames.Normalize(new ByteString(header)), "read as it arrived");
+        }
+    }
+
+    [TestMethod]
+    public void AHostHeaderAsItArrivedIsReadAsItsStringWouldBe()
+    {
+        // what is not ASCII is read as GenHTTP reads it, and so is a header
+        // too long to be read on the stack
+        string[] headers = ["BÜCHER.example", $"shop.example.com{new string(' ', 600)}:443", new string('a', 600)];
+
+        foreach (var header in headers)
+        {
+            var arrived = new ByteString(Encoding.UTF8.GetBytes(header));
+
+            Assert.AreEqual(DomainNames.Normalize(arrived.ToString()), DomainNames.Normalize(arrived), $"'{header.Trim()}' reads differently");
+        }
     }
 
 }

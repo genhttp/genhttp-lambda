@@ -1,3 +1,5 @@
+using GenHTTP.Api.Protocol;
+
 namespace GenHTTP.Lambda.Services.Hosting;
 
 /// <summary>
@@ -17,8 +19,19 @@ public interface IDomainRegistry
     /// subdomain of the hosting domain, that domain itself or nobody here -
     /// or nothing, for the platform.
     /// </summary>
-    /// <param name="host">A host in its normalized form, see <see cref="DomainNames.Normalize"/></param>
+    /// <param name="host">A host in its normalized form, see <see cref="DomainNames.Normalize(string)"/></param>
     LambdaHost? Find(string host);
+
+    /// <summary>
+    /// What the host a request was sent to belongs to, as <see cref="Find(string)"/>
+    /// - read off its Host header as it was sent.
+    /// </summary>
+    /// <remarks>
+    /// Asked for every request: the host it names is made a string once for
+    /// all the requests that send the same, not once for each.
+    /// </remarks>
+    /// <param name="header">The Host header of the request, if it sent one</param>
+    LambdaHost? Find(ByteString? header);
 
     /// <summary>
     /// The domain the lambda with this key is served at, if it is served at one.

@@ -4,6 +4,7 @@ using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Configuration;
+using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api.Logging;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Logging;
@@ -32,9 +33,15 @@ namespace GenHTTP.Lambda.Services.Diagnostics;
 /// and so the duration covers the whole answer rather than the part after the
 /// throttle let it through.
 /// </remarks>
-public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces places, IDomainRegistry domains,
+public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces places, IDomainRegistry domains, HeaderStrings strings,
                                   LambdaOptions options) : IDependentConcern
 {
+
+    /// <summary>
+    /// The callers named, one for every visitor: this concern is the one
+    /// that names them, once for every platform.
+    /// </summary>
+    private readonly LogCallers _callers = new();
 
     public async ValueTask<IResponse?> HandleAsync(IHandler content, IRequest request)
     {
@@ -42,7 +49,7 @@ public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces place
         // headers with it, and remembered on the request for the router
         var host = request.ResolveHost(domains);
 
-        var caller = CallerInfo.From(request, options.LogClientAddress, options.Geo ? geo : null,
+        var caller = CallerInfo.From(request, strings, _callers, options.LogClientAddress, options.Geo ? geo : null,
                                      options.GeoPlaces ? places : null, host?.Name);
 
         var started = Stopwatch.GetTimestamp();
@@ -119,8 +126,11 @@ public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces place
         // where it never got to be a visit, refused by the rate limit
         var lambda = visit?.Lambda ?? request.GetLambda();
 
-        log.Write(new LogRequest(DateTimeOffset.UtcNow, level,
-                                 lambda != null ? new LogLambda(lambda.Id, lambda.PublicKey, lambda.Feature?.Id) : null,
+        // when it was answered: the visit read the clock for it already
+        var at = visit != null ? new DateTimeOffset(visit.At, TimeSpan.Zero) : DateTimeOffset.UtcNow;
+
+        log.Write(new LogRequest(at, level,
+                                 lambda?.Log,
                                  caller.Log, caller.Method, caller.Path, status, bytes, took));
     }
 

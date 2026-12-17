@@ -70,7 +70,12 @@ public static class LambdaOutput
     /// <summary>
     /// Marks this request as belonging to a lambda until the scope is closed.
     /// </summary>
-    public static IDisposable Enter(OutputScope scope)
+    /// <remarks>
+    /// Closed by a value rather than an object: it is entered for every
+    /// request to a lambda, and only ever in a <c>using</c> - where nothing is
+    /// to be marked, with <c>default</c>, which closes nothing.
+    /// </remarks>
+    public static Leave Enter(OutputScope scope)
     {
         var previous = Current.Value;
 
@@ -79,10 +84,19 @@ public static class LambdaOutput
         return new Leave(previous, scope);
     }
 
-    private sealed class Leave(OutputScope? previous, OutputScope scope) : IDisposable
+    /// <summary>
+    /// Closes a scope entered, and marks what was marked before again.
+    /// </summary>
+    public readonly struct Leave(OutputScope? previous, OutputScope? scope) : IDisposable
     {
         public void Dispose()
         {
+            // the default, which entered nothing
+            if (scope == null)
+            {
+                return;
+            }
+
             // whatever was written without a newline to end it is still worth
             // seeing, so it is closed out here rather than waiting for a line
             // that is not coming

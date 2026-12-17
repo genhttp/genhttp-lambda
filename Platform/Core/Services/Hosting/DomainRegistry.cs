@@ -1,7 +1,11 @@
 using System.Collections.Frozen;
+using System.Runtime.CompilerServices;
+
+using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Settings;
 
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +44,28 @@ public sealed class DomainRegistry(IDbContextFactory<LambdaDbContext> databases,
     /// </summary>
     private readonly SemaphoreSlim _reloading = new(1, 1);
 
+    /// <summary>
+    /// The hosts requests were sent to, normalized once for all of them.
+    /// </summary>
+    private readonly HeaderStrings _hosts = new();
+
+    /// <summary>
+    /// What those hosts were found to belong to, a slot per host.
+    /// </summary>
+    /// <remarks>
+    /// What a host belongs to follows from the host and the domains served
+    /// alone, and those are replaced as a whole when they change - so an
+    /// answer is kept with the domains it was found among, and holds while
+    /// they are the ones served. A request was answered with a new host of
+    /// its lambda every time, the same for all of them.
+    /// </remarks>
+    private readonly Found?[] _found = new Found?[Slots];
+
+    /// <summary>
+    /// How many answers are kept, at most - a power of two.
+    /// </summary>
+    private const int Slots = 256;
+
     #region Get-/Setters
 
     /// <summary>
@@ -51,10 +77,37 @@ public sealed class DomainRegistry(IDbContextFactory<LambdaDbContext> databases,
 
     #region Functionality
 
-    public LambdaHost? Find(string host)
+    public LambdaHost? Find(ByteString? header)
     {
+        if (_hosts.Of(header, DomainNames.Normalize) is not { } host)
+        {
+            return null;
+        }
+
         var served = _served;
 
+        // by the string itself, which is the same for every request that
+        // sends the host for as long as it is kept above
+        ref var slot = ref _found[RuntimeHelpers.GetHashCode(host) & (Slots - 1)];
+
+        var kept = Volatile.Read(ref slot);
+
+        if (kept != null && ReferenceEquals(kept.Host, host) && ReferenceEquals(kept.Served, served))
+        {
+            return kept.Owner;
+        }
+
+        var owner = Find(host, served);
+
+        Volatile.Write(ref slot, new Found(host, served, owner));
+
+        return owner;
+    }
+
+    public LambdaHost? Find(string host) => Find(host, _served);
+
+    private LambdaHost? Find(string host, Served served)
+    {
         if (served.Domains.TryGetValue(host, out var lambdaId))
         {
             return new CustomDomain(host, lambdaId);
@@ -132,6 +185,22 @@ public sealed class DomainRegistry(IDbContextFactory<LambdaDbContext> databases,
     /// they never tell different stories.
     /// </summary>
     private sealed record Served(FrozenDictionary<string, long> Domains, FrozenDictionary<string, string> ByKey, FrozenDictionary<string, string> Www);
+
+    /// <summary>
+    /// What a host was found to belong to, among the domains served then.
+    /// </summary>
+    /// <remarks>
+    /// Compared by reference, not as a record: a host and the domains served
+    /// are the same objects, or the answer is not this one.
+    /// </remarks>
+    private sealed class Found(string host, Served served, LambdaHost? owner)
+    {
+        public string Host { get; } = host;
+
+        public Served Served { get; } = served;
+
+        public LambdaHost? Owner { get; } = owner;
+    }
 
     #endregion
 

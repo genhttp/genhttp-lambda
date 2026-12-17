@@ -66,9 +66,12 @@ public sealed class QuietHoursConcern(HourlyCounts counts) : IDependentConcern
 
     private void Count(IRequest request)
     {
-        counts.CountInstallation(DateTime.UtcNow.Hour);
+        // a visit to a lambda has read the clock already
+        var visit = request.GetVisit();
 
-        if (request.GetVisit() is { Preview: false } visit)
+        counts.CountInstallation((visit?.At ?? DateTime.UtcNow).Hour);
+
+        if (visit is { Preview: false })
         {
             counts.CountLambda(visit.Lambda.Id, visit.At.Hour);
         }

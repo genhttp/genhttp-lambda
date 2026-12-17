@@ -23,19 +23,25 @@ public static class DomainRequest
     private const string Key = "__LAMBDA_DOMAIN";
 
     /// <summary>
+    /// What is remembered for a request addressed to the platform, so that
+    /// is not asked again either.
+    /// </summary>
+    private static readonly object ToPlatform = new();
+
+    /// <summary>
     /// The host the request was addressed to, or nothing when it is addressed
     /// to the platform.
     /// </summary>
     public static LambdaHost? ResolveHost(this IRequest request, IDomainRegistry registry)
     {
-        if (request.Properties.TryGet<Decision>(Key, out var decided))
+        if (request.Properties.TryGet<object>(Key, out var decided))
         {
-            return decided.Host;
+            return decided as LambdaHost;
         }
 
-        var host = DomainNames.Normalize(request.Header.Headers.GetEntry("Host")) is { } name ? registry.Find(name) : null;
+        var host = registry.Find(request.Header.Headers.GetEntry(KnownHeaders.Host));
 
-        request.Properties[Key] = new Decision(host);
+        request.Properties[Key] = host ?? ToPlatform;
 
         return host;
     }
@@ -49,12 +55,6 @@ public static class DomainRequest
     /// happen, since the router decides before it hands one over.
     /// </remarks>
     public static LambdaHost? GetHost(this IRequest request)
-        => request.Properties.TryGet<Decision>(Key, out var decided) ? decided.Host : null;
-
-    /// <summary>
-    /// Boxes the answer, so that "not a lambda's host" is remembered as well
-    /// and not asked again.
-    /// </summary>
-    private sealed record Decision(LambdaHost? Host);
+        => request.Properties.TryGet<LambdaHost>(Key, out var host) ? host : null;
 
 }

@@ -19,10 +19,17 @@ namespace GenHTTP.Lambda.Services.Protection;
 /// Held here rather than in the concern that enforces it: a lambda answering
 /// at its subdomain and at a preview is served by two chains, and
 /// buckets per chain would give a client its allowance twice.
+///
+/// Timed by the tick count, which is asked on every request: a fraction of
+/// what the wall clock costs, and it never jumps - a clock set back would
+/// have held a client's window open, one set forward closed it early.
 /// </remarks>
 public sealed class LambdaRateLimiter(ILimitsService limits)
 {
-    private static readonly TimeSpan Window = TimeSpan.FromSeconds(1);
+    /// <summary>
+    /// The window a client's requests are counted in, in milliseconds.
+    /// </summary>
+    private const long Window = 1000;
 
     /// <summary>
     /// How long a client has to be quiet before its bucket is forgotten.
@@ -32,7 +39,7 @@ public sealed class LambdaRateLimiter(ILimitsService limits)
     /// second to reclaim a handful of small objects costs more than holding
     /// them, and nothing about the cap depends on how soon they go.
     /// </remarks>
-    private static readonly TimeSpan Idle = TimeSpan.FromMinutes(1);
+    private const long Idle = 60_000;
 
     private readonly ConcurrentDictionary<IPAddress, Bucket> _clients = [];
 
@@ -54,15 +61,17 @@ public sealed class LambdaRateLimiter(ILimitsService limits)
     /// </summary>
     public bool Allow(IPAddress client)
     {
-        var now = DateTime.UtcNow;
+        var now = Environment.TickCount64;
 
         Cleanup(now);
 
-        var bucket = _clients.GetOrAdd(client, _ => new Bucket(now));
+        // the time handed in rather than captured: a lambda capturing it was
+        // made, with what it captured, for every request
+        var bucket = _clients.GetOrAdd(client, static (_, started) => new Bucket(started), now);
 
         lock (bucket)
         {
-            if (now - bucket.Started > Window)
+            if (now - bucket.Started >= Window)
             {
                 bucket.Started = now;
                 bucket.Count = 0;
@@ -75,16 +84,16 @@ public sealed class LambdaRateLimiter(ILimitsService limits)
     /// <summary>
     /// Drops the clients that have not been seen for a while, at most once a minute.
     /// </summary>
-    private void Cleanup(DateTime now)
+    private void Cleanup(long now)
     {
         var last = Interlocked.Read(ref _cleaned);
 
-        if (Environment.TickCount64 - last < (long)Idle.TotalMilliseconds)
+        if (now - last < Idle)
         {
             return;
         }
 
-        if (Interlocked.CompareExchange(ref _cleaned, Environment.TickCount64, last) != last)
+        if (Interlocked.CompareExchange(ref _cleaned, now, last) != last)
         {
             return;
         }
@@ -98,9 +107,12 @@ public sealed class LambdaRateLimiter(ILimitsService limits)
         }
     }
 
-    private sealed class Bucket(DateTime started)
+    private sealed class Bucket(long started)
     {
-        public DateTime Started { get; set; } = started;
+        /// <summary>
+        /// The tick count its window started at.
+        /// </summary>
+        public long Started { get; set; } = started;
 
         public int Count { get; set; }
     }

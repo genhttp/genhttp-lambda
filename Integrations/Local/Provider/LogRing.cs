@@ -90,7 +90,7 @@ internal sealed class LogRing
     /// Runs of identical events currently being gathered, by what makes them
     /// identical.
     /// </summary>
-    private Dictionary<string, Run> Runs { get; } = new(StringComparer.Ordinal);
+    private Dictionary<Identity, Run> Runs { get; } = [];
 
     /// <summary>
     /// How many runs may be gathered at once. Past it, folding stops and events
@@ -98,12 +98,6 @@ internal sealed class LogRing
     /// it.
     /// </summary>
     private const int MostRuns = 4096;
-
-    /// <summary>
-    /// What separates the parts of what makes two events the same: a
-    /// character no part has.
-    /// </summary>
-    private const char Separator = (char)0;
 
     private CallerPool Pool { get; } = new();
 
@@ -121,6 +115,25 @@ internal sealed class LogRing
         /// </summary>
         public LogEvent? Latest;
     }
+
+    /// <summary>
+    /// What makes an event the same as another, part by part (see
+    /// <see cref="IdentityOf"/>).
+    /// </summary>
+    /// <remarks>
+    /// The parts themselves rather than a text made of them: every request
+    /// the server answers is asked for its identity, and writing two strings
+    /// to compare it with the last one was most of what logging a request
+    /// allocated. Compared as the text was, ordinally, and a little more
+    /// exactly - nothing has to be told apart by a separator.
+    /// </remarks>
+    /// <param name="Kind">Which kind of event it is, so the parts of a request never match those of a print</param>
+    /// <param name="First">The category of a record, the method of a request, the text of a print</param>
+    /// <param name="Second">The message of a record, the path of a request</param>
+    /// <param name="Third">The type of the error of a record</param>
+    /// <param name="Number">The status of a request, whether a print went to the error stream</param>
+    private readonly record struct Identity(char Kind, LogLevel Level, long? Lambda, string? PublicKey, long? Feature, string? Domain,
+                                            string? Address, string? First, string? Second, string? Third, int Number);
 
     /// <summary>
     /// How long a line of text may be before the rest of it is cut.
@@ -183,7 +196,7 @@ internal sealed class LogRing
 
         var at = kept.At;
 
-        var key = Fold > TimeSpan.Zero ? Identity(kept) : null;
+        var key = Fold > TimeSpan.Zero ? IdentityOf(kept) : null;
 
         var repeats = 1;
 
@@ -191,9 +204,9 @@ internal sealed class LogRing
         {
             Run? open = null;
 
-            if (key != null)
+            if (key is { } identity)
             {
-                if (Runs.TryGetValue(key, out var run))
+                if (Runs.TryGetValue(identity, out var run))
                 {
                     if (at - run.Opened < Fold)
                     {
@@ -218,7 +231,7 @@ internal sealed class LogRing
                 }
                 else if (Runs.Count < MostRuns)
                 {
-                    Runs[key] = open = new Run { Opened = at, Last = at, Held = 0 };
+                    Runs[identity] = open = new Run { Opened = at, Last = at, Held = 0 };
                 }
             }
 
@@ -294,7 +307,7 @@ internal sealed class LogRing
 
         var now = DateTimeOffset.UtcNow;
 
-        List<string>? done = null;
+        List<Identity>? done = null;
 
         foreach (var (key, run) in Runs)
         {
@@ -536,9 +549,20 @@ internal sealed class LogRing
     /// properties and the template of a record are for a log server to search
     /// by.
     /// </summary>
+    /// <remarks>
+    /// A request or a print that names the caller shared already and has
+    /// nothing to cut is kept as it came: there is one for every request, and
+    /// copying it changed nothing.
+    /// </remarks>
     private LogEvent Keep(LogEvent entry)
     {
         var caller = Pool.Share(entry.Caller);
+
+        if (ReferenceEquals(caller, entry.Caller)
+         && entry is LogRequest { Path.Length: <= MaxText } or LogOutput { Text.Length: <= MaxText })
+        {
+            return entry;
+        }
 
         return entry switch
         {
@@ -569,25 +593,21 @@ internal sealed class LogRing
     /// which is what folds a reactor faulting over and over into one entry and
     /// a count.
     /// </remarks>
-    private static string? Identity(LogEvent entry)
+    private static Identity? IdentityOf(LogEvent entry)
     {
-        var what = entry switch
-        {
-            LogRecord record => $"r{Separator}{record.Category}{Separator}{record.Message}{Separator}{record.Error?.Type}",
-            LogRequest request => $"q{Separator}{request.Method}{Separator}{request.Path}{Separator}{request.Status}",
-            LogOutput output => $"o{Separator}{output.StandardError}{Separator}{output.Text}",
-            _ => null
-        };
-
-        if (what == null)
-        {
-            return null;
-        }
-
         var lambda = entry.Lambda;
         var caller = entry.Caller;
 
-        return $"{(int)entry.Level}{Separator}{lambda?.Id}{Separator}{lambda?.PublicKey}{Separator}{lambda?.FeatureId}{Separator}{caller?.Domain}{Separator}{caller?.Address}{Separator}{what}";
+        return entry switch
+        {
+            LogRecord record => new Identity('r', entry.Level, lambda?.Id, lambda?.PublicKey, lambda?.FeatureId, caller?.Domain, caller?.Address,
+                                             record.Category, record.Message, record.Error?.Type, 0),
+            LogRequest request => new Identity('q', entry.Level, lambda?.Id, lambda?.PublicKey, lambda?.FeatureId, caller?.Domain, caller?.Address,
+                                               request.Method, request.Path, null, request.Status),
+            LogOutput output => new Identity('o', entry.Level, lambda?.Id, lambda?.PublicKey, lambda?.FeatureId, caller?.Domain, caller?.Address,
+                                             output.Text, null, null, output.StandardError ? 1 : 0),
+            _ => null
+        };
     }
 
     private static int Weigh(LogEvent? entry) => entry switch

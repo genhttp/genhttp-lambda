@@ -239,6 +239,37 @@ public sealed class LocalLogTests
     }
 
     [TestMethod]
+    public async Task ALineNamingTheCallerKeptIsKeptAsItCame()
+    {
+        var log = Log();
+
+        // as the platform names a visitor: by the same caller every time
+        var visitor = new LogCaller("203.0.113.7", "curl/8");
+
+        var first = Request("/a") with { Caller = visitor };
+        var again = Request("/b") with { Caller = visitor };
+        var printed = Printed("a line") with { Caller = visitor };
+        var lengthy = Request("/" + new string('x', 16_000)) with { Caller = visitor };
+        var copied = Request("/c") with { Caller = visitor with { } };
+
+        foreach (var entry in new LogEvent[] { first, again, printed, lengthy, copied })
+        {
+            log.Write(entry);
+        }
+
+        var page = await log.ReadAsync(new LogQuery(0, LogLevel.Information, 5000));
+
+        Assert.AreSame(first, page.Entries[0].Event, "the first of the caller, who is kept as named");
+        Assert.AreSame(again, page.Entries[1].Event, "a request again, nothing to change");
+        Assert.AreSame(printed, page.Entries[2].Event, "a print, nothing to change");
+        Assert.AreNotSame(lengthy, page.Entries[3].Event, "a line to cut is cut");
+        Assert.IsLessThan(4016, TextOf(page.Entries[3]).Length);
+
+        Assert.AreNotSame(copied, page.Entries[4].Event, "a caller like the one kept is named by the one kept");
+        Assert.AreSame(visitor, page.Entries[4].Event.Caller);
+    }
+
+    [TestMethod]
     public async Task SharingStopsRatherThanGrowingWithoutBound()
     {
         var log = Log(b => b.Lines(10_000));
@@ -403,6 +434,46 @@ public sealed class LocalLogTests
         var page = await log.ReadAsync(new LogQuery(0, LogLevel.Information, 5000));
 
         Assert.HasCount(2, page.Entries, "which of them is doing it is the question");
+    }
+
+    [TestMethod]
+    public async Task WhatIdentifiesAnEventKeepsItApartFromTheOthers()
+    {
+        var log = Log(b => b.Repeats(TimeSpan.FromMinutes(5)));
+
+        var lambda = new LogLambda(7, "shop");
+
+        LogEvent[] distinct =
+        [
+            Request("/probe", 404, "203.0.113.7"),
+            Request("/probe", 200, "203.0.113.7"),
+            Request("/other", 404, "203.0.113.7"),
+            Request("/probe", 404, "203.0.113.7", level: LogLevel.Warning),
+            Request("/probe", 404, "203.0.113.7") with { Method = "POST" },
+            Request("/probe", 404, "203.0.113.7") with { Lambda = lambda },
+            Request("/probe", 404, "203.0.113.7") with { Lambda = lambda with { FeatureId = 3 } },
+            Request("/probe", 404, "203.0.113.7") with { Caller = new LogCaller("203.0.113.7", "curl/8", Domain: "shop.example.com") },
+            Said("Started"),
+            Said("Started", category: "Other"),
+            Said("Started", error: new LogError("TimeoutException", "late", "")),
+            Printed("Started"),
+            Printed("Started", lambda),
+            Printed("Started") with { StandardError = true }
+        ];
+
+        // each of them twice, the second folded into the first
+        foreach (var entry in distinct.Concat(distinct))
+        {
+            log.Write(entry);
+        }
+
+        // and what only measures an event, or describes its caller, does not make it another
+        log.Write(Request("/probe", 404, "203.0.113.7", took: TimeSpan.FromSeconds(3)));
+        log.Write(Request("/probe", 404, "203.0.113.7", country: "CH"));
+
+        var page = await log.ReadAsync(new LogQuery(0, LogLevel.Trace, 5000));
+
+        Assert.HasCount(distinct.Length, page.Entries, "an event that differs in what identifies it is kept on its own, a repeat is not");
     }
 
     [TestMethod]

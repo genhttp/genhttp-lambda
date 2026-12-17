@@ -125,7 +125,7 @@ public sealed class FeaturePreview(IDbContextFactory<LambdaDbContext> databases,
         // prints belongs with the feature
         using (options.CaptureLambdaOutput
                ? LambdaOutput.Enter(new OutputScope(log, options.MaxOutputLines, new LogLambda(lambdaId, publicKey, featureId)))
-               : null)
+               : default)
         {
             return await deployments.PreviewAsync(lambdaId, featureId, stamp, files, settings, cancellation);
         }

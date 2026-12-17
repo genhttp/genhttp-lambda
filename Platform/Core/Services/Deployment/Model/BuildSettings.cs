@@ -22,12 +22,27 @@ namespace GenHTTP.Lambda.Services.Deployment.Model;
 ///
 /// Compared by value, the sets as sets, since a build is kept for the
 /// settings it was made with.
+///
+/// Every request a lambda serves asks whether the build online covers the
+/// settings it was resolved with (<see cref="Covers"/>), so that is answered
+/// without allocating: from the ids in order, as arrays, and at once where
+/// both are the same settings - which they are until something is written,
+/// since serving keeps what it resolved until then. Asking the sets
+/// themselves walked them with enumerators that each allocate a stack, and
+/// took a view of one for every request.
 /// </remarks>
 public sealed class BuildSettings : IEquatable<BuildSettings>
 {
     private readonly SortedSet<string> _granted;
 
     private readonly SortedSet<string> _switchedOff;
+
+    /// <summary>
+    /// The ids of the sets above, in the same order - what comparing reads.
+    /// </summary>
+    private readonly string[] _grantedIds;
+
+    private readonly string[] _switchedOffIds;
 
     #region Initialization
 
@@ -37,6 +52,9 @@ public sealed class BuildSettings : IEquatable<BuildSettings>
     {
         _granted = new SortedSet<string>(granted, StringComparer.Ordinal);
         _switchedOff = new SortedSet<string>(switchedOff, StringComparer.Ordinal);
+
+        _grantedIds = [.. _granted];
+        _switchedOffIds = [.. _switchedOff];
     }
 
     #endregion
@@ -73,7 +91,8 @@ public sealed class BuildSettings : IEquatable<BuildSettings>
     /// Granted more than it was built with, its code does not use it - it
     /// compiled without - so it is not built again for that.
     /// </remarks>
-    public bool Covers(BuildSettings wanted) => _granted.IsSubsetOf(wanted._granted) && _switchedOff.SetEquals(wanted._switchedOff);
+    public bool Covers(BuildSettings wanted)
+        => ReferenceEquals(this, wanted) || (IsSubset(_grantedIds, wanted._grantedIds) && Same(_switchedOffIds, wanted._switchedOffIds));
 
     /// <summary>
     /// The same settings with a capability granted as well - a check of code
@@ -86,7 +105,7 @@ public sealed class BuildSettings : IEquatable<BuildSettings>
     #region Equality
 
     public bool Equals(BuildSettings? other)
-        => other is not null && _granted.SetEquals(other._granted) && _switchedOff.SetEquals(other._switchedOff);
+        => other is not null && (ReferenceEquals(this, other) || (Same(_grantedIds, other._grantedIds) && Same(_switchedOffIds, other._switchedOffIds)));
 
     public override bool Equals(object? obj) => Equals(obj as BuildSettings);
 
@@ -103,14 +122,14 @@ public sealed class BuildSettings : IEquatable<BuildSettings>
     {
         var hash = new HashCode();
 
-        foreach (var id in _granted)
+        foreach (var id in _grantedIds)
         {
             hash.Add(id, StringComparer.Ordinal);
         }
 
         hash.Add('|');
 
-        foreach (var id in _switchedOff)
+        foreach (var id in _switchedOffIds)
         {
             hash.Add(id, StringComparer.Ordinal);
         }
@@ -119,6 +138,38 @@ public sealed class BuildSettings : IEquatable<BuildSettings>
     }
 
     public override string ToString() => $"granted [{string.Join(", ", _granted)}], switched off [{string.Join(", ", _switchedOff)}]";
+
+    #endregion
+
+    #region Helpers
+
+    /// <summary>
+    /// Whether every id of the first, in order, is one of the second, in order.
+    /// </summary>
+    private static bool IsSubset(string[] ids, string[] of)
+    {
+        var at = 0;
+
+        foreach (var id in ids)
+        {
+            // what is smaller than the id cannot be it, and both are in order
+            while (at < of.Length && string.CompareOrdinal(of[at], id) < 0)
+            {
+                at++;
+            }
+
+            if (at == of.Length || !string.Equals(of[at], id, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            at++;
+        }
+
+        return true;
+    }
+
+    private static bool Same(string[] ids, string[] other) => ids.AsSpan().SequenceEqual(other);
 
     #endregion
 

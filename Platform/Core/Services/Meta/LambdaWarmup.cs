@@ -90,7 +90,7 @@ public sealed class LambdaWarmup(ILambdaResolution resolution, IDeploymentServic
                 // are: its startup runs here, and what it prints is its own
                 using (options.CaptureLambdaOutput
                        ? LambdaOutput.Enter(new OutputScope(log, options.MaxOutputLines, new LogLambda(lambda.Id, lambda.PublicKey)))
-                       : null)
+                       : default)
                 {
                     await deployments.ResolveAsync(lambda.Id, lambda.ActiveVersion, lambda.Settings, cancellation);
                 }

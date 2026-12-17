@@ -1,3 +1,5 @@
+using System.Text;
+
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
@@ -41,7 +43,7 @@ public sealed class LambdaRedirectConcern(IHandler content, IDomainRegistry regi
 {
     private const string Prefix = PlatformRoutes.LambdaBase;
 
-    private static readonly byte[] PrefixBytes = System.Text.Encoding.ASCII.GetBytes(Prefix);
+    private static readonly byte[] PrefixBytes = Encoding.ASCII.GetBytes(Prefix);
 
     #region Get-/Setters
 
@@ -76,18 +78,30 @@ public sealed class LambdaRedirectConcern(IHandler content, IDomainRegistry regi
     {
         // asked of every request to the platform, so on the bytes, before
         // anything is made of them
-        if (!request.Header.Path.Bytes.Span.StartsWith(PrefixBytes))
+        var path = request.Header.Path.Bytes;
+
+        if (!path.Span.StartsWith(PrefixBytes))
         {
             return null;
         }
 
-        var rest = request.Header.Path.ToString()[Prefix.Length..];
+        // where lambdas answer below the path, only a domain of a lambda's own
+        // sends a request elsewhere - and where no lambda has one, the key
+        // need not be read to know
+        if (addresses.ByPath && registry.Count == 0)
+        {
+            return null;
+        }
 
-        var cut = rest.IndexOf('/');
+        var rest = path[PrefixBytes.Length..];
 
-        // a key that could never have been one is not a lambda's address, and
-        // finds out at the platform that it is not anything else either
-        if (!LambdaKeys.TryRead(Uri.UnescapeDataString(cut < 0 ? rest : rest[..cut]), out var key))
+        var cut = rest.Span.IndexOf((byte)'/');
+
+        // only the key is made a string - this is asked of every request to a
+        // lambda below a path - and decoded as the router decodes it; a key
+        // that could never have been one is not a lambda's address, and finds
+        // out at the platform that it is not anything else either
+        if (!LambdaKeys.TryRead(new PathSegment(cut < 0 ? rest : rest[..cut]).Decode(), out var key))
         {
             return null;
         }
@@ -97,7 +111,7 @@ public sealed class LambdaRedirectConcern(IHandler content, IDomainRegistry regi
                     : addresses.ByPath ? null
                     : addresses.Of(key).TrimEnd('/');
 
-        return address == null ? null : address + (cut < 0 ? "/" : rest[cut..]) + RequestOrigin.Query(request);
+        return address == null ? null : address + (cut < 0 ? "/" : Encoding.ASCII.GetString(rest.Span[cut..])) + RequestOrigin.Query(request);
     }
 
     /// <summary>

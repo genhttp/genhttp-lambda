@@ -132,7 +132,7 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
         => ActivateAsync(new Slot(lambdaId, null), version, settings, () => Storage.Read(lambdaId, version), cancellation);
 
     public ValueTask<IHandler> ResolveAsync(long lambdaId, int version, BuildSettings settings, CancellationToken cancellation = default)
-        => ResolveAsync(new Slot(lambdaId, null), version, settings, () => Storage.Read(lambdaId, version), cancellation);
+        => ResolveAsync(new Slot(lambdaId, null), version, settings, cancellation);
 
     public ValueTask<CompilationOutcome> PreviewAsync(long lambdaId, long featureId, int preview, IReadOnlyList<VersionFile> files, BuildSettings settings,
                                                       CancellationToken cancellation = default)
@@ -140,7 +140,7 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
     public ValueTask<IHandler> ResolvePreviewAsync(long lambdaId, long featureId, int preview, BuildSettings settings,
                                                    CancellationToken cancellation = default)
-        => ResolveAsync(new Slot(lambdaId, featureId), preview, settings, () => Storage.ReadPreview(lambdaId, featureId), cancellation);
+        => ResolveAsync(new Slot(lambdaId, featureId), preview, settings, cancellation);
 
     /// <summary>
     /// Builds what a slot is to serve and makes it what it serves.
@@ -353,9 +353,7 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
         try
         {
-            var files = slot.FeatureId is { } feature
-                ? Storage.ReadPreview(slot.LambdaId, feature)
-                : Storage.Read(slot.LambdaId, running.Stamp);
+            var files = Stored(slot, running.Stamp);
 
             if (files != null)
             {
@@ -368,15 +366,32 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
         }
     }
 
-    private async ValueTask<IHandler> ResolveAsync(Slot slot, int stamp, BuildSettings settings, Func<IReadOnlyList<VersionFile>?> read,
-                                                   CancellationToken cancellation)
+    /// <summary>
+    /// What a slot serves, built where it is not built yet.
+    /// </summary>
+    /// <remarks>
+    /// Asked on every request a lambda or a preview serves, which nearly
+    /// always finds it serving already - so that is answered first, and
+    /// without anything made for building it: the delegate reading its files
+    /// was made for every request, and used by almost none.
+    /// </remarks>
+    private ValueTask<IHandler> ResolveAsync(Slot slot, int stamp, BuildSettings settings, CancellationToken cancellation)
     {
         // what serves already, as the turn would find it (see IsDeployed)
         if (_deployed.TryGetValue(slot, out var existing) && existing.Stamp == stamp && existing.Settings.Covers(settings))
         {
-            return existing.Handler;
+            return new ValueTask<IHandler>(existing.Handler);
         }
 
+        return BuildToServeAsync(slot, stamp, settings, cancellation);
+    }
+
+    /// <summary>
+    /// Builds what a slot is to serve from what is stored for it, as a
+    /// request found it not built yet.
+    /// </summary>
+    private async ValueTask<IHandler> BuildToServeAsync(Slot slot, int stamp, BuildSettings settings, CancellationToken cancellation)
+    {
         // the same thing failed a moment ago and nothing about it has changed:
         // compiling it again for every visitor would change nothing but the load
         if (_broken.TryGetValue(slot, out var breakage) && breakage.Matches(stamp, settings))
@@ -384,7 +399,7 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
             throw new InvalidOperationException(breakage.Message);
         }
 
-        var outcome = await ActivateAsync(slot, stamp, settings, read, cancellation);
+        var outcome = await ActivateAsync(slot, stamp, settings, () => Stored(slot, stamp), cancellation);
 
         if (!outcome.Success)
         {
@@ -399,6 +414,13 @@ public sealed class DeploymentService : IDeploymentService, IDisposable
 
         return _deployed[slot].Handler;
     }
+
+    /// <summary>
+    /// The files stored for a slot: those of the version, or the preview of
+    /// the feature.
+    /// </summary>
+    private IReadOnlyList<VersionFile>? Stored(Slot slot, int stamp)
+        => slot.FeatureId is { } feature ? Storage.ReadPreview(slot.LambdaId, feature) : Storage.Read(slot.LambdaId, stamp);
 
     /// <summary>
     /// Whether the slot serves this build already, compiled with settings

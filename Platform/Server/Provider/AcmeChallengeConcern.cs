@@ -1,3 +1,5 @@
+using System.Text;
+
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
@@ -23,7 +25,15 @@ namespace GenHTTP.Lambda.Server;
 /// </remarks>
 public sealed class AcmeChallengeConcern(IHandler content, string root) : IConcern
 {
-    private const string Prefix = "/.well-known/acme-challenge/";
+    /// <summary>
+    /// The path below which the challenges are asked for, as it arrives.
+    /// </summary>
+    /// <remarks>
+    /// Compared as bytes: this is in front of every request the server
+    /// serves, and making a string of every path to compare it allocated for
+    /// all of them.
+    /// </remarks>
+    private static ReadOnlySpan<byte> Prefix => "/.well-known/acme-challenge/"u8;
 
     /// <summary>
     /// Tokens are base64url and far shorter than this in practice.
@@ -49,14 +59,15 @@ public sealed class AcmeChallengeConcern(IHandler content, string root) : IConce
             return await content.HandleAsync(request);
         }
 
-        var path = request.Header.Path.ToString();
+        var path = request.Header.Path.Bytes;
 
-        if (!path.StartsWith(Prefix, StringComparison.Ordinal))
+        if (!path.Span.StartsWith(Prefix))
         {
             return await content.HandleAsync(request);
         }
 
-        var token = path[Prefix.Length..];
+        // as GenHTTP makes a string of a path
+        var token = Encoding.ASCII.GetString(path.Span[Prefix.Length..]);
 
         var file = IsToken(token) ? Path.Combine(_challenges, token) : null;
 

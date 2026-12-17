@@ -1,4 +1,5 @@
 using GenHTTP.Lambda.Api;
+using GenHTTP.Lambda.Api.Logging;
 using GenHTTP.Lambda.Services.Deployment.Model;
 
 namespace GenHTTP.Lambda.Services.Meta.Model;
@@ -22,4 +23,16 @@ namespace GenHTTP.Lambda.Services.Meta.Model;
 /// switching them on counts from the next one, and switching them off stops at once.
 /// </param>
 public sealed record ResolvedLambda(long Id, string PublicKey, LambdaTier Tier, int ActiveVersion, DateTime DeployedAt,
-                                    BuildSettings Settings, ResolvedFeature? Feature = null, DateTime? AnalyticsSince = null);
+                                    BuildSettings Settings, ResolvedFeature? Feature = null, DateTime? AnalyticsSince = null)
+{
+
+    /// <summary>
+    /// The lambda - or the preview of its feature - as the log names it.
+    /// </summary>
+    /// <remarks>
+    /// Made once with what it names: every request names it in its line, and
+    /// in everything the lambda prints while it answers.
+    /// </remarks>
+    public LogLambda Log { get; } = new(Id, PublicKey, Feature?.Id);
+
+}

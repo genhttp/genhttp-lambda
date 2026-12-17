@@ -1,6 +1,6 @@
 # Addresses, tiers and connectivity
 
-Read whole before changing where or how a lambda answers (addressing, domains, `www.`, unknown hosts, certificates, `ILambdaAddresses`), its tier and limits (`LambdaTier`, `TierPolicies`, `ILimitsService`, the panel's Limits), or whether it may connect (the capability `connectivity`, `ConnectivityGuard`, `request_capability`). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+Read whole before changing where or how a lambda answers (addressing, domains, `www.`, unknown hosts, certificates, `ILambdaAddresses`, what every request to a lambda goes through), its tier and limits (`LambdaTier`, `TierPolicies`, `ILimitsService`, the panel's Limits), or whether it may connect (the capability `connectivity`, `ConnectivityGuard`, `request_capability`). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
 
 ## Where the lambdas answer
 
@@ -47,6 +47,14 @@ edition answers **by path** (`{public address}/lambda/{key}/`,
   (`HostingPages`) are rendered by the server - no script of the site at the
   hosting domain - with their words in `pages.json`.
 - **Addresses come from `ILambdaAddresses`**, never assembled from strings.
+- **What every request to a lambda goes through is measured, not guessed**
+  (the concerns in front of it, the log line, the visit): allocations and
+  time per request, before and after, as a benchmark of the chain. Headers
+  are read by a static `ByteString` key, never a string; a value a visitor
+  sends with every request (agent, hints, host) is made once
+  (`HeaderStrings`); the clock is read once, for the visit (`LambdaVisit.At`);
+  a visitor is named by the same caller (`LogCallers`), which the default log
+  finds by reference and keeps the line of as it came.
 
 ## Tiers
 

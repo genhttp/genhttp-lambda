@@ -252,7 +252,7 @@ public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> database
 
         using (options.CaptureLambdaOutput
                ? LambdaOutput.Enter(new OutputScope(log, options.MaxOutputLines, new LogLambda(id, publicKey)))
-               : null)
+               : default)
         {
             outcome = await deployments.ActivateAsync(id, target, settings, cancellation);
         }

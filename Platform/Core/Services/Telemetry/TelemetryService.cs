@@ -89,12 +89,9 @@ public sealed class TelemetryService : ITelemetryService
 
     public void Upgraded() => Interlocked.Increment(ref _upgrades);
 
-    public IDisposable Track()
-    {
-        Interlocked.Increment(ref _inFlight);
+    public void Began() => Interlocked.Increment(ref _inFlight);
 
-        return new Tracker(this);
-    }
+    public void Ended() => Interlocked.Decrement(ref _inFlight);
 
     public TelemetrySample Sample()
     {
@@ -170,19 +167,6 @@ public sealed class TelemetryService : ITelemetryService
         lock (_lock)
         {
             return [.. _samples.Where(s => s.Taken >= since)];
-        }
-    }
-
-    private sealed class Tracker(TelemetryService owner) : IDisposable
-    {
-        private int _done;
-
-        public void Dispose()
-        {
-            if (Interlocked.Exchange(ref _done, 1) == 0)
-            {
-                Interlocked.Decrement(ref owner._inFlight);
-            }
         }
     }
 
