@@ -98,7 +98,7 @@ public sealed class LambdaBlocking(IDbContextFactory<LambdaDbContext> databases,
         deployments.EvictAll(lambda.Id);
 
         // what it had online is not served anymore, built or not
-        await problems.SettleAsync(lambda.Id, ProblemResolution.Blocked);
+        await problems.SettleLambdaAsync(lambda.Id, ProblemResolution.Blocked);
 
         logger.LogInformation("Blocked lambda {Lambda} #{LambdaId}", lambda.PublicKey, lambda.Id);
 

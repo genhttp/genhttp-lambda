@@ -34,8 +34,32 @@ const RESOLUTIONS: Record<string, string> = {
 
 export const resolutionLabel = (resolution?: string | null) => (resolution ? RESOLUTIONS[resolution] ?? resolution : 'Resolved');
 
+/** Where a problem stands, in a word or two: a resolved one by what ended it. */
+export function stateLabel(problem: AdminProblem) {
+  switch (problem.state) {
+    case 'open':
+      return 'Open';
+    case 'dismissed':
+      return 'Dismissed';
+    default:
+      return resolutionLabel(problem.trail.resolution);
+  }
+}
+
+/** The note the operator left as they decided, where there is one. */
+export function noteOf(problem: AdminProblem) {
+  switch (problem.state) {
+    case 'dismissed':
+      return problem.trail.dismissedNote ?? null;
+    case 'resolved':
+      return problem.trail.resolvedNote ?? null;
+    default:
+      return null;
+  }
+}
+
 /** Where a problem stands, as a chip. */
-export function StateChip({ state }: { state: ProblemState }) {
+export function StateChip({ state }: Readonly<{ state: ProblemState }>) {
   const { tone, label } = {
     open: { tone: 'bg-red-500/10 text-red-600 dark:text-red-400', label: 'Open' },
     dismissed: { tone: 'bg-slate-500/10 text-slate-600 dark:text-slate-400', label: 'Dismissed' },
@@ -46,7 +70,7 @@ export function StateChip({ state }: { state: ProblemState }) {
 }
 
 /** What a problem is about, as a quiet chip beside its state. */
-export function KindChip({ kind }: { kind: ProblemKind }) {
+export function KindChip({ kind }: Readonly<{ kind: ProblemKind }>) {
   return (
     <span className="inline-flex items-center rounded-full border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 dark:border-ink-700 dark:text-slate-400">
       {kindLabel(kind)}
@@ -55,7 +79,7 @@ export function KindChip({ kind }: { kind: ProblemKind }) {
 }
 
 /** How often and how widely a problem was seen, in a line. */
-export function Seen({ problem }: { problem: AdminProblem }) {
+export function Seen({ problem }: Readonly<{ problem: AdminProblem }>) {
   const servers = problem.trail.nodes.length;
 
   return (
@@ -72,14 +96,14 @@ export type Deciding = { problem: AdminProblem; dismiss: boolean } | null;
  * Asks before a problem is dismissed or resolved, says what either means and
  * takes a note for whoever looks at it next - the operator's alone.
  */
-export function ProblemDialog({ token, deciding, onClose, onDecided, deny, failed }: {
+export function ProblemDialog({ token, deciding, onClose, onDecided, deny, failed }: Readonly<{
   token: string;
   deciding: Deciding;
   onClose: () => void;
   onDecided: (problem: AdminProblem, dismissed: boolean) => void;
   deny: () => void;
   failed: (message: string) => void;
-}) {
+}>) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -160,7 +184,7 @@ export function ProblemDialog({ token, deciding, onClose, onDecided, deny, faile
 }
 
 /** The buttons that decide about a problem, as far as its state leaves any. */
-export function Decisions({ problem, onDecide, className }: { problem: AdminProblem; onDecide: (deciding: Deciding) => void; className: string }): ReactNode {
+export function Decisions({ problem, onDecide, className }: Readonly<{ problem: AdminProblem; onDecide: (deciding: Deciding) => void; className: string }>): ReactNode {
   if (problem.state === 'resolved') {
     return null;
   }

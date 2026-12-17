@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { ApiError, api, refusedToken, type AdminProblemPage, type ProblemKind, type ProblemState } from '@genhttp-lambda/kit/api';
+import { ApiError, api, refusedToken, type AdminProblem, type AdminProblemPage, type ProblemKind, type ProblemState } from '@genhttp-lambda/kit/api';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Ago, Empty, Pills, Section } from '@genhttp-lambda/kit/ui/ui';
 import { lambdaPage, type Access } from './context';
 import { AllClear, Reading, Select, actionButton } from './parts';
-import { Decisions, KINDS, KindChip, ProblemDialog, Seen, StateChip, resolutionLabel, type Deciding } from './problems';
+import { Decisions, KINDS, KindChip, ProblemDialog, Seen, StateChip, noteOf, resolutionLabel, type Deciding } from './problems';
 
 type Shown = ProblemState | 'all';
 
@@ -21,7 +21,7 @@ type Shown = ProblemState | 'all';
  * again; a row opens the problem with all that was seen of it. Narrowed by
  * kind, and to one lambda by `?lambda=`, which a lambda's page links to.
  */
-export function ProblemsSection({ access }: { access: Access }) {
+export function ProblemsSection({ access }: Readonly<{ access: Access }>) {
   const { token, deny, changed } = access;
 
   const toast = useToast();
@@ -91,6 +91,22 @@ export function ProblemsSection({ access }: { access: Access }) {
 
   const problems = listing?.problems ?? [];
 
+  let shown: ReactNode;
+
+  if (listing === null) {
+    shown = <Reading what="problems" failure={failure} />;
+  } else if (problems.length > 0) {
+    shown = (
+      <ul className="surface divide-y divide-grey-300 dark:divide-ink-800">
+        {problems.map((problem) => <ProblemRow key={problem.id} problem={problem} withState={state !== 'open'} onDecide={setDeciding} />)}
+      </ul>
+    );
+  } else if (state === 'open' && kind === '' && lambda === '') {
+    shown = <AllClear>No open problems. Builds, demos, background jobs, the usage report and secrets are all working.</AllClear>;
+  } else {
+    shown = <Empty>{NOTHING[state]}</Empty>;
+  }
+
   return (
     <Section
       title="Problems"
@@ -125,58 +141,7 @@ export function ProblemsSection({ access }: { access: Access }) {
         </p>
       )}
 
-      {listing === null ? (
-        <Reading what="problems" failure={failure} />
-      ) : problems.length === 0 ? (
-        state === 'open' && kind === '' && lambda === '' ? (
-          <AllClear>No open problems. Builds, demos, background jobs, the usage report and secrets are all working.</AllClear>
-        ) : (
-          <Empty>{state === 'open' ? 'No open problems match.' : state === 'dismissed' ? 'Nothing dismissed matches.' : 'No problems match.'}</Empty>
-        )
-      ) : (
-        <ul className="surface divide-y divide-grey-300 dark:divide-ink-800">
-          {problems.map((problem) => (
-            <li key={problem.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
-              <div className="min-w-0 flex-1 basis-72">
-                <p className="flex flex-wrap items-center gap-1.5">
-                  {state !== 'open' && <StateChip state={problem.state} />}
-                  <KindChip kind={problem.kind} />
-                  {problem.lambda && (
-                    problem.lambda.deleted ? (
-                      <span className="font-mono text-[13px] text-slate-500" title="This lambda was deleted">{problem.lambda.publicKey}</span>
-                    ) : (
-                      <Link to={lambdaPage(problem.lambda.publicKey)} className="font-mono text-[13px] text-accent-600 hover:underline dark:text-accent-400">
-                        {problem.lambda.publicKey}
-                      </Link>
-                    )
-                  )}
-                </p>
-
-                {/* the whole of it, and all that was said, is on its page */}
-                <Link to={`/admin/problems/${problem.id}`} title={problem.summary} className="mt-1 line-clamp-2 break-words text-sm text-ink-900 hover:underline dark:text-slate-100">
-                  {problem.summary}
-                </Link>
-
-                <p className="mt-1 text-[12px] text-slate-500">
-                  <Seen problem={problem} />, last <Ago at={problem.lastSeen} />
-                  {problem.state === 'dismissed' && problem.trail.dismissed && <> · dismissed <Ago at={problem.trail.dismissed} /></>}
-                  {problem.state === 'resolved' && <> · {resolutionLabel(problem.trail.resolution).toLowerCase()} {problem.trail.resolved && <Ago at={problem.trail.resolved} />}</>}
-                </p>
-
-                {(problem.state === 'dismissed' ? problem.trail.dismissedNote : problem.state === 'resolved' ? problem.trail.resolvedNote : null) && (
-                  <p className="mt-0.5 break-words text-[12px] text-slate-500">
-                    Note: “{problem.state === 'dismissed' ? problem.trail.dismissedNote : problem.trail.resolvedNote}”
-                  </p>
-                )}
-              </div>
-
-              <div className="flex shrink-0 gap-1.5">
-                <Decisions problem={problem} onDecide={setDeciding} className={actionButton} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {shown}
 
       {listing !== null && listing.pages > 1 && (
         <div className="mt-4 flex items-center justify-between text-sm">
@@ -206,5 +171,57 @@ export function ProblemsSection({ access }: { access: Access }) {
         failed={(message) => toast(message, 'error')}
       />
     </Section>
+  );
+}
+
+/** What the list says where nothing matches, by the state it shows. */
+const NOTHING: Record<Shown, string> = {
+  open: 'No open problems match.',
+  dismissed: 'Nothing dismissed matches.',
+  resolved: 'No problems match.',
+  all: 'No problems match.',
+};
+
+/**
+ * One problem in the list: what it is about and of which lambda, what it
+ * says, how often and how widely it was seen, what became of it, and the
+ * answers its state leaves.
+ */
+function ProblemRow({ problem, withState, onDecide }: Readonly<{ problem: AdminProblem; withState: boolean; onDecide: (deciding: Deciding) => void }>) {
+  const { lambda } = problem;
+  const note = noteOf(problem);
+
+  return (
+    <li className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
+      <div className="min-w-0 flex-1 basis-72">
+        <p className="flex flex-wrap items-center gap-1.5">
+          {withState && <StateChip state={problem.state} />}
+          <KindChip kind={problem.kind} />
+          {lambda?.deleted && <span className="font-mono text-[13px] text-slate-500" title="This lambda was deleted">{lambda.publicKey}</span>}
+          {lambda && !lambda.deleted && (
+            <Link to={lambdaPage(lambda.publicKey)} className="font-mono text-[13px] text-accent-600 hover:underline dark:text-accent-400">
+              {lambda.publicKey}
+            </Link>
+          )}
+        </p>
+
+        {/* the whole of it, and all that was said, is on its page */}
+        <Link to={`/admin/problems/${problem.id}`} title={problem.summary} className="mt-1 line-clamp-2 break-words text-sm text-ink-900 hover:underline dark:text-slate-100">
+          {problem.summary}
+        </Link>
+
+        <p className="mt-1 text-[12px] text-slate-500">
+          <Seen problem={problem} />, last <Ago at={problem.lastSeen} />
+          {problem.state === 'dismissed' && problem.trail.dismissed && <> · dismissed <Ago at={problem.trail.dismissed} /></>}
+          {problem.state === 'resolved' && <> · {resolutionLabel(problem.trail.resolution).toLowerCase()} {problem.trail.resolved && <Ago at={problem.trail.resolved} />}</>}
+        </p>
+
+        {note && <p className="mt-0.5 break-words text-[12px] text-slate-500">Note: “{note}”</p>}
+      </div>
+
+      <div className="flex shrink-0 gap-1.5">
+        <Decisions problem={problem} onDecide={onDecide} className={actionButton} />
+      </div>
+    </li>
   );
 }

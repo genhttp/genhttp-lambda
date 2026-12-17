@@ -236,53 +236,58 @@ export function Admin({ theme }: { theme: Theme }) {
         />
 
         <main className="flex min-w-0 flex-1 flex-col">
-          {section === 'problems' && detail ? (
-            <ProblemDetail key={detail} access={access} id={Number(detail)} />
-          ) : section === 'problems' ? (
-            <ProblemsSection access={access} />
-          ) : section === 'lambdas' && detail ? (
-            <LambdaDetail key={detail} access={access} publicKey={decodeURIComponent(detail)} />
-          ) : section === 'lambdas' ? (
-            <LambdasSection access={access} />
-          ) : section === 'statistics' ? (
-            <StatisticsSection access={access} />
-          ) : section === 'requests' ? (
-            <RequestsSection access={access} />
-          ) : section === 'capabilities' ? (
-            <CapabilitiesSection access={access} />
-          ) : section === 'blocks' ? (
-            <BlocksSection access={access} />
-          ) : section === 'server' ? (
-            <ServerSection access={access} />
-          ) : section === 'storage' ? (
-            <StorageSection access={access} />
-          ) : section === 'log' ? (
-            <LogSection access={access} />
-          ) : section === 'agent' ? (
-            <AgentSection access={access} />
-          ) : section === 'settings' ? (
-            <SettingsSection access={access} />
-          ) : section === 'limits' ? (
-            <LimitsSection access={access} />
-          ) : section === 'branding' ? (
-            <BrandingSection access={access} />
-          ) : section === 'shared' ? (
-            <SharedFilesSection access={access} />
-          ) : section === 'integrations' ? (
-            <IntegrationsSection access={access} />
-          ) : section === 'usage' ? (
-            <UsageReportSection access={access} />
-          ) : section === 'quiet' ? (
-            <QuietHoursSection access={access} />
-          ) : section === 'guide' ? (
-            <GuideSection access={access} />
-          ) : (
-            <DashboardSection access={access} />
-          )}
+          {view(section, detail, access)}
         </main>
       </div>
     </div>
   );
+}
+
+/**
+ * The section the address names, or the page of one lambda or problem where
+ * it names one too.
+ */
+function view(section: SectionId, detail: string | undefined, access: Access): ReactNode {
+  switch (section) {
+    case 'problems':
+      return detail ? <ProblemDetail key={detail} access={access} id={Number(detail)} /> : <ProblemsSection access={access} />;
+    case 'lambdas':
+      return detail ? <LambdaDetail key={detail} access={access} publicKey={decodeURIComponent(detail)} /> : <LambdasSection access={access} />;
+    case 'statistics':
+      return <StatisticsSection access={access} />;
+    case 'requests':
+      return <RequestsSection access={access} />;
+    case 'capabilities':
+      return <CapabilitiesSection access={access} />;
+    case 'blocks':
+      return <BlocksSection access={access} />;
+    case 'server':
+      return <ServerSection access={access} />;
+    case 'storage':
+      return <StorageSection access={access} />;
+    case 'log':
+      return <LogSection access={access} />;
+    case 'agent':
+      return <AgentSection access={access} />;
+    case 'settings':
+      return <SettingsSection access={access} />;
+    case 'limits':
+      return <LimitsSection access={access} />;
+    case 'branding':
+      return <BrandingSection access={access} />;
+    case 'shared':
+      return <SharedFilesSection access={access} />;
+    case 'integrations':
+      return <IntegrationsSection access={access} />;
+    case 'usage':
+      return <UsageReportSection access={access} />;
+    case 'quiet':
+      return <QuietHoursSection access={access} />;
+    case 'guide':
+      return <GuideSection access={access} />;
+    default:
+      return <DashboardSection access={access} />;
+  }
 }
 
 /**
@@ -321,13 +326,14 @@ function mark(id: SectionId, overview: AdminOverview | null): Pick<NavEntry, 'ma
   }
 }
 
-function Count({ tone, title, children }: { tone?: 'problem' | 'wanted'; title: string; children: ReactNode }) {
-  const colour = tone === 'problem'
-    ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-    : tone === 'wanted' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : 'text-slate-400';
+const COUNTS = {
+  problem: 'bg-red-500/15 text-red-600 dark:text-red-400',
+  wanted: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+};
 
+function Count({ tone, title, children }: Readonly<{ tone?: keyof typeof COUNTS; title: string; children: ReactNode }>) {
   return (
-    <span title={title} className={`rounded-full px-1.5 text-[11px] font-medium tabular-nums ${colour}`}>
+    <span title={title} className={`rounded-full px-1.5 text-[11px] font-medium tabular-nums ${tone ? COUNTS[tone] : 'text-slate-400'}`}>
       {children}
     </span>
   );

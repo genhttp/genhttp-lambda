@@ -7,7 +7,7 @@ import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Ago } from '@genhttp-lambda/kit/ui/ui';
 import { lambdaPage, type Access } from './context';
 import { Action, Actions, Card, Fact, Facts, Reading, actionButton, count } from './parts';
-import { Decisions, ProblemDialog, Seen, StateChip, kindLabel, resolutionLabel, type Deciding } from './problems';
+import { Decisions, ProblemDialog, Seen, StateChip, kindLabel, stateLabel, type Deciding } from './problems';
 
 /**
  * One problem, with all that was seen of it: what it is about, what was said
@@ -15,7 +15,7 @@ import { Decisions, ProblemDialog, Seen, StateChip, kindLabel, resolutionLabel, 
  * often it was seen, in one column; what became of it and the two answers in
  * another, apart, as a lambda's page has them.
  */
-export function ProblemDetail({ access, id }: { access: Access; id: number }) {
+export function ProblemDetail({ access, id }: Readonly<{ access: Access; id: number }>) {
   const { token, deny, changed } = access;
 
   const toast = useToast();
@@ -104,7 +104,7 @@ export function ProblemDetail({ access, id }: { access: Access; id: number }) {
               {details.message && <p className="mt-0.5 whitespace-pre-line break-words font-mono text-[13px]">{details.message}</p>}
               {details.diagnostics.length > 0 && (
                 <ul className="mt-1 divide-y divide-grey-300 dark:divide-ink-800">
-                  {details.diagnostics.map((diagnostic, i) => <Diagnostic key={i} diagnostic={diagnostic} />)}
+                  {details.diagnostics.map((diagnostic) => <Diagnostic key={diagnosticKey(diagnostic)} diagnostic={diagnostic} />)}
                 </ul>
               )}
               {details.omitted > 0 && <p className="mt-2 text-xs text-slate-500">And {count(details.omitted)} more not kept.</p>}
@@ -114,15 +114,7 @@ export function ProblemDetail({ access, id }: { access: Access; id: number }) {
 
         <div className="space-y-6">
           <Actions hint="Seen by operators only; the owner is not told.">
-            <Action
-              label="State"
-              state={problem.state === 'open' ? 'Open' : problem.state === 'dismissed' ? 'Dismissed' : resolutionLabel(trail.resolution)}
-              note={problem.state === 'resolved'
-                ? <>Resolved {trail.resolved && <Ago at={trail.resolved} />}. Kept as it was; should it happen again, a new problem opens. Removed 30 days after it was resolved.</>
-                : problem.state === 'dismissed'
-                  ? <>Dismissed {trail.dismissed && <Ago at={trail.dismissed} />}. Quiet while it recurs; resolves itself once its cause is gone.</>
-                  : 'Counted on the dashboard until it is dismissed, resolved, or its cause is gone.'}
-            >
+            <Action label="State" state={stateLabel(problem)} note={<StateNote problem={problem} />}>
               <Decisions problem={problem} onDecide={setDeciding} className={actionButton} />
             </Action>
             {trail.dismissedNote && <Action label="Note when dismissed" state={<span className="whitespace-normal break-words">“{trail.dismissedNote}”</span>} />}
@@ -148,10 +140,43 @@ export function ProblemDetail({ access, id }: { access: Access; id: number }) {
   );
 }
 
+/** What becomes of a problem in the state it is in, and since when. */
+function StateNote({ problem }: Readonly<{ problem: AdminProblem }>) {
+  const { trail } = problem;
+
+  switch (problem.state) {
+    case 'resolved':
+      return <>Resolved {trail.resolved && <Ago at={trail.resolved} />}. Kept as it was; should it happen again, a new problem opens. Removed 30 days after it was resolved.</>;
+    case 'dismissed':
+      return <>Dismissed {trail.dismissed && <Ago at={trail.dismissed} />}. Quiet while it recurs; resolves itself once its cause is gone.</>;
+    default:
+      return <>Counted on the dashboard until it is dismissed, resolved, or its cause is gone.</>;
+  }
+}
+
+/** Where in the code a build said something: the file, its line and column as far as known. */
+function whereOf(diagnostic: ProblemDiagnostic) {
+  if (!diagnostic.file) {
+    return null;
+  }
+
+  if (diagnostic.line <= 0) {
+    return diagnostic.file;
+  }
+
+  return diagnostic.column > 0 ? `${diagnostic.file}:${diagnostic.line}:${diagnostic.column}` : `${diagnostic.file}:${diagnostic.line}`;
+}
+
+/**
+ * A diagnostic by what it says and where: the compiler says the same thing at
+ * the same place once, and the list is never reordered while it is shown.
+ */
+const diagnosticKey = (diagnostic: ProblemDiagnostic) => `${diagnostic.id}|${whereOf(diagnostic) ?? ''}|${diagnostic.message}`;
+
 /** One thing a build said: how bad, its id and where, then the message. */
-function Diagnostic({ diagnostic }: { diagnostic: ProblemDiagnostic }) {
+function Diagnostic({ diagnostic }: Readonly<{ diagnostic: ProblemDiagnostic }>) {
   const error = diagnostic.severity.toLowerCase() === 'error';
-  const where = diagnostic.file ? `${diagnostic.file}${diagnostic.line > 0 ? `:${diagnostic.line}${diagnostic.column > 0 ? `:${diagnostic.column}` : ''}` : ''}` : null;
+  const where = whereOf(diagnostic);
 
   return (
     <li className="py-2 text-[13px]">

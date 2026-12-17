@@ -313,7 +313,7 @@ public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> database
         await history.PruneActivationsAsync(database, lambda.Id);
 
         // what failed to build of the version it had online is over
-        await problems.SettleAsync(lambda.Id, ProblemResolution.Deployed, target);
+        await problems.SettleLambdaAsync(lambda.Id, ProblemResolution.Deployed, target);
 
         await journal.RecordAsync(author, new AgentEffect(AgentEffectKind.Deployed, lambda.Id, target), CancellationToken.None);
 
@@ -347,7 +347,7 @@ public sealed class LambdaVersioning(IDbContextFactory<LambdaDbContext> database
 
             deployments.Evict(lambda.Id);
 
-            await problems.SettleAsync(lambda.Id, ProblemResolution.Offline);
+            await problems.SettleLambdaAsync(lambda.Id, ProblemResolution.Offline);
 
             logger.LogInformation("Undeployed lambda {Lambda} #{LambdaId}", lambda.PublicKey, lambda.Id);
         }

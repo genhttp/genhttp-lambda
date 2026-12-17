@@ -248,7 +248,7 @@ public sealed class ProblemRecords(IDbContextFactory<LambdaDbContext> databases,
     /// has none.
     /// </summary>
     /// <param name="online">The version it has online now, whose problem goes on where there is one</param>
-    public async ValueTask SettleAsync(long lambdaId, ProblemResolution resolution, int? online, CancellationToken cancellation)
+    public async ValueTask SettleLambdaAsync(long lambdaId, ProblemResolution resolution, int? online, CancellationToken cancellation)
     {
         var ids = await ActiveAsync(lambdaId, ProblemKind.LambdaBuild, cancellation);
 
@@ -274,7 +274,7 @@ public sealed class ProblemRecords(IDbContextFactory<LambdaDbContext> databases,
     /// </summary>
     public async ValueTask DetachAsync(long lambdaId, CancellationToken cancellation)
     {
-        await SettleAsync(lambdaId, ProblemResolution.Deleted, null, cancellation);
+        await SettleLambdaAsync(lambdaId, ProblemResolution.Deleted, null, cancellation);
 
         await using var database = await databases.CreateDbContextAsync(cancellation);
 

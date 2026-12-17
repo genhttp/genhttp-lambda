@@ -168,14 +168,14 @@ public sealed class ProblemService(IDbContextFactory<LambdaDbContext> databases,
 
     #region The platform's
 
-    public async ValueTask SettleAsync(long lambdaId, ProblemResolution resolution, int? online = null, CancellationToken cancellation = default)
+    public async ValueTask SettleLambdaAsync(long lambdaId, ProblemResolution resolution, int? online = null, CancellationToken cancellation = default)
     {
         try
         {
             // what was noticed of the version before is written first, so that it is settled too
             await FlushAsync(cancellation);
 
-            await records.SettleAsync(lambdaId, resolution, online, cancellation);
+            await records.SettleLambdaAsync(lambdaId, resolution, online, cancellation);
         }
         catch (Exception e) when (!cancellation.IsCancellationRequested)
         {

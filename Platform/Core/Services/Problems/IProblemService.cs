@@ -68,7 +68,7 @@ public interface IProblemService
     /// fails to settle is found by the next reconciliation.
     /// </remarks>
     /// <param name="online">The version it has online now, where it has one</param>
-    ValueTask SettleAsync(long lambdaId, ProblemResolution resolution, int? online = null, CancellationToken cancellation = default);
+    ValueTask SettleLambdaAsync(long lambdaId, ProblemResolution resolution, int? online = null, CancellationToken cancellation = default);
 
     /// <summary>
     /// Resolves the problems of a deleted lambda and lets go of every one it

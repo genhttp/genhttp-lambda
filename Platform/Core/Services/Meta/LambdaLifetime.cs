@@ -167,7 +167,7 @@ public sealed class LambdaLifetime(IDbContextFactory<LambdaDbContext> databases,
 
             foreach (var lambda in running.Where(l => l.ActiveVersion == null))
             {
-                await problems.SettleAsync(lambda.Id, ProblemResolution.Offline, cancellation: CancellationToken.None);
+                await problems.SettleLambdaAsync(lambda.Id, ProblemResolution.Offline, cancellation: CancellationToken.None);
             }
         }
 
