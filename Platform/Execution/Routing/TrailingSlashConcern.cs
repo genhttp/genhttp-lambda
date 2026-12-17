@@ -38,7 +38,12 @@ public sealed class TrailingSlashConcern(IHandler content, IDomainRegistry regis
     {
         var target = request.Header.Target;
 
-        var key = target.Current is { } segment && LambdaKeys.TryRead(segment.Decode(), out var read) ? read : null;
+        var missing = target.Current != null && target.IsLast && !target.HasTrailingSlash;
+
+        // read only where it can matter - a lambda with a domain to send it
+        // to, a slash to add after it - and not for every request otherwise:
+        // the router reads it again to find the lambda
+        var key = (missing || registry.Count > 0) && target.Current is { } segment && LambdaKeys.TryRead(segment.Decode(), out var read) ? read : null;
 
         if (key != null && registry.DomainOf(key) is { } domain)
         {
@@ -49,7 +54,7 @@ public sealed class TrailingSlashConcern(IHandler content, IDomainRegistry regis
             return new(Moved(request, $"https://{domain}{rest}{RequestOrigin.Query(request)}"));
         }
 
-        if (target.Current != null && target.IsLast && !target.HasTrailingSlash)
+        if (missing)
         {
             // from the key the router read, where it is one, so a path
             // spelled with empty segments is sent to one without them

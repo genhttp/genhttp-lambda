@@ -85,6 +85,14 @@ public sealed class LambdaRedirectConcern(IHandler content, IDomainRegistry regi
             return null;
         }
 
+        // where lambdas answer below the path, only a domain of a lambda's own
+        // sends a request elsewhere - and where no lambda has one, the key
+        // need not be read to know
+        if (addresses.ByPath && registry.Count == 0)
+        {
+            return null;
+        }
+
         var rest = path[PrefixBytes.Length..];
 
         var cut = rest.Span.IndexOf((byte)'/');
