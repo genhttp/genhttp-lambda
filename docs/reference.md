@@ -2360,11 +2360,15 @@ its own (`IDatabaseVault`, `ISecretVault`, `IDomainRegistry`, `ILogService`,
   the resulting handler. Compiled once, then cached - one handler for what a
   lambda has online, and one for the preview of each of its features - on
   the first request, or as the server starts for the tiers kept warm
-  (`LambdaWarmup` in `Services/Meta`, see [Tiers](#tiers)). One lambda
-  of a platform is built at a time, and one snippet of the process is compiled
-  at a time, whichever platform it belongs to (`CompilationGate`) - compiled,
-  that is: what a lambda does as it starts is its own code, and outside of that
-  turn. What nobody asked for yet - the demos, the lambdas kept warm - is built
+  (`LambdaWarmup` in `Services/Meta`, see [Tiers](#tiers)). Each slot (a
+  lambda or a feature preview) builds one at a time on a lock of its own, so
+  one lambda starting slowly or hanging never blocks any other, and one
+  snippet of the process is compiled at a time, whichever platform it belongs
+  to (`CompilationGate`) - compiled, that is: what a lambda does as it starts
+  is its own code, outside of that turn, and bounded by `ExecutionTimeout`
+  (both its startup and `PrepareAsync`, whether synchronous or asynchronous).
+  Stopping, blocking or deleting a lambda cancels any in-flight build for its
+  slot immediately. What nobody asked for yet - the demos, the lambdas kept warm - is built
   one after another in the whole process (`IPreparationLane`), so a visitor
   waits for one of them at most. An
   assembly stays loaded for the life of the process, so a build is known by
