@@ -45,10 +45,11 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
     private static readonly string[] Methods = ["GET", "POST", "HEAD", "PUT", "DELETE", "PATCH", "OPTIONS"];
 
     /// <summary>
-    /// Who this is, as every event of the request names them - made once, and
-    /// shared by all of them.
+    /// Who this is, as every event of the request names them - shared by all
+    /// of them, and by the requests of the same visitor before (see
+    /// <see cref="LogCallers"/>).
     /// </summary>
-    public LogCaller Log { get; } = new(Client, Agent, Country, Place, Domain);
+    public LogCaller Log { get => field ??= new(Client, Agent, Country, Place, Domain); private init; }
 
     /// <summary>
     /// Reads them off a request.
@@ -60,8 +61,8 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
     /// face value would let anyone put any address in this log, and ignoring
     /// it would name the proxy on every line of a proxied installation.
     /// </remarks>
-    public static CallerInfo From(IRequest request, HeaderStrings strings, bool addresses, GeoTable? geo = null, GeoPlaces? places = null,
-                                  string? domain = null)
+    public static CallerInfo From(IRequest request, HeaderStrings strings, LogCallers callers, bool addresses, GeoTable? geo = null,
+                                  GeoPlaces? places = null, string? domain = null)
     {
         var peer = Format(request.Client.Address);
 
@@ -73,21 +74,23 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
         // nobody, and the owner's analytics count visits by it
         var client = addresses ? address : null;
 
-        return new CallerInfo(
-            client,
-            // the same for every request a visitor sends, so shared by them
-            strings.Of(request.Header.Headers.GetEntry(UserAgent), AgentOf),
-            NameOf(request.Header.Method),
-            request.Header.Path.ToString(),
-            // looked up once here rather than per line, and the codes are
-            // already shared by the table that produced them
-            geo?.CountryOf(address),
-            // a town and a network, where a database has one
-            Empty(places?.Find(client)?.Describe()),
-            // a host of a lambda, read off every request it serves
-            domain,
-            addresses ? request.Client.Address : null
-        );
+        // the same for every request a visitor sends, so shared by them
+        var agent = strings.Of(request.Header.Headers.GetEntry(UserAgent), AgentOf);
+
+        // looked up once here rather than per line, and the codes are
+        // already shared by the table that produced them
+        var country = geo?.CountryOf(address);
+
+        // a town and a network, where a database has one
+        var place = Empty(places?.Find(client)?.Describe());
+
+        return new CallerInfo(client, agent, NameOf(request.Header.Method), request.Header.Path.ToString(), country, place,
+                              // a host of a lambda, read off every request it serves
+                              domain,
+                              addresses ? request.Client.Address : null)
+        {
+            Log = callers.Of(client, agent, country, place, domain)
+        };
     }
 
     private static string? AgentOf(ByteString sent) => Trim(sent.ToString(), 200);

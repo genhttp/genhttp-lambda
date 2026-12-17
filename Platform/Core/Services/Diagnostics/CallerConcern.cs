@@ -37,13 +37,19 @@ public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces place
                                   LambdaOptions options) : IDependentConcern
 {
 
+    /// <summary>
+    /// The callers named, one for every visitor: this concern is the one
+    /// that names them, once for every platform.
+    /// </summary>
+    private readonly LogCallers _callers = new();
+
     public async ValueTask<IResponse?> HandleAsync(IHandler content, IRequest request)
     {
         // decided here, before anything below can read a body and take the
         // headers with it, and remembered on the request for the router
         var host = request.ResolveHost(domains);
 
-        var caller = CallerInfo.From(request, strings, options.LogClientAddress, options.Geo ? geo : null,
+        var caller = CallerInfo.From(request, strings, _callers, options.LogClientAddress, options.Geo ? geo : null,
                                      options.GeoPlaces ? places : null, host?.Name);
 
         var started = Stopwatch.GetTimestamp();
