@@ -1,5 +1,8 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
+
+using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Configuration;
 
@@ -12,7 +15,7 @@ namespace GenHTTP.Lambda.Services.Hosting;
 /// <remarks>
 /// The stored form is the one a Host header is reduced to before the lookup:
 /// lower case, no port, no trailing dot, and an internationalized name in its
-/// ASCII form. Both sides going through <see cref="Normalize"/> is what makes
+/// ASCII form. Both sides going through <see cref="Normalize(string)"/> is what makes
 /// the lookup a plain comparison.
 /// </remarks>
 public static class DomainNames
@@ -20,6 +23,11 @@ public static class DomainNames
     private const int MaxLength = 253;
 
     private const int MaxLabel = 63;
+
+    /// <summary>
+    /// The longest Host header decoded on the stack.
+    /// </summary>
+    private const int MaxHeader = 512;
 
     private static readonly IdnMapping Idn = new();
 
@@ -107,14 +115,44 @@ public static class DomainNames
     /// the server receives, and a header that does not reduce to something a
     /// domain could be is simply not a domain of anybody's.
     /// </remarks>
-    public static string? Normalize(string? host)
+    public static string? Normalize(string? host) => string.IsNullOrEmpty(host) ? null : Normalize(host.AsSpan());
+
+    /// <summary>
+    /// The domain a request was addressed to, from its Host header as it
+    /// arrived, in the form a stored domain is compared with.
+    /// </summary>
+    /// <remarks>
+    /// Read off every request, so it is decoded on the stack and made a
+    /// string once, as the form it is compared in: asking for the header by
+    /// a string made a string of it, and normalizing another one. Decoded as
+    /// ASCII, as GenHTTP makes a string of it.
+    /// </remarks>
+    public static string? Normalize(ByteString? host)
     {
-        if (string.IsNullOrEmpty(host))
+        if (host is not { } header || header.Bytes.IsEmpty)
         {
             return null;
         }
 
-        var span = host.AsSpan().Trim();
+        var bytes = header.Bytes.Span;
+
+        // whatever is too long for the stack is too long to be anybody's domain
+        // but for blanks and a port, which nobody sends
+        if (bytes.Length > MaxHeader)
+        {
+            return Normalize(header.ToString());
+        }
+
+        Span<char> chars = stackalloc char[bytes.Length];
+
+        Encoding.ASCII.GetChars(bytes, chars);
+
+        return Normalize(chars);
+    }
+
+    private static string? Normalize(ReadOnlySpan<char> host)
+    {
+        var span = host.Trim();
 
         // an address in brackets is never a domain, and its colons are not a port
         if (span.Length == 0 || span[0] == '[')
@@ -139,7 +177,11 @@ public static class DomainNames
             return null;
         }
 
-        return span.ToString().ToLowerInvariant();
+        Span<char> lower = stackalloc char[span.Length];
+
+        span.ToLowerInvariant(lower);
+
+        return new string(lower);
     }
 
     /// <summary>

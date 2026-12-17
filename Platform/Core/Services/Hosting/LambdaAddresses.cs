@@ -159,21 +159,21 @@ public sealed class LambdaAddresses : ILambdaAddresses
     /// from anybody else's - a laptop on the network is reached by whatever
     /// its owner types - so nothing is turned away.
     /// </remarks>
-    /// <param name="host">The host in its normalized form, see <see cref="DomainNames.Normalize"/></param>
+    /// <param name="host">The host in its normalized form, see <see cref="DomainNames.Normalize(string)"/></param>
     public bool IsPlatform(string host) => !_named || _platform.Contains(host);
 
     /// <summary>
     /// Whether a host is the platform's or the hosting domain's - one of its
     /// names, the domain itself or below it - and so never a lambda's own.
     /// </summary>
-    /// <param name="host">The host in its normalized form, see <see cref="DomainNames.Normalize"/></param>
+    /// <param name="host">The host in its normalized form, see <see cref="DomainNames.Normalize(string)"/></param>
     public bool Owns(string host) => _platform.Contains(host) || Resolve(host) != null;
 
     /// <summary>
     /// What a host below the hosting domain names, or nothing for a host that
     /// is not below it - one of the platform's, or a lambda's own domain.
     /// </summary>
-    /// <param name="host">The host in its normalized form, see <see cref="DomainNames.Normalize"/></param>
+    /// <param name="host">The host in its normalized form, see <see cref="DomainNames.Normalize(string)"/></param>
     public LambdaHost? Resolve(string host)
     {
         // and where somebody typed it the way sites used to be found; no key
