@@ -24,6 +24,15 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
 {
 
     /// <summary>
+    /// The header naming the program the caller uses.
+    /// </summary>
+    /// <remarks>
+    /// Made once: a header asked for by a string has its name encoded anew
+    /// on every request, and this is read off every request the server gets.
+    /// </remarks>
+    private static readonly ByteString UserAgent = new("User-Agent");
+
+    /// <summary>
     /// Who this is, as every event of the request names them - made once, and
     /// shared by all of them.
     /// </summary>
@@ -44,7 +53,7 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
     {
         var peer = Format(request.Client.Address);
 
-        var claimed = First(request.Header.Headers.GetEntry("X-Forwarded-For"));
+        var claimed = First(request.Header.Headers.GetEntry(KnownHeaders.ForwardedFor)?.ToString());
 
         var address = claimed == null || claimed == peer ? peer : $"{claimed} via {peer}";
 
@@ -54,7 +63,7 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
 
         return new CallerInfo(
             client,
-            Trim(request.Header.Headers.GetEntry("User-Agent"), 200),
+            Trim(request.Header.Headers.GetEntry(UserAgent)?.ToString(), 200),
             request.Header.Method.ToString(),
             request.Header.Path.ToString(),
             // looked up once here rather than per line, and the codes are

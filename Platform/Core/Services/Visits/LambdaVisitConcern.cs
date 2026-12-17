@@ -31,6 +31,25 @@ namespace GenHTTP.Lambda.Services.Visits;
 public sealed class LambdaVisitConcern : IDependentConcern
 {
 
+    #region Headers
+
+    // made once: a header asked for by a string has its name encoded anew on
+    // every request
+
+    private static readonly ByteString Referer = new("Referer");
+
+    private static readonly ByteString FetchDestination = new("Sec-Fetch-Dest");
+
+    private static readonly ByteString Document = new("document");
+
+    private static readonly ByteString Brands = new("Sec-CH-UA");
+
+    private static readonly ByteString Mobile = new("Sec-CH-UA-Mobile");
+
+    private static readonly ByteString Platform = new("Sec-CH-UA-Platform");
+
+    #endregion
+
     public async ValueTask<IResponse?> HandleAsync(IHandler content, IRequest request)
     {
         var lambda = request.GetLambda();
@@ -57,9 +76,10 @@ public sealed class LambdaVisitConcern : IDependentConcern
 
         var headers = request.Header.Headers;
 
-        var referrer = counted ? headers.GetEntry("Referer") : null;
+        var referrer = counted ? headers.GetEntry(Referer)?.ToString() : null;
 
-        var destination = counted ? headers.GetEntry("Sec-Fetch-Dest") : null;
+        // only ever compared, so never made a string
+        var destination = counted ? headers.GetEntry(FetchDestination) : null;
 
         var hints = counted ? HintsOf(headers) : null;
 
@@ -115,9 +135,9 @@ public sealed class LambdaVisitConcern : IDependentConcern
     /// </summary>
     private static ClientHints? HintsOf(IKeyValueList headers)
     {
-        var brands = headers.GetEntry("Sec-CH-UA");
-        var mobile = headers.GetEntry("Sec-CH-UA-Mobile");
-        var platform = headers.GetEntry("Sec-CH-UA-Platform");
+        var brands = headers.GetEntry(Brands)?.ToString();
+        var mobile = headers.GetEntry(Mobile)?.ToString();
+        var platform = headers.GetEntry(Platform)?.ToString();
 
         return brands == null && mobile == null && platform == null ? null : new ClientHints(Cut(brands), Cut(mobile), Cut(platform));
     }
@@ -140,16 +160,17 @@ public sealed class LambdaVisitConcern : IDependentConcern
     /// sends no <c>Sec-Fetch-Dest</c>. A redirect is not a page: the page it
     /// sends to is counted when it is opened.
     /// </remarks>
-    private static bool IsPage(RequestMethod method, string target, int status, string? destination, IResponse? response)
+    private static bool IsPage(RequestMethod method, string target, int status, ByteString? destination, IResponse? response)
     {
         if (method != RequestMethod.Get || status is not (>= 200 and < 300 or 304))
         {
             return false;
         }
 
-        if (destination != null)
+        if (destination is { } given)
         {
-            return string.Equals(destination, "document", StringComparison.OrdinalIgnoreCase);
+            // as ByteString compares, regardless of case
+            return given == Document;
         }
 
         return status != 304 && response?.Content?.Type is { } type && type.Bytes.Span.StartsWith("text/html"u8) && !NamesAFile(target);
