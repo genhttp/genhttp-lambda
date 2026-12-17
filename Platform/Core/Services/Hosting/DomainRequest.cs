@@ -39,7 +39,7 @@ public static class DomainRequest
             return decided as LambdaHost;
         }
 
-        var host = DomainNames.Normalize(request.Header.Headers.GetEntry(KnownHeaders.Host)) is { } name ? registry.Find(name) : null;
+        var host = registry.Find(request.Header.Headers.GetEntry(KnownHeaders.Host));
 
         request.Properties[Key] = host ?? ToPlatform;
 

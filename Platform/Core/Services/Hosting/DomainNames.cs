@@ -122,25 +122,25 @@ public static class DomainNames
     /// arrived, in the form a stored domain is compared with.
     /// </summary>
     /// <remarks>
-    /// Read off every request, so it is decoded on the stack and made a
-    /// string once, as the form it is compared in: asking for the header by
-    /// a string made a string of it, and normalizing another one. Decoded as
-    /// ASCII, as GenHTTP makes a string of it.
+    /// Decoded on the stack and made a string once, as the form it is
+    /// compared in - and that once for every request that sends it again
+    /// (see <see cref="IDomainRegistry.Find(ByteString?)"/>). Decoded as ASCII,
+    /// as GenHTTP makes a string of it.
     /// </remarks>
-    public static string? Normalize(ByteString? host)
+    public static string? Normalize(ByteString host)
     {
-        if (host is not { } header || header.Bytes.IsEmpty)
+        var bytes = host.Bytes.Span;
+
+        if (bytes.IsEmpty)
         {
             return null;
         }
-
-        var bytes = header.Bytes.Span;
 
         // whatever is too long for the stack is too long to be anybody's domain
         // but for blanks and a port, which nobody sends
         if (bytes.Length > MaxHeader)
         {
-            return Normalize(header.ToString());
+            return Normalize(host.ToString());
         }
 
         Span<char> chars = stackalloc char[bytes.Length];

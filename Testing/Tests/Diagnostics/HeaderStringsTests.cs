@@ -7,8 +7,8 @@ using GenHTTP.Lambda.Infrastructure;
 namespace GenHTTP.Lambda.Tests.Diagnostics;
 
 /// <summary>
-/// The values of headers that repeat, made a string once: read as they were
-/// read before, and shared.
+/// The values of headers that repeat, read into a string once: as the
+/// reading asked for reads them, and shared.
 /// </summary>
 [TestClass]
 public sealed class HeaderStringsTests
@@ -17,14 +17,14 @@ public sealed class HeaderStringsTests
     private const string Agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
     [TestMethod]
-    public void AValueSentAgainIsTheStringMadeTheFirstTime()
+    public void AValueSentAgainIsTheStringReadTheFirstTime()
     {
         var strings = new HeaderStrings();
 
-        var first = strings.Of(Arrived(Agent), 200, trim: true);
-        var again = strings.Of(Arrived(Agent), 200, trim: true);
+        var first = strings.Of(Arrived(Agent), Plain);
+        var again = strings.Of(Arrived(Agent), Plain);
 
-        Assert.AreEqual(Agent, first, "read as sent");
+        Assert.AreEqual(Agent, first, "read as the reading reads it");
         Assert.AreSame(first, again, "shared by the requests that send it");
 
         // whoever sends many values gets them all read, however they share the places kept
@@ -32,42 +32,36 @@ public sealed class HeaderStringsTests
         {
             var made = $"agent {i}";
 
-            Assert.AreEqual(made, strings.Of(Arrived(made), 200, trim: true), "read as sent, whichever it pushed out");
+            Assert.AreEqual(made, strings.Of(Arrived(made), Plain), "read as sent, whichever it pushed out");
         }
 
-        Assert.AreEqual(Agent, strings.Of(Arrived(Agent), 200, trim: true), "and the first again, after it may have been pushed out");
+        Assert.AreEqual(Agent, strings.Of(Arrived(Agent), Plain), "and the first again, after it may have been pushed out");
+
+        // too long to be kept, it is read every time
+        var lengthy = new string('a', 2000);
+
+        Assert.AreEqual(lengthy, strings.Of(Arrived(lengthy), Plain));
+        Assert.AreEqual(lengthy, strings.Of(Arrived(lengthy), Plain));
+
+        Assert.IsNull(strings.Of(null, Plain), "a header not sent is not read");
     }
 
     [TestMethod]
-    public void AValueIsReadAsItsStringWas()
+    public void TheSameValueReadTwoWaysIsReadEachWay()
     {
         var strings = new HeaderStrings();
 
-        // as the agent of a caller was: trimmed, nothing where blank, cut to the length kept
-        Assert.AreEqual("curl/8.5", strings.Of(Arrived("  curl/8.5 "), 200, trim: true));
-        Assert.IsNull(strings.Of(Arrived("   "), 200, trim: true), "blanks are no agent");
-        Assert.IsNull(strings.Of(Arrived(""), 200, trim: true), "nor is nothing");
-        Assert.IsNull(strings.Of(null, 200, trim: true), "nor a header not sent");
-        Assert.AreEqual(new string('a', 200), strings.Of(Arrived(new string('a', 300)), 200, trim: true));
+        Assert.AreEqual(" ?0 ", strings.Of(Arrived(" ?0 "), Plain));
+        Assert.AreEqual("?0", strings.Of(Arrived(" ?0 "), Trimmed), "kept as read the one way, it is read the other");
+        Assert.AreEqual(" ?0 ", strings.Of(Arrived(" ?0 "), Plain), "and the first way again");
 
-        // as the hints of a browser were: cut, but kept as sent
-        Assert.AreEqual(" ?0 ", strings.Of(Arrived(" ?0 "), 200, trim: false));
-        Assert.AreEqual("", strings.Of(Arrived(""), 200, trim: false), "a hint sent empty is one sent");
-
-        // the same value read two ways is read each way
-        Assert.AreEqual("?0", strings.Of(Arrived(" ?0 "), 200, trim: true), "kept as read the other way, it is read this way");
-        Assert.AreEqual(" ?", strings.Of(Arrived(" ?0 "), 2, trim: false), "and cut to what is asked");
-
-        // what is no ASCII is read as GenHTTP reads it, and so is a value too long for the stack
-        foreach (var sent in new[] { "Bücher-Agent/1.0", "  " + new string('b', 2000) + "  " })
-        {
-            var arrived = Arrived(sent);
-
-            var before = arrived.ToString().Trim();
-
-            Assert.AreEqual(before.Length <= 200 ? before : before[..200], strings.Of(arrived, 200, trim: true), $"'{sent[..10]}…' reads differently");
-        }
+        Assert.IsNull(strings.Of(Arrived("   "), Trimmed), "a reading may make nothing of a value");
+        Assert.IsNull(strings.Of(Arrived("   "), Trimmed), "and that is kept too");
     }
+
+    private static string Plain(ByteString sent) => sent.ToString();
+
+    private static string? Trimmed(ByteString sent) => string.IsNullOrWhiteSpace(sent.ToString()) ? null : sent.ToString().Trim();
 
     private static ByteString Arrived(string value) => new(Encoding.UTF8.GetBytes(value));
 

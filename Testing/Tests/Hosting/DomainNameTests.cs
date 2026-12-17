@@ -86,7 +86,10 @@ public sealed class DomainNameTests
     {
         Assert.AreEqual(domain, DomainNames.Normalize(header), "read as a string");
 
-        Assert.AreEqual(domain, DomainNames.Normalize(header != null ? new ByteString(header) : null), "read as it arrived");
+        if (header != null)
+        {
+            Assert.AreEqual(domain, DomainNames.Normalize(new ByteString(header)), "read as it arrived");
+        }
     }
 
     [TestMethod]

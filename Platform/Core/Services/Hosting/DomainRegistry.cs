@@ -1,7 +1,10 @@
 using System.Collections.Frozen;
 
+using GenHTTP.Api.Protocol;
+
 using GenHTTP.Lambda.Data;
 using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Settings;
 
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +43,11 @@ public sealed class DomainRegistry(IDbContextFactory<LambdaDbContext> databases,
     /// </summary>
     private readonly SemaphoreSlim _reloading = new(1, 1);
 
+    /// <summary>
+    /// The hosts requests were sent to, normalized once for all of them.
+    /// </summary>
+    private readonly HeaderStrings _hosts = new();
+
     #region Get-/Setters
 
     /// <summary>
@@ -50,6 +58,8 @@ public sealed class DomainRegistry(IDbContextFactory<LambdaDbContext> databases,
     #endregion
 
     #region Functionality
+
+    public LambdaHost? Find(ByteString? header) => _hosts.Of(header, DomainNames.Normalize) is { } host ? Find(host) : null;
 
     public LambdaHost? Find(string host)
     {

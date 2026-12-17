@@ -139,11 +139,18 @@ public sealed class LambdaVisitConcern(HeaderStrings strings) : IDependentConcer
     /// </remarks>
     private ClientHints? HintsOf(IKeyValueList headers)
     {
-        var brands = strings.Of(headers.GetEntry(Brands), 200, trim: false);
-        var mobile = strings.Of(headers.GetEntry(Mobile), 200, trim: false);
-        var platform = strings.Of(headers.GetEntry(Platform), 200, trim: false);
+        var brands = strings.Of(headers.GetEntry(Brands), HintOf);
+        var mobile = strings.Of(headers.GetEntry(Mobile), HintOf);
+        var platform = strings.Of(headers.GetEntry(Platform), HintOf);
 
         return brands == null && mobile == null && platform == null ? null : new ClientHints(brands, mobile, platform);
+    }
+
+    private static string HintOf(ByteString sent)
+    {
+        var value = sent.ToString();
+
+        return value.Length <= 200 ? value : value[..200];
     }
 
     /// <summary>

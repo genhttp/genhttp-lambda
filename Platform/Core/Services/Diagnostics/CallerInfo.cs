@@ -76,7 +76,7 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
         return new CallerInfo(
             client,
             // the same for every request a visitor sends, so shared by them
-            strings.Of(request.Header.Headers.GetEntry(UserAgent), 200, trim: true),
+            strings.Of(request.Header.Headers.GetEntry(UserAgent), AgentOf),
             NameOf(request.Header.Method),
             request.Header.Path.ToString(),
             // looked up once here rather than per line, and the codes are
@@ -89,6 +89,8 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
             addresses ? request.Client.Address : null
         );
     }
+
+    private static string? AgentOf(ByteString sent) => Trim(sent.ToString(), 200);
 
     private static string NameOf(RequestMethod method)
     {

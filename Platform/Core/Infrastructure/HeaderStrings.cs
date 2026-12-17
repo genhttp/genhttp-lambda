@@ -4,13 +4,17 @@ namespace GenHTTP.Lambda.Infrastructure;
 
 /// <summary>
 /// The values of headers that repeat from request to request - the program
-/// a visitor uses, the hints of their browser - made a string once and
-/// shared by every request that sends them again.
+/// a visitor uses, the hints of their browser, the host they asked for -
+/// read into a string once and shared by every request that sends them
+/// again.
 /// </summary>
 /// <remarks>
-/// Read off every request for its log line and its visit: a browser sends
-/// the same agent with every request, and making a string of it was the
-/// largest single thing a request to a lambda allocated.
+/// Read off every request for its log line, its visit and its routing: a
+/// browser sends the same agent with every request, and making a string of
+/// it was the largest single thing a request to a lambda allocated.
+///
+/// A value is kept with the reading it was read by, a static method - the
+/// same value read two ways is two strings.
 ///
 /// A slot per hash rather than a dictionary: the hash of a value is the one
 /// GenHTTP computed as it handed the value out, so finding it again costs
@@ -36,15 +40,14 @@ public sealed class HeaderStrings
     #region Functionality
 
     /// <summary>
-    /// The value of a header as a string, cut to a length worth keeping.
+    /// The value of a header, as the given reading reads it.
     /// </summary>
     /// <param name="value">The value, as the request has it</param>
-    /// <param name="most">How many characters are kept of it</param>
-    /// <param name="trim">
-    /// Whether the blanks around it are taken off first - and one of blanks
-    /// only is then nothing
+    /// <param name="read">
+    /// What the value is made: a static method, whose delegate is made once
+    /// and so tells it from another reading
     /// </param>
-    public string? Of(ByteString? value, int most, bool trim)
+    public string? Of(ByteString? value, Func<ByteString, string?> read)
     {
         if (value is not { } header)
         {
@@ -58,16 +61,16 @@ public sealed class HeaderStrings
         var kept = Volatile.Read(ref slot);
 
         // compared exactly, not as the hash does: a value is kept as it was sent
-        if (kept != null && kept.Most == most && kept.Trim == trim && sent.SequenceEqual(kept.Sent))
+        if (kept != null && ReferenceEquals(kept.Read, read) && sent.SequenceEqual(kept.Sent))
         {
             return kept.Value;
         }
 
-        var made = Read(header.ToString(), most, trim);
+        var made = read(header);
 
         if (sent.Length <= MaxKept)
         {
-            Volatile.Write(ref slot, new Entry(sent.ToArray(), most, trim, made));
+            Volatile.Write(ref slot, new Entry(sent.ToArray(), read, made));
         }
 
         return made;
@@ -77,25 +80,10 @@ public sealed class HeaderStrings
 
     #region Helpers
 
-    private static string? Read(string value, int most, bool trim)
-    {
-        if (trim)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return null;
-            }
-
-            value = value.Trim();
-        }
-
-        return value.Length <= most ? value : value[..most];
-    }
-
     /// <summary>
     /// A value as it was sent, and the string it was read as.
     /// </summary>
-    private sealed record Entry(byte[] Sent, int Most, bool Trim, string? Value);
+    private sealed record Entry(byte[] Sent, Func<ByteString, string?> Read, string? Value);
 
     #endregion
 
