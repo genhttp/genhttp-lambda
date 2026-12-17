@@ -4,6 +4,7 @@ using System.Text;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Api.Logging;
+using GenHTTP.Lambda.Infrastructure;
 
 namespace GenHTTP.Lambda.Services.Diagnostics;
 
@@ -59,7 +60,7 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
     /// face value would let anyone put any address in this log, and ignoring
     /// it would name the proxy on every line of a proxied installation.
     /// </remarks>
-    public static CallerInfo From(IRequest request, bool addresses, GeoTable? geo = null, GeoPlaces? places = null,
+    public static CallerInfo From(IRequest request, HeaderStrings strings, bool addresses, GeoTable? geo = null, GeoPlaces? places = null,
                                   string? domain = null)
     {
         var peer = Format(request.Client.Address);
@@ -74,7 +75,8 @@ public sealed record CallerInfo(string? Client, string? Agent, string Method, st
 
         return new CallerInfo(
             client,
-            Trim(request.Header.Headers.GetEntry(UserAgent)?.ToString(), 200),
+            // the same for every request a visitor sends, so shared by them
+            strings.Of(request.Header.Headers.GetEntry(UserAgent), 200, trim: true),
             NameOf(request.Header.Method),
             request.Header.Path.ToString(),
             // looked up once here rather than per line, and the codes are

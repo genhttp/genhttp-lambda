@@ -4,6 +4,7 @@ using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Configuration;
+using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Api.Logging;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Logging;
@@ -32,7 +33,7 @@ namespace GenHTTP.Lambda.Services.Diagnostics;
 /// and so the duration covers the whole answer rather than the part after the
 /// throttle let it through.
 /// </remarks>
-public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces places, IDomainRegistry domains,
+public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces places, IDomainRegistry domains, HeaderStrings strings,
                                   LambdaOptions options) : IDependentConcern
 {
 
@@ -42,7 +43,7 @@ public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces place
         // headers with it, and remembered on the request for the router
         var host = request.ResolveHost(domains);
 
-        var caller = CallerInfo.From(request, options.LogClientAddress, options.Geo ? geo : null,
+        var caller = CallerInfo.From(request, strings, options.LogClientAddress, options.Geo ? geo : null,
                                      options.GeoPlaces ? places : null, host?.Name);
 
         var started = Stopwatch.GetTimestamp();

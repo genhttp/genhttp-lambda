@@ -3,6 +3,7 @@ using System.Diagnostics;
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
 
+using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Diagnostics;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Protection;
@@ -28,7 +29,7 @@ namespace GenHTTP.Lambda.Services.Visits;
 /// only the part spent running. Inside the lookup, so it knows which lambda it
 /// was.
 /// </remarks>
-public sealed class LambdaVisitConcern : IDependentConcern
+public sealed class LambdaVisitConcern(HeaderStrings strings) : IDependentConcern
 {
 
     #region Headers
@@ -133,16 +134,17 @@ public sealed class LambdaVisitConcern : IDependentConcern
     /// <summary>
     /// The client hints of a Chromium browser, or nothing from anything else.
     /// </summary>
-    private static ClientHints? HintsOf(IKeyValueList headers)
+    /// <remarks>
+    /// The same for every request of a browser, so shared by them.
+    /// </remarks>
+    private ClientHints? HintsOf(IKeyValueList headers)
     {
-        var brands = headers.GetEntry(Brands)?.ToString();
-        var mobile = headers.GetEntry(Mobile)?.ToString();
-        var platform = headers.GetEntry(Platform)?.ToString();
+        var brands = strings.Of(headers.GetEntry(Brands), 200, trim: false);
+        var mobile = strings.Of(headers.GetEntry(Mobile), 200, trim: false);
+        var platform = strings.Of(headers.GetEntry(Platform), 200, trim: false);
 
-        return brands == null && mobile == null && platform == null ? null : new ClientHints(Cut(brands), Cut(mobile), Cut(platform));
+        return brands == null && mobile == null && platform == null ? null : new ClientHints(brands, mobile, platform);
     }
-
-    private static string? Cut(string? value) => value == null || value.Length <= 200 ? value : value[..200];
 
     /// <summary>
     /// Whether somebody opened a page, rather than the page loading what it

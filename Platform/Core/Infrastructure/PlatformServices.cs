@@ -320,6 +320,9 @@ internal static class PlatformServices
     /// </remarks>
     internal static IServiceCollection AddConcerns(this IServiceCollection services)
     {
+        // what the caller's and the visit's concerns read off every request
+        services.AddSingleton<HeaderStrings>();
+
         services.AddSingleton<CallerConcern>();
         services.AddSingleton<TelemetryConcern>();
         services.AddSingleton<QuietHoursConcern>();
