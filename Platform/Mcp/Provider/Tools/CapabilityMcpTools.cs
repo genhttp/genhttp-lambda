@@ -50,7 +50,7 @@ internal sealed class CapabilityMcpTools(McpToolRunner runner, ICapabilityServic
                                                [Summary("Its id, as read_lambda lists it."), MaxLength(40)] string capability,
                                                [Summary("What it is for, for the operator who decides, as its requestHint asks. Needed to ask; left out, it returns where it stands."), MaxLength(ICapabilityService.MaxPurpose)] string? purpose = null,
                                                [Summary("Take the request back, or give up what was allowed - code that uses it then no longer compiles. Only when the user asks.")] bool withdraw = false)
-        => runner.RecordingAsync(request, "request_capability", AgentStep.Requested(capability), author => RequestAsync(privateKey, capability, purpose, withdraw, author));
+        => runner.RecordingAsync(request, "request_capability", AgentStep.Requested(capability), author => RequestAsync(privateKey, capability, purpose, withdraw, author, AgentCallerConcern.IsAgent(request)));
 
     #endregion
 
@@ -108,13 +108,13 @@ internal sealed class CapabilityMcpTools(McpToolRunner runner, ICapabilityServic
     /// else's and takes a while: the agent is to tell its user and carry on,
     /// not to wait or ask again.
     /// </remarks>
-    private async ValueTask<ToolOutcome> RequestAsync(string privateKey, string capability, string? purpose, bool withdraw, VersionAuthor? author)
+    private async ValueTask<ToolOutcome> RequestAsync(string privateKey, string capability, string? purpose, bool withdraw, VersionAuthor? author, bool isAgent)
     {
         CapabilityStanding standing;
 
         if (withdraw)
         {
-            if (author != null)
+            if (isAgent)
             {
                 return ToolOutcome.Error("Taking a request back, or giving up what the operator allowed, is the owner's to do - in the editor's Capabilities - and the installation's agent may not.");
             }

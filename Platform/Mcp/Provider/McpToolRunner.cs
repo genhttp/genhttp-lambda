@@ -60,7 +60,7 @@ internal sealed class McpToolRunner(IAgentJournal journal, ILambdaLookup meta, I
     {
         var author = AgentCallerConcern.Of(request);
 
-        if (author != null && OwnersOnly.Contains(tool))
+        if (AgentCallerConcern.IsAgent(request) && OwnersOnly.Contains(tool))
         {
             return Failed(new
             {

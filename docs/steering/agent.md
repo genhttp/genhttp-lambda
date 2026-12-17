@@ -30,7 +30,10 @@ from those records. These rules hold for any agent; the runner's own follow.
   editor keys go to the owner who asked) - never anything only the operator
   does. **The platform holds what only the owner does** - a secret's value,
   switching data off, deleting the app - refusing it to a run at every door,
-  whatever agent it is and whatever tools it was given. No obfuscation
+  whatever agent it is and whatever tools it was given; any call carrying
+  `X-Lambda-Agent` fails closed at owner-only doors even when the credential is
+  empty, unknown or expired (while writer attribution still requires an active
+  issued run). No obfuscation
   of keys towards it; resisting prompt injection is the integration's and the
   user's concern **(owner)**. What visitors wrote is said to be data wherever
   any client reads it.
