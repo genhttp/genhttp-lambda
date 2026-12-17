@@ -17,6 +17,8 @@ import { LambdaDetail } from '../console/LambdaDetail';
 import { LambdasSection } from '../console/LambdasSection';
 import { LimitsSection } from '../console/LimitsSection';
 import { LogSection } from '../console/LogSection';
+import { ProblemDetail } from '../console/ProblemDetail';
+import { ProblemsSection } from '../console/ProblemsSection';
 import { QuietHoursSection } from '../console/QuietHoursSection';
 import { RequestsSection } from '../console/RequestsSection';
 import { ServerSection } from '../console/ServerSection';
@@ -29,8 +31,8 @@ import { usePageMeta } from '@genhttp-lambda/kit/meta';
 import { askPlatform } from '@genhttp-lambda/kit/site';
 import type { Theme } from '@genhttp-lambda/kit/theme';
 
-type SectionId = 'dashboard' | 'statistics' | 'lambdas' | 'requests' | 'blocks' | 'server' | 'storage' | 'log' | 'settings' | 'limits' | 'capabilities' | 'branding'
-  | 'shared' | 'integrations' | 'usage' | 'quiet' | 'guide' | 'agent';
+type SectionId = 'dashboard' | 'statistics' | 'lambdas' | 'requests' | 'blocks' | 'problems' | 'server' | 'storage' | 'log' | 'settings' | 'limits' | 'capabilities'
+  | 'branding' | 'shared' | 'integrations' | 'usage' | 'quiet' | 'guide' | 'agent';
 
 /** Sections that were renamed or folded into another, by their old address. */
 const MOVED: Record<string, SectionId> = { connectivity: 'requests' };
@@ -41,8 +43,9 @@ const MOVED: Record<string, SectionId> = { connectivity: 'requests' };
  * waits and how the installation is doing, where the operator starts. Then
  * the lambdas - counted, every one of them, and what they ask for. Then
  * what keeps the installation safe from what runs on it: the addresses
- * refused. Then how the machine is doing: the process, the room on its
- * volume, and what it logs. Last, the platform itself: what lambdas may use
+ * refused. Then how the installation runs: what keeps going wrong across
+ * its servers, first, as it is what the operator is called to; the process,
+ * the room on its volume, and what it logs. Last, the platform itself: what lambdas may use
  * beyond their code, by tier; the name, the logo, the colours and the fonts of its pages, where
  * its host lets the operator choose them; the files shared across it, which
  * they and the guide use; the guide agents read first with the operator's own
@@ -64,7 +67,8 @@ const GROUPS: { id: string; label: string | null; sections: { id: SectionId; lab
   { id: 'security', label: 'Security', sections: [
     { id: 'blocks', label: 'Blocked addresses', note: 'IP ranges blocked site-wide for two weeks' },
   ] },
-  { id: 'performance', label: 'Performance', sections: [
+  { id: 'operations', label: 'Operations', sections: [
+    { id: 'problems', label: 'Problems', note: 'What keeps going wrong, across every server' },
     { id: 'server', label: 'Server', note: 'Memory, connections, and engine metrics' },
     { id: 'storage', label: 'Storage', note: 'Available disk space and storage breakdown' },
     { id: 'log', label: 'Log', note: 'Live server and lambda log stream' },
@@ -232,49 +236,58 @@ export function Admin({ theme }: { theme: Theme }) {
         />
 
         <main className="flex min-w-0 flex-1 flex-col">
-          {section === 'lambdas' && detail ? (
-            <LambdaDetail key={detail} access={access} publicKey={decodeURIComponent(detail)} />
-          ) : section === 'lambdas' ? (
-            <LambdasSection access={access} />
-          ) : section === 'statistics' ? (
-            <StatisticsSection access={access} />
-          ) : section === 'requests' ? (
-            <RequestsSection access={access} />
-          ) : section === 'capabilities' ? (
-            <CapabilitiesSection access={access} />
-          ) : section === 'blocks' ? (
-            <BlocksSection access={access} />
-          ) : section === 'server' ? (
-            <ServerSection access={access} />
-          ) : section === 'storage' ? (
-            <StorageSection access={access} />
-          ) : section === 'log' ? (
-            <LogSection access={access} />
-          ) : section === 'agent' ? (
-            <AgentSection access={access} />
-          ) : section === 'settings' ? (
-            <SettingsSection access={access} />
-          ) : section === 'limits' ? (
-            <LimitsSection access={access} />
-          ) : section === 'branding' ? (
-            <BrandingSection access={access} />
-          ) : section === 'shared' ? (
-            <SharedFilesSection access={access} />
-          ) : section === 'integrations' ? (
-            <IntegrationsSection access={access} />
-          ) : section === 'usage' ? (
-            <UsageReportSection access={access} />
-          ) : section === 'quiet' ? (
-            <QuietHoursSection access={access} />
-          ) : section === 'guide' ? (
-            <GuideSection access={access} />
-          ) : (
-            <DashboardSection access={access} />
-          )}
+          {view(section, detail, access)}
         </main>
       </div>
     </div>
   );
+}
+
+/**
+ * The section the address names, or the page of one lambda or problem where
+ * it names one too.
+ */
+function view(section: SectionId, detail: string | undefined, access: Access): ReactNode {
+  switch (section) {
+    case 'problems':
+      return detail ? <ProblemDetail key={detail} access={access} id={Number(detail)} /> : <ProblemsSection access={access} />;
+    case 'lambdas':
+      return detail ? <LambdaDetail key={detail} access={access} publicKey={decodeURIComponent(detail)} /> : <LambdasSection access={access} />;
+    case 'statistics':
+      return <StatisticsSection access={access} />;
+    case 'requests':
+      return <RequestsSection access={access} />;
+    case 'capabilities':
+      return <CapabilitiesSection access={access} />;
+    case 'blocks':
+      return <BlocksSection access={access} />;
+    case 'server':
+      return <ServerSection access={access} />;
+    case 'storage':
+      return <StorageSection access={access} />;
+    case 'log':
+      return <LogSection access={access} />;
+    case 'agent':
+      return <AgentSection access={access} />;
+    case 'settings':
+      return <SettingsSection access={access} />;
+    case 'limits':
+      return <LimitsSection access={access} />;
+    case 'branding':
+      return <BrandingSection access={access} />;
+    case 'shared':
+      return <SharedFilesSection access={access} />;
+    case 'integrations':
+      return <IntegrationsSection access={access} />;
+    case 'usage':
+      return <UsageReportSection access={access} />;
+    case 'quiet':
+      return <QuietHoursSection access={access} />;
+    case 'guide':
+      return <GuideSection access={access} />;
+    default:
+      return <DashboardSection access={access} />;
+  }
 }
 
 /**
@@ -302,8 +315,10 @@ function mark(id: SectionId, overview: AdminOverview | null): Pick<NavEntry, 'ma
 
       return state ? { calls: state === 'bad' ? 'problem' : 'wanted', marker: <Dot tone={state === 'bad' ? 'problem' : 'wanted'} title="Low disk space" /> } : {};
     }
-    case 'usage':
-      return attention.usageReportFailure ? { calls: 'wanted', marker: <Dot tone="wanted" title="Last usage report failed" /> } : {};
+    case 'problems':
+      return attention.problems.open > 0
+        ? { calls: 'problem', marker: <Count tone="problem" title={`${attention.problems.open} open`}>{attention.problems.open}</Count> }
+        : {};
     case 'log':
       return failing.length > 0 ? { calls: 'problem', marker: <Dot tone="problem" title="Lambdas returned server errors in the last hour" /> } : {};
     default:
@@ -311,12 +326,14 @@ function mark(id: SectionId, overview: AdminOverview | null): Pick<NavEntry, 'ma
   }
 }
 
-function Count({ tone, title, children }: { tone?: 'wanted'; title: string; children: ReactNode }) {
+const COUNTS = {
+  problem: 'bg-red-500/15 text-red-600 dark:text-red-400',
+  wanted: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+};
+
+function Count({ tone, title, children }: Readonly<{ tone?: keyof typeof COUNTS; title: string; children: ReactNode }>) {
   return (
-    <span
-      title={title}
-      className={`rounded-full px-1.5 text-[11px] font-medium tabular-nums ${tone === 'wanted' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : 'text-slate-400'}`}
-    >
+    <span title={title} className={`rounded-full px-1.5 text-[11px] font-medium tabular-nums ${tone ? COUNTS[tone] : 'text-slate-400'}`}>
       {children}
     </span>
   );

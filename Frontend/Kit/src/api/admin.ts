@@ -162,6 +162,67 @@ export interface AdminLambdaDetail {
   typicalDay?: TypicalDay | null;
   /** What the last optimization of its database did. */
   optimization?: OptimizationRecord | null;
+  /** Its problems that are open or dismissed, the open ones first - at most five, without details. */
+  problems?: AdminProblem[] | null;
+}
+
+/** What a problem is about. */
+export type ProblemKind = 'lambda-build' | 'demo' | 'job' | 'usage-report' | 'secrets' | 'orphaned-data';
+
+/** Where a problem stands: waiting, silenced while its cause lasts, or over. */
+export type ProblemState = 'open' | 'dismissed' | 'resolved';
+
+/** One thing a build said, as a problem keeps it. */
+export interface ProblemDiagnostic {
+  severity: string;
+  id: string;
+  message: string;
+  file?: string | null;
+  line: number;
+  column: number;
+}
+
+/** Something that keeps going wrong on the installation, as every server of it saw it. */
+export interface AdminProblem {
+  id: number;
+  kind: ProblemKind;
+  state: ProblemState;
+  /** The lambda it is about, by the key it had - kept after it was deleted. */
+  lambda?: { publicKey: string; version?: number | null; deleted: boolean } | null;
+  summary: string;
+  firstSeen: string;
+  lastSeen: string;
+  occurrences: number;
+  /** What was last seen of it; only where one problem is read. */
+  details?: { name?: string | null; message?: string | null; diagnostics: ProblemDiagnostic[]; omitted: number } | null;
+  /** What only the operator is shown: the servers and releases that saw it, and what became of it. */
+  trail: {
+    nodes: string[];
+    releases: string[];
+    newestRelease: string;
+    dismissed?: string | null;
+    dismissedNote?: string | null;
+    resolved?: string | null;
+    resolution?: 'healed' | 'deployed' | 'offline' | 'blocked' | 'deleted' | 'operator' | 'disabled' | null;
+    resolvedNote?: string | null;
+  };
+}
+
+/** A page of problems, the one seen last first. */
+export interface AdminProblemPage {
+  problems: AdminProblem[];
+  matched: number;
+  page: number;
+  pages: number;
+  counts: { open: number; dismissed: number; resolved: number };
+}
+
+/** Which problems to list; each left out takes them all. */
+export interface ProblemQuery {
+  state?: ProblemState | 'all';
+  kind?: ProblemKind | '';
+  lambda?: string;
+  page?: number;
 }
 
 /** The lambdas of the installation, counted - the demos apart and in nothing else. */
@@ -245,7 +306,8 @@ export interface AdminOverview {
     addressBlocks: number;
     youAreBlocked: boolean;
     usageReports: boolean;
-    usageReportFailure?: string | null;
+    /** The open problems, and the lambdas the newest are about. */
+    problems: { open: number; lambdas: string[]; kinds: ProblemKind[] };
   };
   disk?: AdminDisk | null;
   newest: LambdaOverview[];
@@ -694,6 +756,26 @@ export const adminCalls = {
 
     removeBlock: (token: string, id: number) =>
       request<void>(`/admin/blocks/${id}`, withToken(token, { method: 'DELETE' })),
+
+    problems: (token: string, query: ProblemQuery = {}) => {
+      const params = new URLSearchParams({ page: String(query.page ?? 1) });
+
+      for (const [name, value] of Object.entries({ state: query.state, kind: query.kind, lambda: query.lambda })) {
+        if (value) {
+          params.set(name, value);
+        }
+      }
+
+      return request<AdminProblemPage>(`/admin/problems?${params}`, withToken(token));
+    },
+
+    problem: (token: string, id: number) => request<AdminProblem>(`/admin/problems/${id}`, withToken(token)),
+
+    dismissProblem: (token: string, id: number, note?: string) =>
+      request<AdminProblem>(`/admin/problems/${id}/dismiss`, withToken(token, { method: 'POST', body: JSON.stringify({ note: note || null }) })),
+
+    resolveProblem: (token: string, id: number, note?: string) =>
+      request<AdminProblem>(`/admin/problems/${id}/resolve`, withToken(token, { method: 'POST', body: JSON.stringify({ note: note || null }) })),
 
     settings: (token: string) => request<AdminSettings>('/admin/settings', withToken(token)),
 

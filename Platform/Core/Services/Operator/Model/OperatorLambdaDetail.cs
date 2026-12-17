@@ -1,6 +1,7 @@
 using GenHTTP.Lambda.Services.Features;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Optimization;
+using GenHTTP.Lambda.Services.Problems.Model;
 using GenHTTP.Lambda.Services.QuietHours;
 using GenHTTP.Lambda.Services.Showcase;
 using GenHTTP.Lambda.Services.Source;
@@ -22,5 +23,6 @@ public sealed record OperatorLambdaDetail(
     SourceSettings? Source,
     IReadOnlyList<FeatureInfo> Features,
     TypicalDay TypicalDay,
-    OptimizationRecord? Optimization
+    OptimizationRecord? Optimization,
+    IReadOnlyList<Problem> Problems
 );

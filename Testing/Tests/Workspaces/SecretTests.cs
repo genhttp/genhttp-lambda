@@ -251,12 +251,21 @@ public sealed class SecretTests
         // and without the key, nothing opens
         var stolen = Move(directory);
 
-        await using (var third = await LambdaFixture.CreateAsync(o => o with { DataDirectory = stolen, SecretsKey = "another passphrase, which opens none of what was sealed" }))
+        await using (var third = await LambdaFixture.CreateAsync(o => LambdaFixture.WithPanel(o) with { DataDirectory = stolen, SecretsKey = "another passphrase, which opens none of what was sealed" }))
         {
             using var refused = await third.GetAsync($"http://{publicKey}.localhost/read");
 
             Assert.AreEqual(HttpStatusCode.InternalServerError, refused.StatusCode);
             Assert.IsTrue((await LoggedAsync(third)).Any(l => l.Contains("another key")), "and the server says why");
+
+            // which no owner can do anything about: the operator's problem
+            using var listed = await third.GetAsOperatorAsync("/api/v1/admin/problems?kind=secrets&state=open");
+
+            var problem = (await listed.GetContentAsync<AdminProblemPage>()).Problems.Single();
+
+            Assert.AreEqual(publicKey, problem.Lambda!.PublicKey, "named by the lambda that could not read it");
+            Assert.Contains("GREETING", problem.Summary, "and the secret, by its name");
+            Assert.DoesNotContain("moved along", problem.Summary, "never its value");
         }
     }
 

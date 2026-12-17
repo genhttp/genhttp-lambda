@@ -95,11 +95,11 @@ reading it.
   decided on what the code resolves to, never its spelling; a bypass becomes
   a corpus entry before it is fixed **(owner)**; not a sandbox.
 
-- [**Blocking and the operator's doors**](docs/steering/operator.md) - blocking,
-  the panel (`GenHTTP.Lambda.Administration`), `/admin/mcp` - and any new door,
-  operator route or editor section. Above all: a new door calls
-  `EnsureUnblocked`; an operator route gets its tool; an editor feature gets its
-  line in the panel.
+- [**Blocking, problems and the operator's doors**](docs/steering/operator.md) -
+  blocking, problems, the panel (`GenHTTP.Lambda.Administration`),
+  `/admin/mcp` - and any new door, operator route or editor section. Above
+  all: a new door calls `EnsureUnblocked`; an operator route gets its tool; an
+  editor feature gets its line in the panel.
 
 - [**Integrations in detail**](docs/steering/integrations.md) -
   `GenHTTP.Lambda.Api`, `GenHTTP.Lambda.Integrations.*`, the log (`ILogProvider`, `LocalLog`),

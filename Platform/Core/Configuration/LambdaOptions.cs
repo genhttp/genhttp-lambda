@@ -590,6 +590,29 @@ public sealed record LambdaOptions
     /// </remarks>
     public string? SecretsKey { get; init; }
 
+    /// <summary>
+    /// The name this server goes by among the servers of the installation -
+    /// the machine's, as the system or the container names it, unless the
+    /// host gives another.
+    /// </summary>
+    /// <remarks>
+    /// Written down beside the problems this server notices, for the operator
+    /// to tell which server saw one. Nothing else reads it, and it is no key:
+    /// two servers of one name count as one there.
+    /// </remarks>
+    public string Node { get; init; } = Environment.MachineName;
+
+    /// <summary>
+    /// The release of the platform this server runs: the one it was built as,
+    /// unless a host - a test playing an older server - says otherwise.
+    /// </summary>
+    /// <remarks>
+    /// Compared as a problem is taken for healed: during an update an older
+    /// release may still build what the newer one refuses, so only a server of
+    /// the release that saw the problem, or a newer one, takes it for healed.
+    /// </remarks>
+    public string Release { get; init; } = Infrastructure.PlatformVersion.Current;
+
     #region Derived
 
     /// <summary>

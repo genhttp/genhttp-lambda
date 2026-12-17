@@ -140,8 +140,15 @@ public sealed class WarmupTests
 
         Assert.IsLessThan(visited, await BuiltAsync(fixture, "http://steady.localhost/"), "warmed whichever came first");
 
-        Assert.IsTrue((await fixture.LogAsync(LogLevel.Warning)).Any(l => l.Text.StartsWith("Failed to warm up lambda flaky", StringComparison.Ordinal)),
-                      "the one that failed is said in the log");
+        var warnings = await fixture.LogAsync(LogLevel.Warning);
+
+        Assert.IsTrue(warnings.Any(l => l.Level == "error" && l.Lambda == "flaky"
+                                       && l.Text.StartsWith("Failed to build version 2 of lambda #", StringComparison.Ordinal)
+                                       && l.Text.Contains("Built once already.", StringComparison.Ordinal)),
+                      "the one that failed is said in its log as an error, with why");
+
+        Assert.IsTrue(warnings.Any(l => l.Text.StartsWith("Warmed up 1 lambda(s)", StringComparison.Ordinal) && l.Text.EndsWith("1 failed: flaky", StringComparison.Ordinal)),
+                      "and named where the warm-up says it is done");
     }
 
     #region Helpers

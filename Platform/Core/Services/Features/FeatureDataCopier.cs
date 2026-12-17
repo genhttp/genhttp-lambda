@@ -2,6 +2,7 @@ using GenHTTP.Lambda.Api;
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Capabilities;
+using GenHTTP.Lambda.Services.Problems;
 
 using Microsoft.Extensions.Logging;
 
@@ -17,7 +18,7 @@ namespace GenHTTP.Lambda.Services.Features;
 /// copies into the same feature serialize on a <see cref="Turns"/> of their
 /// own so two concurrent refreshes never overwrite each other's staging.
 /// </remarks>
-public sealed class FeatureDataCopier(ICapabilityCatalog capabilities, ILogger<FeatureDataCopier> logger)
+public sealed class FeatureDataCopier(ICapabilityCatalog capabilities, IProblemReporter problems, ILogger<FeatureDataCopier> logger)
 {
     private readonly Turns _copying = new();
 
@@ -74,6 +75,9 @@ public sealed class FeatureDataCopier(ICapabilityCatalog capabilities, ILogger<F
             catch (Exception e)
             {
                 logger.LogError(e, "Failed to remove the copy of capability {Capability} of feature #{FeatureId} of lambda #{LambdaId}", capability.Id, featureId, lambdaId);
+
+                // nothing asks for it again: the operator's to remove by hand
+                problems.Notice(ProblemNotices.DraftData(capability.Id, lambdaId, featureId, e.Message));
             }
         }
     }

@@ -8,6 +8,7 @@ using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Operator.Model;
 using GenHTTP.Lambda.Services.Optimization;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.QuietHours;
 using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Services.Showcase;
@@ -22,7 +23,8 @@ namespace GenHTTP.Lambda.Services.Operator;
 /// </summary>
 public sealed class OperatorLambdas(ILambdaSummaryReader summaries, ILambdaCatalog catalog, ILambdaBlocking blocking, IAddressBlocks blocks,
                                     ILimitsService limits, IShowcaseService showcases, ISourceService sources, IFeatureService features,
-                                    IQuietHoursService quietHours, IOptimizationService optimization, LambdaOptions options) : IOperatorLambdas
+                                    IQuietHoursService quietHours, IOptimizationService optimization, IProblemService problems,
+                                    LambdaOptions options) : IOperatorLambdas
 {
 
     public async ValueTask<OperatorLambdaDetail> ReadAsync(string privateKey, IPAddress? caller, CancellationToken cancellation = default)
@@ -53,6 +55,8 @@ public sealed class OperatorLambdas(ILambdaSummaryReader summaries, ILambdaCatal
 
         var optimized = await optimization.OfLambdaAsync(id, cancellation);
 
+        var problemsOf = await problems.OfLambdaAsync(id, cancellation);
+
         return new OperatorLambdaDetail(
             summary,
             tiers,
@@ -63,7 +67,8 @@ public sealed class OperatorLambdas(ILambdaSummaryReader summaries, ILambdaCatal
             source,
             drafts,
             typicalDay,
-            optimized
+            optimized,
+            problemsOf
         );
     }
 

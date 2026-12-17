@@ -61,6 +61,8 @@ public sealed class LambdaDbContext(DbContextOptions<LambdaDbContext> options) :
 
     public DbSet<AgentTaskSlotEntity> AgentTaskSlots => Set<AgentTaskSlotEntity>();
 
+    public DbSet<ProblemEntity> Problems => Set<ProblemEntity>();
+
     /// <summary>
     /// Every date is written in UTC, and read back as UTC.
     /// </summary>

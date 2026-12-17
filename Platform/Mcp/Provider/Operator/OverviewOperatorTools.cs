@@ -21,7 +21,7 @@ public sealed class OverviewOperatorTools(IOperatorOverview overview, ICensusSer
     #region Tools
 
     [Tool("read_overview", Title = "Read the installation at a glance", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Summary("What the panel's dashboard draws: the lambdas counted - in which state and tier, how recent, which features they use, where their versions came from and which the build agent wrote on which model and effort - how many have each capability and ask for it, what waits for the operator (requests for capabilities, blocked addresses, a failing usage report), the room left on the data directory's volume, the newest lambdas, and those that failed in the last hour. The demos are counted apart.")]
+    [Summary("What the panel's dashboard draws: the lambdas counted - in which state and tier, how recent, which features they use, where their versions came from and which the build agent wrote on which model and effort - how many have each capability and ask for it, what waits for the operator (requests for capabilities, blocked addresses, the open problems and which lambdas the newest are about - list_problems has them), the room left on the data directory's volume, the newest lambdas, and those that failed in the last hour. The demos are counted apart.")]
     public ValueTask<object> ReadOverview(IRequest request)
         => Refusing.Async(() => OverviewAsync(request));
 
@@ -73,7 +73,12 @@ public sealed class OverviewOperatorTools(IOperatorOverview overview, ICensusSer
                 requestsSince = attention.RequestsWaitingSince,
                 addressBlocks = attention.AddressBlocks,
                 callerBlocked = attention.CallerBlocked,
-                usageReportFailure = attention.UsageReportFailure
+                problems = new
+                {
+                    open = attention.Problems.Open,
+                    lambdas = attention.Problems.Lambdas,
+                    kinds = attention.Problems.Kinds.Select(ProblemKindNames.Name).ToList()
+                }
             },
             disk = read.Disk is { } disk ? new { bytes = disk.Size, free = disk.Free } : null,
             newest = read.Newest.Select(OperatorFormat.Describe).ToList(),

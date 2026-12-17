@@ -105,6 +105,12 @@ public sealed class OrdersCapability(bool enabledByDefault = true, bool bound = 
     /// </summary>
     public ConcurrentQueue<string> Calls { get; } = new();
 
+    /// <summary>
+    /// Why the order system does not answer, while it does not: what it is
+    /// asked to delete then fails, as a system that is down fails it.
+    /// </summary>
+    public string? Unreachable { get; set; }
+
     public string Id => Key;
 
     public CapabilityInfo Info { get; } = new("Orders", "The orders of the shop, as its order system keeps them.", RequestHint: "which orders the app shows, and to whom");
@@ -144,9 +150,11 @@ public sealed class OrdersCapability(bool enabledByDefault = true, bool bound = 
 
     public ValueTask CopyAsync(DataScope source, DataScope target, CancellationToken cancellation = default) => Record($"copy {Of(source)} {Of(target)}");
 
-    public ValueTask DeleteScopeAsync(DataScope scope, CancellationToken cancellation = default) => Record($"delete {Of(scope)}");
+    public ValueTask DeleteScopeAsync(DataScope scope, CancellationToken cancellation = default)
+        => Unreachable is { } down ? throw new IOException(down) : Record($"delete {Of(scope)}");
 
-    public ValueTask DeleteAllAsync(long lambdaId, CancellationToken cancellation = default) => Record($"delete all {lambdaId}");
+    public ValueTask DeleteAllAsync(long lambdaId, CancellationToken cancellation = default)
+        => Unreachable is { } down ? throw new IOException(down) : Record($"delete all {lambdaId}");
 
     public ValueTask<CapabilityUsage> UsageAsync(DataScope scope, CancellationToken cancellation = default)
     {

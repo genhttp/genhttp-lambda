@@ -9,6 +9,7 @@ import { BlockedBadge } from './LambdaDetail';
 import { Fill } from './charts';
 import { diskState, lambdaPage, lambdasWhere, type Access } from './context';
 import { AllClear, Card, Fact, Facts, Notice, Reading, Tile, Tiles, bytes, count, duration, plural, share, since } from './parts';
+import { kindLabel } from './problems';
 import { UseMarks } from './uses';
 
 /**
@@ -199,9 +200,33 @@ function needs(overview: AdminOverview, storage: AdminStorage | null): ReactNode
     );
   }
 
-  if (failing.length > 0) {
+  const open = attention.problems;
+
+  if (open.open > 0) {
+    // the lambdas first, which are what an operator opens; then what else it is about
+    const others = open.kinds.filter((kind) => kind !== 'lambda-build' || open.lambdas.length === 0).map(kindLabel);
+
     problems.push(
-      <Notice key="failing" tone="problem" title={`${plural(failing.length, 'lambda')} returned server errors in the last hour`} to="/admin/log?level=error" action="Log">
+      <Notice key="problems" tone="problem" title={plural(open.open, 'open problem')} to="/admin/problems" action="Problems">
+        {open.lambdas.map((publicKey, i) => (
+          <span key={publicKey}>
+            {i > 0 && ', '}
+            <Link to={lambdaPage(publicKey)} className="font-mono text-accent-600 hover:underline dark:text-accent-400">{publicKey}</Link>
+          </span>
+        ))}
+        {open.lambdas.length > 0 && others.length > 0 && <span className="text-slate-400"> · </span>}
+        {others.join(', ')}
+      </Notice>,
+    );
+  }
+
+  if (failing.length > 0) {
+    // what a lambda threw is logged as a warning beside the request's error line,
+    // so the log is opened at warnings: the cause along with the status
+    const log = failing.length === 1 ? `/admin/log?level=warn&lambda=${encodeURIComponent(failing[0].publicKey)}` : '/admin/log?level=warn';
+
+    problems.push(
+      <Notice key="failing" tone="problem" title={`${plural(failing.length, 'lambda')} returned server errors in the last hour`} to={log} action="Log">
         {failing.slice(0, 5).map((lambda, i) => (
           <span key={lambda.publicKey}>
             {i > 0 && ', '}
@@ -227,14 +252,6 @@ function needs(overview: AdminOverview, storage: AdminStorage | null): ReactNode
     wanted.push(
       <Notice key="over" tone="wanted" title={`${plural(storage.over.length, 'lambda exceeds', 'lambdas exceed')} tier storage quota`} to="/admin/storage" action="Storage">
         Existing data is kept, but new writes are blocked until usage drops below the limit (typically after a tier change or reduced quota).
-      </Notice>,
-    );
-  }
-
-  if (attention.usageReportFailure) {
-    wanted.push(
-      <Notice key="report" tone="wanted" title="Last usage report failed to send" to="/admin/usage" action="Usage report">
-        {attention.usageReportFailure}
       </Notice>,
     );
   }

@@ -6,6 +6,7 @@ using GenHTTP.Lambda.Services.Census;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.Operator.Model;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.Telemetry;
 using GenHTTP.Lambda.Services.UsageReports;
 
@@ -15,7 +16,7 @@ namespace GenHTTP.Lambda.Services.Operator;
 /// Assembles the operator's installation overview and enriches lambda pages
 /// with in-memory request counters.
 /// </summary>
-public sealed class OperatorOverview(ICensusService census, IAddressBlocks blocks, IUsageReportService usageReports,
+public sealed class OperatorOverview(ICensusService census, IAddressBlocks blocks, IUsageReportService usageReports, IProblemService problems,
                                      ILambdaCatalog catalog, ITelemetryService telemetry, LambdaOptions options) : IOperatorOverview
 {
 
@@ -37,7 +38,7 @@ public sealed class OperatorOverview(ICensusService census, IAddressBlocks block
 
         var you = NetworkAddress.CallerRange(caller, options.UnblockableNetworks);
 
-        var report = usageReports.Status;
+        var open = await problems.AttentionAsync(cancellation);
 
         var newest = await catalog.ListAsync(new LambdaQuery(), 0, NewestShown, cancellation);
 
@@ -59,8 +60,8 @@ public sealed class OperatorOverview(ICensusService census, IAddressBlocks block
                 counted.RequestedSince,
                 held.Count,
                 you != null && held.Any(b => b.Address == you),
-                report.Enabled,
-                report.Enabled ? report.Failure : null
+                usageReports.Enabled,
+                open
             ),
             disk,
             Enrich(newest.Lambdas, activity),

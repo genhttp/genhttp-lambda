@@ -4,6 +4,7 @@ using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Services.Blocking;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Meta.Model;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.Settings;
 
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,7 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// </summary>
 public sealed class LambdaBlocking(IDbContextFactory<LambdaDbContext> databases, IDeploymentService deployments, LambdaOptions options,
                                    ILimitsService limits, IAddressBlocks blocks, LambdaHistory history, LambdaDescriber describer,
-                                   EditorAddresses editors, LambdaTurns turns, ILogger<LambdaBlocking> logger)
+                                   EditorAddresses editors, LambdaTurns turns, IProblemService problems, ILogger<LambdaBlocking> logger)
     : ILambdaBlocking
 {
 
@@ -95,6 +96,9 @@ public sealed class LambdaBlocking(IDbContextFactory<LambdaDbContext> databases,
         await database.SaveChangesAsync();
 
         deployments.EvictAll(lambda.Id);
+
+        // what it had online is not served anymore, built or not
+        await problems.SettleLambdaAsync(lambda.Id, ProblemResolution.Blocked);
 
         logger.LogInformation("Blocked lambda {Lambda} #{LambdaId}", lambda.PublicKey, lambda.Id);
 

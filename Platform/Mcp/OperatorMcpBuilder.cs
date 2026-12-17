@@ -43,6 +43,7 @@ public sealed class OperatorMcpBuilder(LambdaPlatform platform) : IConcernBuilde
         var capabilities = ActivatorUtilities.CreateInstance<CapabilityOperatorTools>(services);
         var overview = ActivatorUtilities.CreateInstance<OverviewOperatorTools>(services);
         var security = ActivatorUtilities.CreateInstance<SecurityOperatorTools>(services);
+        var problems = ActivatorUtilities.CreateInstance<ProblemOperatorTools>(services);
         var settings = ActivatorUtilities.CreateInstance<SettingsOperatorTools>(services);
         var guide = ActivatorUtilities.CreateInstance<GuideOperatorTools>(services);
         var agent = ActivatorUtilities.CreateInstance<AgentOperatorTools>(services);
@@ -57,7 +58,7 @@ public sealed class OperatorMcpBuilder(LambdaPlatform platform) : IConcernBuilde
         // the token is checked in front of the tools, as the REST API checks
         // it: 401 without one, 403 with another
         var endpoint = Concerns.Chain([AdminAuthentication.Create(options)],
-                                      OperatorEndpoint.Create(lambdas, capabilities, overview, security, settings, guide, agent, monitoring, files, branding).Build());
+                                      OperatorEndpoint.Create(lambdas, capabilities, overview, security, problems, settings, guide, agent, monitoring, files, branding).Build());
 
         return new OperatorRoute(content, endpoint);
     }

@@ -2403,6 +2403,15 @@ its own (`IDatabaseVault`, `ISecretVault`, `IDomainRegistry`, `ILogService`,
   figures - from the platform's database, the vaults and a few folders of the
   data directory - `UsageReportSender` posts it, with a time limit, and
   `UsageReportJob` asks for one a day.
+- **Problems** (`Services/Problems`) - what keeps going wrong across the
+  servers (see [Problems](#problems)). `ProblemQueue` (`IProblemReporter`)
+  takes what a source saw, in memory and never throwing; `ProblemJob` hands
+  it to `ProblemRecords` every 30 seconds - the one writer, which decides each
+  change of state and tells each `IProblemObserver` (`ProblemLog`) of it - and
+  `ProblemService` (`IProblemService`) lists, reads, dismisses and resolves
+  them, and settles a lambda's as it is deployed, taken offline, blocked or
+  deleted. It writes only where something was seen, so the resolution cache
+  is made stale by it no more often than every 30 seconds.
 - **Protection** (`Services/Protection`) - concerns in front of execution that
   resolve the lambda, rate limit per client and cap concurrency. A lambda is
   resolved from memory (`Services/Meta/ResolutionCache.cs`), which every write
@@ -3208,7 +3217,9 @@ Startup says it once: `Usage reports are on: …`.
 
 The panel's **Usage report** section (`GET /api/v1/admin/usage-report`) shows
 whether reports are on, where they go, how the last one fared, and the last
-report exactly as it was sent.
+report exactly as it was sent. A report that did not arrive is a problem
+(`usage-report`, see [Problems](#problems)), resolved by the next that does
+or by switching reports off - there is no notice of its own on the dashboard.
 
 ## Quiet hours
 
@@ -3785,17 +3796,19 @@ the token. Its sections are in groups down a sidebar, the editor's navigation
 
 | Group         | Section               | What it is                                                                 |
 |---------------|-----------------------|----------------------------------------------------------------------------|
-|               | **Dashboard**         | what waits for the operator - a request for a capability, lambdas that failed in the last hour, the volume running out of room, their own address blocked, a usage report that did not arrive, data beyond its allowance; then, for information, the lambdas created today, named, before those about to expire - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
+|               | **Dashboard**         | what waits for the operator - open problems, naming the first lambdas they are about, a request for a capability, lambdas that failed in the last hour, the volume running out of room, their own address blocked, data beyond its allowance; then, for information, the lambdas created today, named, before those about to expire - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
 | Lambdas       | **Statistics**        | the lambdas counted and drawn: by state, tier and view, which of the platform's features they use, where their versions came from, what people did per day, the busiest, the most failing, the largest and what expires this week - each leading to the lambdas it counts |
 |               | **All lambdas**       | every lambda, narrowed by a search and by tier, state (online, offline, blocked, expiring this week), the features it uses, its view and its age, in an order chosen from a list or by pressing a heading - its key, its requests or errors since the server came up, when it was visited or created; the filters and the order are in the address, so the dashboards link into it |
 |               | **Requests**          | the lambdas that ask for a capability, the longest waiting first, and what was decided - allowed, declined, revoked with a note (see [Capabilities](#capabilities)) |
 | Security      | **Blocked addresses** | the addresses refused, and lifting them (see [Blocking](#blocking))        |
-| Performance   | **Server**            | what the process is holding and what the engine is carrying (see [Telemetry](#telemetry)) |
+| Operations    | **Problems**          | what keeps going wrong across the installation's servers - open, dismissed and resolved, narrowed by kind and lambda, each with all that was seen of it, dismissed or resolved with a note (see [Problems](#problems)); the open ones counted beside it |
+|               | **Server**            | what the process is holding and what the engine is carrying (see [Telemetry](#telemetry)) |
 |               | **Storage**           | the free space on the volume of the data directory, read as it is asked for, and what takes the room - by part and by lambda, measured hourly by a walk over every file (`StorageCensusJob`), or at once with **Measure again** - with the lambdas whose data is beyond their tier's allowance |
 |               | **Log**               | what the server and the lambdas print, live, from `/api/v1/logs` - or, where the installation sends its log elsewhere, where it goes |
 | Platform      | **Capabilities**, **Branding**, **Shared files**, **Guide**, **Build agent**, **Settings**, **Limits**, **Integrations**, **Quiet hours**, **Usage report** | what each tier allows of every capability - `Allow`, `Ask` or `Deny` - with how many lambdas have each (see [Capabilities](#capabilities)); the name, the logo, the colours and the fonts of its pages - where its host lets the operator brand it (see [Branding](#branding)); the files shared across it (see [Shared files](#shared-files)); the guide agents read first over MCP, rendered, with a section of the operator's own in it for the rules of this installation (see [Rules for agents](#rules-for-agents)); whether the build agent builds and changes apps, on which models and efforts, which need the password, and what its runner says of itself (see [The build agent](#the-build-agent)); whom the installation is for, where its host lets the operator choose (see [Who it is for](#who-it-is-for)), and what the platform does by itself - optimizing the databases (see [Optimizing the databases](#optimizing-the-databases)), with how its last runs went; what a lambda may have in its tier and for every lambda; what keeps the databases, the files and the secrets, where the log goes and which agent builds apps, with where - read only, chosen by the host as it starts (see [Integrations](#integrations)); when the installation is usually quiet, by the hour of a typical day (see [Quiet hours](#quiet-hours)); and, last, what it reports about itself once a day (see [Usage reports](#usage-reports)) |
 
-A lambda's page sums up everything its editor would show - what its
+A lambda's page shows its open and dismissed problems first, then sums up
+everything its editor would show - what its
 documentation says it is and what was asked for, its traffic and problems,
 which features it uses (every capability with where it stands, whether the
 code uses it, why and what it holds; analytics, showcase entry, published
@@ -3819,10 +3832,12 @@ The routes the panel draws its dashboards from:
 
 | Route                                    | What it answers                                                       |
 |------------------------------------------|-----------------------------------------------------------------------|
-| `GET /admin/overview`                    | the lambdas counted (the demos apart and in nothing else), what waits for a decision, the volume's size and free space, the newest lambdas and those that failed in the last hour |
+| `GET /admin/overview`                    | the lambdas counted (the demos apart and in nothing else), what waits for a decision, the open problems (`attention.problems`: how many, the first three lambdas they are about, their kinds), the volume's size and free space, the newest lambdas and those that failed in the last hour |
 | `GET /admin/storage`, `POST /admin/storage/measure` | the volume, and what the data directory holds by part and by lambda as last measured; measures again at once |
 | `GET /admin/lambdas`                     | a page of lambdas (`search`, `tier`, `state`, `uses`, `view`, `created`, `sort`, `page`), each with which features it uses; the demos are left out unless `tier=Demo` or `demos=true` asks for them, so every count of the overview leads to a list of as many. `sort` is `newest` (the default), `oldest`, `changed`, `visited`, `key`, `requests` or `errors`: the last two are counted in memory, so every lambda the filters left is ranked by its counter before the page is cut, the newest first among equals |
-| `GET /admin/lambdas/{publicKey}`         | one lambda in full: the owner's summary, what it uses, its capabilities, its showcase entry, published source and drafts beside its versions and deployments |
+| `GET /admin/lambdas/{publicKey}`         | one lambda in full: the owner's summary, what it uses, its capabilities, its showcase entry, published source and drafts beside its versions and deployments, and its open and dismissed problems (`problems`, at most five) |
+| `GET /admin/problems`, `GET /admin/problems/{id}` | a page of twenty problems (`state`: `open` - the default -, `dismissed`, `resolved` or `all`; `kind`; `lambda`, a public key; `page`), the one seen last first, with how many there are in each state; one problem with what was said when it was seen last (see [Problems](#problems)) |
+| `POST /admin/problems/{id}/dismiss`, `POST /admin/problems/{id}/resolve` | dismisses an open problem or resolves an open or dismissed one, with an optional `note` of at most 500 characters; a resolved one answers 409 |
 | `GET /admin/capabilities`, `GET /admin/capabilities/requests` | every capability with each tier's rule and its counts; what waits and what was decided (see [Capabilities](#capabilities)) |
 | `GET /admin/integrations`                | what keeps the database, the files and the secrets, where the log goes, and the agent: each one's name, the assembly it is in, and where it keeps what it keeps - never a password, a key or a connection string |
 | `GET /admin/quiet-hours`                 | the installation's typical day: the requests of each hour in UTC, the quietest three, and whether enough was counted to know them |
@@ -3888,6 +3903,7 @@ other's content, and a host that leaves it out has no endpoint.
 | `deploy_lambda`, `undeploy_lambda`, `change_tier`, `change_domain`, `change_data_limit`, `change_agent_limit`, `block_lambda`, `unblock_lambda`, `delete_lambda` | a lambda's **Manage** card |
 | `list_capabilities`, `change_capability_rules`, `list_capability_requests`, `decide_capability` | **Capabilities**, **Requests** and a lambda's capabilities |
 | `read_overview`, `read_storage` (`measure`) | **Dashboard**, **Statistics**, **Storage** |
+| `list_problems`, `read_problem`, `dismiss_problem`, `resolve_problem` | **Problems** - a page of twenty with the panel's filters, one problem with what was said, the two decisions with a note |
 | `list_address_blocks`, `remove_address_block` | **Blocked addresses** |
 | `read_settings`, `change_settings`, `read_limits`, `change_limits` | **Settings**, **Limits** - a change takes what it names and leaves the rest, the limits too |
 | `read_guide`, `change_guide_section`, `remove_guide_section` | **Guide** |
@@ -3955,7 +3971,9 @@ lambda shares the process.
   visited last first - through the same single compilation every deployment
   takes, so a request to a lambda not warm yet waits for one compilation at
   most and is served as before. `Warmed up 3 lambda(s) in 2140 ms` is logged
-  at the end, a lambda that fails as a warning; it is then built on its first
+  at the end - as a warning naming the lambdas that failed, where any did
+  (`…, 1 failed: forecast`), each of which logged why at error level and is a
+  problem (see [Problems](#problems)); it is then built again on its first
   request, as every other lambda is. A blocked or offline lambda is not
   compiled. An installation whose new lambdas start in production compiles
   and loads all of them on every start, and a lambda's startup - its
@@ -4048,6 +4066,49 @@ malware, attacks on others. **Block** is on its page in the panel
   the server would be one. An installation reached through a proxy on its own
   network therefore cannot block addresses - the connection is the proxy's,
   and a forwarded header is written by whoever sends it.
+
+### Problems
+
+What keeps going wrong on an installation is recorded once for all its
+servers, so that the operator sees it, decides about it and ends with an empty
+list (`Services/Problems`). A problem is a kind and a subject; every server that
+sees the same one updates its record.
+
+| Kind | What it is | Its subject | Resolved |
+|---|---|---|---|
+| `lambda-build` | the version a lambda has online, unblocked, does not build or start - found by the warm-up or on a visitor's request. A draft is the owner's, never a problem | the lambda and its version: another version that fails is another problem | by building again, another version going online (`deployed`), the lambda taken offline (`offline`), blocked (`blocked`) or deleted (`deleted`) |
+| `demo` | a demo could not be prepared as the server started | the demo | by preparing it |
+| `job` | a job of the platform failed three times in a row | the job | by its next success |
+| `usage-report` | the usage report did not arrive | - | by the next that arrives, or reports switched off (`disabled`) |
+| `secrets` | a secret could not be opened with the key of the server - the key was changed or lost | - | by the operator |
+| `orphaned-data` | the data of a deleted lambda or draft could not be removed | the capability and the lambda or draft | by the operator |
+
+A problem records when it was first and last seen, how often, the servers
+(each by its machine name, a container's by its host name) and releases that
+saw it - the last ten of each - and what was said when it was seen last: a
+build's every diagnostic, errors first, at most 50 of 500 characters. Never
+code, a secret's value, a file's content or an editor key; its lambda by
+public key, kept as a label once the lambda is deleted.
+
+- **Open** is counted: on the dashboard, beside **Problems**, in
+  `attention.problems` of the overview.
+- **Dismissed** leaves the counts. It stays dismissed while it recurs, on any
+  server or release, and goes on recording what was seen; it still resolves
+  itself once its cause heals, and should it break again after that, a new
+  problem opens.
+- **Resolved** is kept as it was closed, why (`resolution`: `healed`,
+  `deployed`, `offline`, `blocked`, `deleted`, `operator`, `disabled`) and
+  when, for 30 days. A recurrence opens a new problem.
+
+Serving never waits for it: a server notes what it sees in memory, and a job
+(`ProblemJob`) writes it every 30 seconds - as does reading problems, and a
+server that stops. A server that heals a problem heals it only where it runs
+the release that saw it last or a newer one, so while an installation is
+updated one server at a time, an old server's successful build does not close
+what a new release still fails at. Dismissing and resolving are logged
+(`Dismissed problem #12 by operator`); a problem opened or resolved by itself
+is logged too, opened as a warning. A version online that fails to build logs
+why at error level, in the lambda's log, with every diagnostic.
 
 ### Capability requests
 

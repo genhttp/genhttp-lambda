@@ -16,6 +16,7 @@ import type { Access } from './context';
 import { Action, Actions, Card, Fact, Facts, Notice, Reading, Tile, Tiles, actionButton, bytes, count, plural, share } from './parts';
 import { DayChart, counted, describe, total, zone } from './day';
 import { DomainDialog, OnlineDialog, RemoveDialog, TierDialog, VersionDialog, type Asking, type Busy } from './LambdaDialogs';
+import { Seen, kindLabel } from './problems';
 import { FEATURES } from './uses';
 
 /**
@@ -591,13 +592,26 @@ export function LambdaDetail({ access, publicKey }: { access: Access; publicKey:
 
 /**
  * What waits about this lambda, or what the operator should know before
- * reading on: a block and why, what it asks for, data beyond its room,
- * keys its code waits for, and an end coming up.
+ * reading on: what keeps going wrong with it, first, a block and why, what
+ * it asks for, data beyond its room, keys its code waits for, and an end
+ * coming up.
  */
 function Notices({ detail, dataBytes }: { detail: AdminLambdaDetail; dataBytes: number }) {
   const { lambda, block, summary } = detail;
 
   const notices: ReactNode[] = [];
+
+  // open ones as what is wrong, dismissed ones as what is known; each opens
+  // the problem with all that was seen of it and the two answers
+  for (const problem of detail.problems ?? []) {
+    const open = problem.state === 'open';
+
+    notices.push(
+      <Notice key={`problem-${problem.id}`} tone={open ? 'problem' : 'info'} title={problem.summary} to={`/admin/problems/${problem.id}`} action="Problem">
+        {kindLabel(problem.kind)}{open ? '' : ', dismissed'} · <Seen problem={problem} />, last <Ago at={problem.lastSeen} />
+      </Notice>,
+    );
+  }
 
   if (isDemo(lambda.tier)) {
     notices.push(

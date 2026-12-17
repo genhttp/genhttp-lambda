@@ -14,6 +14,6 @@ public sealed record AdminAttentionResponse(
     bool YouAreBlocked,
     [Summary("Whether the installation sends a usage report")]
     bool UsageReports,
-    [Summary("Why the last usage report did not arrive; absent if it did, or none is sent")]
-    string? UsageReportFailure
+    [Summary("The problems that wait for the operator (`GET /admin/problems`) - a usage report that did not arrive among them")]
+    AdminProblemAttention Problems
 );

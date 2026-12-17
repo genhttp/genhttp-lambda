@@ -2,6 +2,8 @@ using System.Text;
 using System.Text.Json;
 
 using GenHTTP.Lambda.Configuration;
+using GenHTTP.Lambda.Data.Entities;
+using GenHTTP.Lambda.Services.Problems;
 
 using Microsoft.Extensions.Logging;
 
@@ -17,9 +19,13 @@ namespace GenHTTP.Lambda.Services.UsageReports;
 ///
 /// A report that does not arrive is said once as a warning and then, until
 /// one arrives again, only at debug level: an installation behind a firewall
-/// that keeps it in on purpose would otherwise be told so every day.
+/// that keeps it in on purpose would otherwise be told so every day. It is
+/// a problem of the operator's all the same, kept across the servers of the
+/// installation until a report arrives or reports are switched off - which
+/// is what the operator does about a firewall that keeps it in.
 /// </remarks>
-public sealed class UsageReportService(UsageSurvey survey, UsageReportSender sender, LambdaOptions options, ILogger<UsageReportService> logger)
+public sealed class UsageReportService(UsageSurvey survey, UsageReportSender sender, LambdaOptions options, IProblemReporter problems,
+                                       ILogger<UsageReportService> logger)
     : IUsageReportService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -57,6 +63,8 @@ public sealed class UsageReportService(UsageSurvey survey, UsageReportSender sen
         {
             logger.LogWarning(e, "Failed to prepare usage report");
 
+            problems.Notice(ProblemNotices.UsageReport("the report could not be prepared"));
+
             return Record(Status with { Attempted = attempted, Failure = "the report could not be prepared" });
         }
 
@@ -68,12 +76,16 @@ public sealed class UsageReportService(UsageSurvey survey, UsageReportSender sen
 
             logger.LogInformation("Sent usage report to {Endpoint}", endpoint);
 
+            problems.Recover(ProblemKind.UsageReport, ProblemSubjects.UsageReport);
+
             return Record(Status with { Attempted = attempted, Sent = DateTime.UtcNow, Failure = null, Report = report });
         }
 
         logger.Log(_failing ? LogLevel.Debug : LogLevel.Warning, "Failed to send usage report to {Endpoint}: {Reason}", endpoint, failure);
 
         _failing = true;
+
+        problems.Notice(ProblemNotices.UsageReport(failure));
 
         return Record(Status with { Attempted = attempted, Failure = failure, Report = report });
     }

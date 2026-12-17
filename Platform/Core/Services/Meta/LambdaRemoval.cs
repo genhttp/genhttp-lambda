@@ -7,6 +7,7 @@ using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Optimization;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.QuietHours;
 using GenHTTP.Lambda.Services.Showcase;
 using GenHTTP.Lambda.Services.Storage;
@@ -30,7 +31,8 @@ namespace GenHTTP.Lambda.Services.Meta;
 /// </remarks>
 public sealed class LambdaRemoval(IDeploymentService deployments, ITelemetryService telemetry, LambdaHistory history, ICapabilityCatalog capabilities,
                                   IShowcaseService showcases, IDomainRegistry domains, IStorageService storage, IAnalyticsStore analytics,
-                                  IQuietHoursService quietHours, IOptimizationService optimization, IAgentJournal agents, ILogger<LambdaRemoval> logger)
+                                  IQuietHoursService quietHours, IOptimizationService optimization, IAgentJournal agents, IProblemService problems,
+                                  IProblemReporter reporter, ILogger<LambdaRemoval> logger)
 {
 
     public async ValueTask RemoveAsync(LambdaDbContext database, LambdaEntity lambda)
@@ -71,11 +73,15 @@ public sealed class LambdaRemoval(IDeploymentService deployments, ITelemetryServ
 
         await database.SaveChangesAsync();
 
+        // what went wrong with it is over, and what is left of it - data that
+        // cannot be removed - is still read by the key it had
+        await problems.DetachAsync(lambda.Id);
+
         // its data, wherever each capability keeps it, with the copies of its
         // features - once the lambda is gone, so a removal that fails before
-        // leaves its data with it. One that fails is logged and keeps no
-        // other from deleting its own: nothing could ask again for a lambda
-        // that is gone.
+        // leaves its data with it. One that fails is logged, a problem of the
+        // operator's, and keeps no other from deleting its own: nothing could
+        // ask again for a lambda that is gone.
         foreach (var capability in capabilities.Installed.OfType<IStatefulCapability>())
         {
             try
@@ -85,6 +91,9 @@ public sealed class LambdaRemoval(IDeploymentService deployments, ITelemetryServ
             catch (Exception e)
             {
                 logger.LogError(e, "Failed to delete the data of capability {Capability} of deleted lambda {Lambda}", capability.Id, lambda.PublicKey);
+
+                // the operator's to remove by hand, and to resolve once done
+                reporter.Notice(ProblemNotices.LambdaData(capability.Id, lambda.Id, lambda.PublicKey, e.Message));
             }
         }
 

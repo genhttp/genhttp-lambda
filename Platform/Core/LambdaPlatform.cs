@@ -17,6 +17,7 @@ using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Integrations;
 using GenHTTP.Lambda.Services.Logging;
 using GenHTTP.Lambda.Services.Meta;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.Protection;
 using GenHTTP.Lambda.Services.Settings;
 using GenHTTP.Lambda.Services.Storage;
@@ -418,6 +419,11 @@ public sealed class LambdaPlatform : IAsyncDisposable
 
         await Scheduler.DisposeAsync();
 
+        // what this server noticed and did not write yet, as the jobs stopped
+        // writing it - a problem that goes on is noticed again, but one seen
+        // last before a restart is not lost with it
+        await FlushProblemsAsync();
+
         await Services.DisposeAsync();
 
         // built before the container, so not the container's to dispose of
@@ -440,6 +446,24 @@ public sealed class LambdaPlatform : IAsyncDisposable
     /// everything else goes is still written down - and what the log keeps
     /// queued gets its chance to leave.
     /// </summary>
+    /// <summary>
+    /// Writes the problems this server noticed, for a while at most: a
+    /// database that does not answer must not hold up the shutdown.
+    /// </summary>
+    private async ValueTask FlushProblemsAsync()
+    {
+        try
+        {
+            using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+            await Services.GetRequiredService<IProblemService>().FlushAsync(patience.Token);
+        }
+        catch (Exception e)
+        {
+            Loggers.CreateLogger<LambdaPlatform>().LogWarning(e, "Failed to write the problems noticed before stopping");
+        }
+    }
+
     internal static async ValueTask DisposeLoggingAsync(ILoggerFactory loggers, LogService log, ILogProvider provider)
     {
         loggers.Dispose();

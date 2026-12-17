@@ -53,6 +53,8 @@ public sealed class OperatorMcpTests
         await fixture.DeleteEveryLambdaAsync();
         await TheOperatorSetsWhatTiersAllowAndDecidesWhatWaitsAsync(fixture);
         await fixture.DeleteEveryLambdaAsync();
+        await TheOperatorsAgentSeesAndDecidesTheProblemsAsync(fixture);
+        await fixture.DeleteEveryLambdaAsync();
         await EverythingThePanelShowsIsReadAndBoundedAsync(fixture);
         await fixture.DeleteEveryLambdaAsync();
         await AnOperatorsAgentTakesALambdaThroughWhatThePanelDoesAsync(fixture);
@@ -264,6 +266,10 @@ public sealed class OperatorMcpTests
         ["POST /admin/storage/measure"] = "read_storage",
         ["GET /admin/blocks"] = "list_address_blocks",
         ["DELETE /admin/blocks/{id}"] = "remove_address_block",
+        ["GET /admin/problems"] = "list_problems",
+        ["GET /admin/problems/{id}"] = "read_problem",
+        ["POST /admin/problems/{id}/dismiss"] = "dismiss_problem",
+        ["POST /admin/problems/{id}/resolve"] = "resolve_problem",
         ["GET /admin/capabilities"] = "list_capabilities",
         ["PUT /admin/capabilities/{capability}"] = "change_capability_rules",
         ["GET /admin/capabilities/requests"] = "list_capability_requests",
@@ -608,6 +614,87 @@ public sealed class OperatorMcpTests
 
         Assert.IsTrue(unoffered["result"]!["isError"]!.GetValue<bool>(), "an option there is none of is refused");
         Assert.IsFalse((await CallAsync(fixture, "read_agent_settings"))["agentConfigured"]!.GetValue<bool>());
+    }
+
+    private static async Task TheOperatorsAgentSeesAndDecidesTheProblemsAsync(LambdaFixture fixture)
+    {
+        const string connecting = "var http = new System.Net.Http.HttpClient();\nreturn Inline.Create().Get(() => \"connects\");";
+
+        var lambda = await fixture.CreateLambdaAsync("forecast");
+
+        using (var asked = await fixture.SendAsync(HttpMethod.Put, $"/api/v1/lambdas/{lambda.PrivateKey}/capabilities/connectivity/request", new CapabilityRequest("api.weather.example")))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, asked.StatusCode, await asked.Content.ReadAsStringAsync());
+        }
+
+        await CallAsync(fixture, "decide_capability", new JsonObject { ["publicKey"] = "forecast", ["capability"] = "connectivity", ["allow"] = true });
+
+        await fixture.DeployAsync(lambda.PrivateKey, connecting);
+
+        // taken back, what it has online no longer builds
+        await CallAsync(fixture, "decide_capability", new JsonObject { ["publicKey"] = "forecast", ["capability"] = "connectivity", ["allow"] = false });
+
+        using (var visit = await fixture.GetAsync("/lambda/forecast/"))
+        {
+            Assert.AreEqual(HttpStatusCode.InternalServerError, visit.StatusCode, "it no longer builds");
+        }
+
+        var overview = await CallAsync(fixture, "read_overview");
+
+        Assert.AreEqual(1, overview["waiting"]!["problems"]!["open"]!.GetValue<int>(), "the overview counts the problem, as the dashboard does");
+        Assert.AreEqual("forecast", overview["waiting"]!["problems"]!["lambdas"]![0]!.GetValue<string>());
+
+        var listed = await CallAsync(fixture, "list_problems", new JsonObject { ["state"] = "open" });
+
+        var problem = listed["problems"]!.AsArray().Single()!;
+
+        var id = problem["id"]!.GetValue<long>();
+
+        Assert.AreEqual("lambda-build", problem["kind"]!.GetValue<string>());
+        Assert.AreEqual("forecast", problem["lambda"]!["publicKey"]!.GetValue<string>());
+        Assert.IsNull(problem["details"], "a list carries no details");
+        Assert.AreEqual(1, listed["counts"]!["open"]!.GetValue<int>());
+
+        var read = await CallAsync(fixture, "read_problem", new JsonObject { ["id"] = id });
+
+        Assert.IsTrue(read["details"]!["diagnostics"]!.AsArray().Any(d => d!["id"]!.GetValue<string>() == "LAMBDA0003"), "with what the build said");
+
+        Assert.HasCount(1, (await CallAsync(fixture, "read_lambda", new JsonObject { ["publicKey"] = "forecast" }))["openProblems"]!.AsArray(),
+                        "the lambda's page has it");
+
+        foreach (var (tool, arguments) in new (string, JsonObject)[]
+                 {
+                     ("list_problems", new JsonObject()),
+                     ("read_problem", new JsonObject { ["id"] = id }),
+                     ("read_lambda", new JsonObject { ["publicKey"] = "forecast" })
+                 })
+        {
+            Assert.DoesNotContain(lambda.PrivateKey, (await ToolAsync(fixture, tool, arguments)).ToJsonString(), tool);
+        }
+
+        var dismissed = await CallAsync(fixture, "dismiss_problem", new JsonObject { ["id"] = id, ["note"] = "Known" });
+
+        Assert.AreEqual("dismissed", dismissed["state"]!.GetValue<string>());
+        Assert.AreEqual("Known", dismissed["trail"]!["dismissedNote"]!.GetValue<string>());
+        Assert.AreEqual(0, (await CallAsync(fixture, "read_overview"))["waiting"]!["problems"]!["open"]!.GetValue<int>(), "dismissed, it is not counted");
+
+        var resolved = await CallAsync(fixture, "resolve_problem", new JsonObject { ["id"] = id, ["note"] = "Moved to a proxy" });
+
+        Assert.AreEqual("resolved", resolved["state"]!.GetValue<string>());
+        Assert.AreEqual("operator", resolved["trail"]!["resolution"]!.GetValue<string>());
+
+        var again = await ToolAsync(fixture, "resolve_problem", new JsonObject { ["id"] = id });
+
+        Assert.IsTrue(again["result"]?["isError"]?.GetValue<bool>() == true, "a resolved problem is history");
+
+        var unknown = await ToolAsync(fixture, "list_problems", new JsonObject { ["kind"] = "forgotten" });
+
+        Assert.IsTrue(unknown["result"]?["isError"]?.GetValue<bool>() == true || unknown["error"] != null, "there is no such kind");
+
+        var said = (await fixture.LogAsync(LogLevel.Information)).Select(l => l.Text).ToList();
+
+        Assert.Contains($"Dismissed problem #{id} by operator", said, "what the operator's agent did is logged as the panel's is");
+        Assert.Contains($"Resolved problem #{id} by operator", said);
     }
 
     private static async Task EverythingThePanelShowsIsReadAndBoundedAsync(LambdaFixture fixture)

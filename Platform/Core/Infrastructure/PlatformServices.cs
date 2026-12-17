@@ -18,6 +18,7 @@ using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Operator;
 using GenHTTP.Lambda.Services.Optimization;
+using GenHTTP.Lambda.Services.Problems;
 using GenHTTP.Lambda.Services.Protection;
 using GenHTTP.Lambda.Services.QuietHours;
 using GenHTTP.Lambda.Services.Secrets;
@@ -308,6 +309,14 @@ internal static class PlatformServices
         services.AddSingleton<IOperatorLambdas, OperatorLambdas>();
         services.AddSingleton<IOperatorMonitoring, OperatorMonitoring>();
 
+        // what notices a problem only queues it, so any service may take the
+        // reporter without the container going round in a circle
+        services.AddSingleton<ProblemQueue>();
+        services.AddSingleton<IProblemReporter>(provider => provider.GetRequiredService<ProblemQueue>());
+        services.AddSingleton<ProblemRecords>();
+        services.AddSingleton<IProblemService, ProblemService>();
+        services.AddSingleton<IProblemObserver, ProblemLog>();
+
         return services;
     }
 
@@ -356,6 +365,7 @@ internal static class PlatformServices
         services.AddSingleton<IBackgroundJob, StorageCensusJob>();
         services.AddSingleton<IBackgroundJob, QuietHoursJob>();
         services.AddSingleton<IBackgroundJob, OptimizationJob>();
+        services.AddSingleton<IBackgroundJob, ProblemJob>();
         services.AddSingleton<BackgroundScheduler>();
 
         return services;
