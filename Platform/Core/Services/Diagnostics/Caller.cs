@@ -19,7 +19,14 @@ public static class Caller
     /// </summary>
     public static CallerInfo? Ambient => Current.Value;
 
-    public static IDisposable Enter(CallerInfo caller)
+    /// <summary>
+    /// Names the caller of what is done here until it is left again.
+    /// </summary>
+    /// <remarks>
+    /// Left by a value rather than an object: it is entered for every request,
+    /// and only ever in a <c>using</c>.
+    /// </remarks>
+    public static Leave Enter(CallerInfo caller)
     {
         var previous = Current.Value;
 
@@ -28,7 +35,10 @@ public static class Caller
         return new Leave(previous);
     }
 
-    private sealed class Leave(CallerInfo? previous) : IDisposable
+    /// <summary>
+    /// Names the caller there was before again, when disposed.
+    /// </summary>
+    public readonly struct Leave(CallerInfo? previous) : IDisposable
     {
         public void Dispose() => Current.Value = previous;
     }
