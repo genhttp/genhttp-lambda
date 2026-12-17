@@ -2,7 +2,6 @@ using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Configuration;
-using GenHTTP.Lambda.Api.Logging;
 using GenHTTP.Lambda.Services.Logging;
 using GenHTTP.Lambda.Services.Protection;
 
@@ -33,7 +32,7 @@ public sealed class LambdaOutputConcern(ILogService log, LambdaOptions options) 
             return await content.HandleAsync(request);
         }
 
-        using (LambdaOutput.Enter(new OutputScope(log, options.MaxOutputLines, new LogLambda(lambda.Id, lambda.PublicKey, lambda.Feature?.Id))))
+        using (LambdaOutput.Enter(new OutputScope(log, options.MaxOutputLines, lambda.Log)))
         {
             return await content.HandleAsync(request);
         }

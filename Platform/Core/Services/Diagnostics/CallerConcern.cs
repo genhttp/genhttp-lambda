@@ -120,7 +120,7 @@ public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces place
         var lambda = visit?.Lambda ?? request.GetLambda();
 
         log.Write(new LogRequest(DateTimeOffset.UtcNow, level,
-                                 lambda != null ? new LogLambda(lambda.Id, lambda.PublicKey, lambda.Feature?.Id) : null,
+                                 lambda?.Log,
                                  caller.Log, caller.Method, caller.Path, status, bytes, took));
     }
 

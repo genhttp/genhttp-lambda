@@ -45,9 +45,16 @@ public sealed class OutputScope(ILogService log, int most, LogLambda? lambda = n
     /// </remarks>
     private int Most { get; } = most;
 
-    private StringBuilder Pending { get; } = new();
-
-    private Lock Gate { get; } = new();
+    /// <summary>
+    /// The line being gathered and the lock around it, made by the first
+    /// piece written.
+    /// </summary>
+    /// <remarks>
+    /// Every request to a lambda has a scope, and most print nothing: a
+    /// buffer and a lock made up front for each of them were most of what
+    /// capturing output cost a request.
+    /// </remarks>
+    private Gathering? _gathering;
 
     private int Said { get; set; }
 
@@ -62,13 +69,21 @@ public sealed class OutputScope(ILogService log, int most, LogLambda? lambda = n
     /// </summary>
     public void Feed(ReadOnlySpan<char> text, bool error)
     {
-        lock (Gate)
+        var gathering = Volatile.Read(ref _gathering) ?? Interlocked.CompareExchange(ref _gathering, new Gathering(), null) ?? _gathering!;
+
+        var pending = gathering.Pending;
+
+        lock (gathering.Gate)
         {
             // stdout and stderr share the buffer, so a switch between them ends
             // the line rather than letting the two run together
             if (Stream != error)
             {
-                Settle(locked: true);
+                if (pending.Length > 0)
+                {
+                    Emit(pending);
+                }
+
                 Stream = error;
             }
 
@@ -76,15 +91,15 @@ public sealed class OutputScope(ILogService log, int most, LogLambda? lambda = n
             {
                 if (c == '\n')
                 {
-                    Emit();
+                    Emit(pending);
                 }
                 else if (c != '\r')
                 {
                     // past the cap the rest of the line is dropped, but the
                     // line is still closed by its newline
-                    if (Pending.Length < MaxLine)
+                    if (pending.Length < MaxLine)
                     {
-                        Pending.Append(c);
+                        pending.Append(c);
                     }
                 }
             }
@@ -94,34 +109,28 @@ public sealed class OutputScope(ILogService log, int most, LogLambda? lambda = n
     /// <summary>
     /// Writes out anything left over without a newline to end it.
     /// </summary>
-    public void Settle() => Settle(locked: false);
-
-    private void Settle(bool locked)
+    public void Settle()
     {
-        if (locked)
+        // nothing written, nothing left over
+        if (Volatile.Read(ref _gathering) is not { } gathering)
         {
-            if (Pending.Length > 0)
-            {
-                Emit();
-            }
-
             return;
         }
 
-        lock (Gate)
+        lock (gathering.Gate)
         {
-            if (Pending.Length > 0)
+            if (gathering.Pending.Length > 0)
             {
-                Emit();
+                Emit(gathering.Pending);
             }
         }
     }
 
-    private void Emit()
+    private void Emit(StringBuilder pending)
     {
-        var text = Pending.ToString();
+        var text = pending.ToString();
 
-        Pending.Clear();
+        pending.Clear();
 
         if (Said >= Most)
         {
@@ -141,6 +150,17 @@ public sealed class OutputScope(ILogService log, int most, LogLambda? lambda = n
         }
 
         log.Write(new LogOutput(DateTimeOffset.UtcNow, Stream ? LogLevel.Error : LogLevel.Information, Lambda, caller, text, Stream));
+    }
+
+    #endregion
+
+    #region Types
+
+    private sealed class Gathering
+    {
+        public StringBuilder Pending { get; } = new();
+
+        public Lock Gate { get; } = new();
     }
 
     #endregion
