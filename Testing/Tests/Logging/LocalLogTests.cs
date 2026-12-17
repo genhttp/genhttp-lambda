@@ -239,6 +239,37 @@ public sealed class LocalLogTests
     }
 
     [TestMethod]
+    public async Task ALineNamingTheCallerKeptIsKeptAsItCame()
+    {
+        var log = Log();
+
+        // as the platform names a visitor: by the same caller every time
+        var visitor = new LogCaller("203.0.113.7", "curl/8");
+
+        var first = Request("/a") with { Caller = visitor };
+        var again = Request("/b") with { Caller = visitor };
+        var printed = Printed("a line") with { Caller = visitor };
+        var lengthy = Request("/" + new string('x', 16_000)) with { Caller = visitor };
+        var copied = Request("/c") with { Caller = visitor with { } };
+
+        foreach (var entry in new LogEvent[] { first, again, printed, lengthy, copied })
+        {
+            log.Write(entry);
+        }
+
+        var page = await log.ReadAsync(new LogQuery(0, LogLevel.Information, 5000));
+
+        Assert.AreSame(first, page.Entries[0].Event, "the first of the caller, who is kept as named");
+        Assert.AreSame(again, page.Entries[1].Event, "a request again, nothing to change");
+        Assert.AreSame(printed, page.Entries[2].Event, "a print, nothing to change");
+        Assert.AreNotSame(lengthy, page.Entries[3].Event, "a line to cut is cut");
+        Assert.IsLessThan(4016, TextOf(page.Entries[3]).Length);
+
+        Assert.AreNotSame(copied, page.Entries[4].Event, "a caller like the one kept is named by the one kept");
+        Assert.AreSame(visitor, page.Entries[4].Event.Caller);
+    }
+
+    [TestMethod]
     public async Task SharingStopsRatherThanGrowingWithoutBound()
     {
         var log = Log(b => b.Lines(10_000));

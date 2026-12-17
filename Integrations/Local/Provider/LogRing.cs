@@ -549,9 +549,20 @@ internal sealed class LogRing
     /// properties and the template of a record are for a log server to search
     /// by.
     /// </summary>
+    /// <remarks>
+    /// A request or a print that names the caller shared already and has
+    /// nothing to cut is kept as it came: there is one for every request, and
+    /// copying it changed nothing.
+    /// </remarks>
     private LogEvent Keep(LogEvent entry)
     {
         var caller = Pool.Share(entry.Caller);
+
+        if (ReferenceEquals(caller, entry.Caller)
+         && entry is LogRequest { Path.Length: <= MaxText } or LogOutput { Text.Length: <= MaxText })
+        {
+            return entry;
+        }
 
         return entry switch
         {
