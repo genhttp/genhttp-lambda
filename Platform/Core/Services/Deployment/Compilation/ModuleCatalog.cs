@@ -128,16 +128,15 @@ public static class ModuleCatalog
             "System.IO",
             "System.Linq",
             "System.Text",
-            "System.Text.Json",
-            "System.Text.Json.Serialization",
             "System.Threading",
             "System.Threading.Tasks"
         ];
 
         string[] api =
         [
-            // what Workspace, Resources, Secret and Database are, for code that hands them on
+            // what Workspace, Resources, Serializer, Secret and Database are, for code that hands them on
             "GenHTTP.Lambda.Capabilities",
+            "GenHTTP.Lambda.Capabilities.Serialization",
             "GenHTTP.Api.Content",
             // [Summary], [Remarks], [Tag], [Response]: what a webservice says
             // about itself in its OpenAPI description, and a tool to an agent

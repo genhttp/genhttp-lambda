@@ -1,5 +1,6 @@
 using GenHTTP.Lambda.Api.Capabilities;
 using GenHTTP.Lambda.Capabilities;
+using GenHTTP.Lambda.Capabilities.Serialization;
 using GenHTTP.Lambda.Services.Deployment.Model;
 
 namespace GenHTTP.Lambda.Services.Deployment.Compilation;
@@ -35,7 +36,7 @@ internal sealed record CapabilityGate(IReadOnlyList<LambdaMember> Members, IRead
     /// A gate that hands nothing of a capability and takes nothing away: the
     /// resources alone, and what every lambda is compiled against.
     /// </summary>
-    internal static CapabilityGate Nothing { get; } = new([new(LambdaSurface.Resources, typeof(ILambdaResources))], [], [],
+    internal static CapabilityGate Nothing { get; } = new([new(LambdaSurface.Resources, typeof(ILambdaResources)), new(LambdaSurface.Serializer, typeof(ILambdaSerialization))], [], [],
                                                           new HashSet<string>(StringComparer.OrdinalIgnoreCase), [], [], false);
 
     /// <summary>
@@ -47,7 +48,11 @@ internal sealed record CapabilityGate(IReadOnlyList<LambdaMember> Members, IRead
 
         var withheld = installed.Where(c => !settings.Grants(c.Id)).ToList();
 
-        var members = new List<LambdaMember> { new(LambdaSurface.Resources, typeof(ILambdaResources)) };
+        var members = new List<LambdaMember>
+        {
+            new(LambdaSurface.Resources, typeof(ILambdaResources)),
+            new(LambdaSurface.Serializer, typeof(ILambdaSerialization))
+        };
 
         members.AddRange(granted.Select(c => c.Compilation.Binding).OfType<CapabilityBinding>().Select(b => new LambdaMember(b.MemberName, b.ContractType)));
 

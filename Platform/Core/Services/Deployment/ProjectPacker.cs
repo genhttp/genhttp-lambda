@@ -142,7 +142,7 @@ public static class ProjectPacker
     /// its capabilities: what reads the resources, which are no capability, and
     /// what configures Entity Framework on the database.
     /// </summary>
-    internal static IReadOnlySet<string> OwnFiles { get; } = new HashSet<string>(["LocalFolder.cs", "LocalResources.cs", "EntityFramework.cs"], StringComparer.OrdinalIgnoreCase);
+    internal static IReadOnlySet<string> OwnFiles { get; } = new HashSet<string>(["LocalFolder.cs", "LocalResources.cs", "LocalSerializer.cs", "EntityFramework.cs"], StringComparer.OrdinalIgnoreCase);
 
     #region Functionality
 
@@ -600,9 +600,10 @@ public static class ProjectPacker
         yield return ($"{Root}LambdaEnvironment.cs", EnvironmentOf(exported));
         yield return ($"{Root}Handlers.cs", Resource("Handlers.cs"));
 
-        // the resources are no capability: every lambda has them
+        // resources and serialization are implicit platform capabilities: every lambda has them
         yield return ($"{Root}Capabilities/LocalFolder.cs", Resource("LocalFolder.cs"));
         yield return ($"{Root}Capabilities/LocalResources.cs", Resource("LocalResources.cs"));
+        yield return ($"{Root}Capabilities/LocalSerializer.cs", Resource("LocalSerializer.cs"));
 
         foreach (var file in exported.SelectMany(c => c.Export.Files).DistinctBy(f => f.Path, StringComparer.OrdinalIgnoreCase))
         {
@@ -647,7 +648,7 @@ public static class ProjectPacker
 
         var scoped = string.Concat(bound.Select(c => $"\n\n    public static {c.TypeName} {c.Member} => LambdaEnvironment.{c.Member};"));
 
-        var named = string.Join(", ", ["Resources", .. bound.Select(c => c.Member!)]);
+        var named = string.Join(", ", ["Resources", "Serializer", .. bound.Select(c => c.Member!)]);
 
         return $$"""
             namespace Platform;
@@ -662,7 +663,10 @@ public static class ProjectPacker
                 public static readonly ILambdaResources Resources = new LocalResources(Path.Combine(AppContext.BaseDirectory, "resources"));
 
                 /// <summary>What the resources were called before.</summary>
-                public static ILambdaResources Assets => Resources;{{members}}
+                public static ILambdaResources Assets => Resources;
+
+                /// <summary>Hardened JSON, XML, YAML and ProtoBuf serialization.</summary>
+                public static readonly ILambdaSerialization Serializer = new LocalSerializer();{{members}}
             }
 
             /// <summary>
@@ -670,7 +674,9 @@ public static class ProjectPacker
             /// </summary>
             public static class LambdaScope
             {
-                public static ILambdaResources Resources => LambdaEnvironment.Resources;{{scoped}}
+                public static ILambdaResources Resources => LambdaEnvironment.Resources;
+
+                public static ILambdaSerialization Serializer => LambdaEnvironment.Serializer;{{scoped}}
             }
 
             """;

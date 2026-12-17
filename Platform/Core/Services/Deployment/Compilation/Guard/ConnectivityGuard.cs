@@ -56,8 +56,7 @@ internal static class ConnectivityGuard
         "WebRequest", "HttpWebRequest", "FtpWebRequest", "WebClient",
         "Socket", "TcpClient", "TcpListener", "UdpClient", "NetworkStream", "ClientWebSocket", "QuicConnection", "QuicListener",
         "Dns", "Ping", "NetworkInterface", "SmtpClient",
-        "NamedPipeClientStream", "NamedPipeServerStream", "AnonymousPipeClientStream", "AnonymousPipeServerStream",
-        "XmlUrlResolver", "XmlSecureResolver"
+        "NamedPipeClientStream", "NamedPipeServerStream", "AnonymousPipeClientStream", "AnonymousPipeServerStream"
     };
 
     /// <summary>

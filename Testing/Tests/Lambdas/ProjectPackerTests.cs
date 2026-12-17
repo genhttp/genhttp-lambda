@@ -37,7 +37,7 @@ public sealed class ProjectPackerTests
         new("shelf.cs", """
             public sealed class Shelf
             {
-                private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+                private static readonly JsonOptions Json = JsonOptions.Default;
 
                 public IEnumerable<string> All() => ["one", "two"];
             }
@@ -62,7 +62,8 @@ public sealed class ProjectPackerTests
                  ["my-lambda/my-lambda.csproj", "my-lambda/Program.cs", "my-lambda/Project.cs", "my-lambda/Shelf.cs",
                   "my-lambda/Platform/Usings.cs", "my-lambda/Platform/LambdaEnvironment.cs", "my-lambda/Platform/Handlers.cs",
                   "my-lambda/Platform/Capabilities/LocalFolder.cs", "my-lambda/Platform/Capabilities/LocalResources.cs",
-                  "my-lambda/Platform/Contracts/ILambdaWorkspace.cs", "my-lambda/Platform/Contracts/ILambdaDatabase.cs", "my-lambda/Dockerfile",
+                  "my-lambda/Platform/Capabilities/LocalSerializer.cs",
+                  "my-lambda/Platform/Contracts/ILambdaWorkspace.cs", "my-lambda/Platform/Contracts/ILambdaDatabase.cs", "my-lambda/Platform/Contracts/ILambdaSerialization.cs", "my-lambda/Dockerfile",
                   "my-lambda/resources/site/index.html", "my-lambda/resources/site/dot.gif"])
         {
             Assert.Contains(wanted, names);
@@ -203,8 +204,9 @@ public sealed class ProjectPackerTests
     {
         var usings = Read(Pack(Lambda, Files), "my-lambda/Platform/Usings.cs");
 
-        // Shelf.cs names JsonSerializerOptions without a using, as it could on the platform
-        Assert.Contains("global using System.Text.Json;", usings);
+        // Shelf.cs names JsonOptions without a using, as it could on the platform
+        Assert.Contains("global using GenHTTP.Lambda.Capabilities.Serialization;", usings);
+        Assert.DoesNotContain("global using System.Text.Json;", usings);
         Assert.Contains("global using GenHTTP.Modules.Layouting;", usings);
         Assert.Contains("global using static Platform.LambdaScope;", usings);
     }
@@ -441,6 +443,14 @@ public sealed class ProjectPackerTests
         var feed = Path.Combine(root, "feed");
 
         const string Version = "0.0.1-release-test";
+
+        // Drop any stale cached copy of this test package from previous runs so
+        // dotnet build resolves the freshly packed contracts from the local feed.
+        var cached = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages", "genhttp.lambda.capabilities", Version);
+        if (Directory.Exists(cached))
+        {
+            Directory.Delete(cached, recursive: true);
+        }
 
         var contracts = Path.Combine(Repository(), "API", "Capabilities", "GenHTTP.Lambda.Capabilities.csproj");
 

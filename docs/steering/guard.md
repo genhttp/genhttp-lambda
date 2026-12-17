@@ -70,11 +70,14 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   (`System.Reflection`, runtime handles, `IServiceProvider`) is refused as
   the type of any expression; of `Type` only what describes it; `object.GetType()`,
   `Activator`, `CryptoConfig`, `Create(string)` algorithms, `RuntimeHelpers`,
-  `DynamicInvoke`; serializer type resolution and non-public member hooks
-  (Newtonsoft `TypeNameHandling`/`ConstructorHandling`/binders/contracts/fields,
-  protobuf `DynamicType`/options/`SkipConstructor`/string `ProtoInclude`,
-  YamlDotNet private constructors/non-public properties); a delegate never
-  becomes `object`.
+  `DynamicInvoke`; a delegate never becomes `object`.
+- **Direct serialization libraries**: `Newtonsoft.Json`, `YamlDotNet` and
+  `protobuf-net` are excluded from references (`ReferenceProvider`);
+  `System.Text.Json`, `System.Net.Http.Json`, `System.Xml`,
+  `System.Runtime.Serialization` and GenHTTP's direct serializer hooks (see
+  reference) are refused, pointing to `Serializer` (`ILambdaSerialization`),
+  which enforces hardened defaults and runtime type validation
+  (`SerializationTypeGuard`).
 - **The host**: `Environment`, `AppContext`, `AppDomain`, `GC`, threads,
   named handles, `System.Diagnostics`, `Microsoft.VisualBasic`, native code
   and memory (`InteropServices`, `Unsafe`, pointers), the attributes that
@@ -84,9 +87,7 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   `File` and its kind; `Path` but for its work on strings (`Assessed`, an
   allow-list within a refused type); the overloads whose first parameter is
   a path, a file, a URI or a directory by its name (which, in the
-  reference). XML from an address is refused even where the lambda
-  connects: an address may be `file:`; so is `XmlResolver` and every resolver
-  that reads files or fetches URIs.
+  reference). `DataSet`/`DataTable` XML methods are refused altogether.
 - **What every lambda shares**: writing a static property or field, or
   subscribing to a static event, of a type not the lambda's (the default
   culture, `TaskScheduler.UnobservedTaskException`); `Console.SetOut` and the
@@ -111,13 +112,12 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   listeners, `Bind`/`Listen`/`Accept`, a port taken by `UdpClient`, Unix
   domain sockets, `SocketAddress`, a socket made of a handle.
 - **What reflection makes and fills of what it is handed**: a serializer
-  given a type, `new T()`, `PopulateObject`, GenHTTP binding handler
-  arguments - what it could make or set is judged as if written, to any
-  depth, through the lambda's types, enums, abstract types, interfaces and
-  populated collection elements (`HostGuard.Making.cs`; see reference).
-  A value converted to a type that hides what could be filled of it is judged
-  there unless a `Keeping` constructor takes it; a `Tainted` interface
-  (`IContractResolver`) keeps the check on where it is handed on.
+  given a type, `new T()`, GenHTTP binding handler arguments - what it could
+  make or set is judged as if written, to any depth, through the lambda's
+  types, enums, abstract types, interfaces and populated collection elements
+  (`HostGuard.Making.cs`; see reference). A value converted to a type that
+  hides what could be filled of it is judged there unless a `Keeping`
+  constructor takes it.
 - **What a capability claims** (`SmtpClient`, `FromWeb`) is `LAMBDA0003`
   or `LAMBDA0004`, after the policy - [surfaces.md](surfaces.md).
 - **The scaffolding**: what the platform generates around the code is

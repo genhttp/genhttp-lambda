@@ -54,8 +54,7 @@ public sealed class ConnectivityTests
         ("var socket = new System.Net.WebSockets.ClientWebSocket();\nreturn Inline.Create();", "a WebSocket client"),
         ("var mail = new System.Net.Mail.SmtpClient(\"smtp.example.com\");\nreturn Inline.Create();", "a mail client"),
         ("var request = System.Net.WebRequest.Create(\"https://example.com/\");\nreturn Inline.Create();", "a request of old"),
-        ("var page = System.Xml.Linq.XDocument.Load(\"https://example.com/feed.xml\");\nreturn Inline.Create();", "XML read from an address"),
-        ("var reader = new System.Xml.XmlTextReader(\"https://example.com/feed.xml\");\nreturn Inline.Create();", "an XML reader made with an address"),
+        ("var data = new System.Data.DataSet();\ndata.ReadXml(\"https://example.com/data.xml\");\nreturn Inline.Create();", "a DataSet read from an address"),
         ("var pipe = new System.IO.Pipes.NamedPipeClientStream(\".\", \"/var/run/docker.sock\");\nreturn Inline.Create();", "a socket of the machine"),
         ("return Inline.Create().Add(BearerAuthentication.Create().Issuer(\"https://login.example.com/\"));", "the keys of a token's issuer")
     ];
@@ -78,16 +77,16 @@ public sealed class ConnectivityTests
             Assert.Contains("from the lambda's page", refusal.Message, $"{how}: and what to do instead");
         }
 
-        // an address family, a mail address, XML from a string, encoding for
+        // an address family, a mail address, XML parsed via Serializer, encoding for
         // a page - and names of the lambda's own - connect to nothing
         var alike = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("""
             using System.Net.Sockets;
 
             var mail = new System.Net.Mail.MailAddress("someone@example.com");
-            var feed = System.Xml.Linq.XDocument.Parse("<feed/>");
+            var feed = Serializer.Xml.Parse("<feed/>");
             var safe = System.Net.WebUtility.HtmlEncode("<b>");
 
-            return Inline.Create().Get((IRequest request) => new Ping(request.Client.Address?.AddressFamily == AddressFamily.InterNetworkV6, mail.Host, feed.Root!.Name.LocalName, safe));
+            return Inline.Create().Get((IRequest request) => new Ping(request.Client.Address?.AddressFamily == AddressFamily.InterNetworkV6, mail.Host, feed.Name, safe));
 
             record Ping(bool Six, string Host, string Root, string Safe);
             """));
@@ -101,7 +100,7 @@ public sealed class ConnectivityTests
 
             var http = new HttpClient();
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            var feed = async () => System.Xml.Linq.XDocument.Load(await http.GetStreamAsync("https://example.com/feed.xml"));
+            var feed = async () => await Serializer.Xml.ParseAsync(await http.GetStreamAsync("https://example.com/feed.xml"));
 
             return Content.From(Resource.FromString("networking is available"));
             """), settings: fixture.Rules.SettingsFor(LambdaTier.Sandbox).With(CapabilityIds.Connectivity));

@@ -41,25 +41,18 @@ internal static partial class HostGuard
         "System.ComponentModel.DataAnnotations", "System.ComponentModel.DataAnnotations.Schema",
         "System.Data", "System.Data.Common", "System.Data.SqlTypes", "System.Diagnostics.CodeAnalysis", "System.Drawing",
         "System.Formats.Asn1", "System.Formats.Tar", "System.Globalization", "System.IO.Compression", "System.IO.Pipelines", "System.Linq",
-        "System.Net.Http.Json", "System.Net.Mail", "System.Net.Mime", "System.Net.Security", "System.Net.ServerSentEvents", "System.Net.Sockets",
+        "System.Net.Mail", "System.Net.Mime", "System.Net.Security", "System.Net.ServerSentEvents", "System.Net.Sockets",
         "System.Numerics", "System.Numerics.Colors", "System.Security.Authentication", "System.Security.Claims",
-        "System.Text", "System.Text.Encodings.Web", "System.Text.Json", "System.Text.Json.Nodes", "System.Text.Json.Schema",
-        "System.Text.Json.Serialization", "System.Text.Json.Serialization.Metadata", "System.Text.RegularExpressions", "System.Text.Unicode",
+        "System.Text", "System.Text.Encodings.Web", "System.Text.RegularExpressions", "System.Text.Unicode",
         "System.Threading.Channels", "System.Threading.Tasks", "System.Threading.Tasks.Dataflow", "System.Threading.Tasks.Sources",
         "System.Timers", "System.Transactions", "System.Web",
-        "System.Xml", "System.Xml.Linq", "System.Xml.Schema", "System.Xml.Serialization", "System.Xml.XPath",
 
         // what GenHTTP and Entity Framework are built on in turn, and serve
-        // lambdas as they are: templates, caches, logging, tokens, the
-        // serializers of its formats
+        // lambdas as they are: templates, caches, logging, tokens
         "Cottle", "Cottle.Builtins", "Cottle.Documents", "Cottle.Exceptions", "Cottle.Functions", "Cottle.Settings", "Cottle.Stores", "Cottle.Values",
         "Microsoft.Extensions.Caching.Distributed", "Microsoft.Extensions.Caching.Memory", "Microsoft.Extensions.Logging",
         "Microsoft.Extensions.Logging.Abstractions", "Microsoft.Extensions.Options", "Microsoft.Extensions.Primitives",
-        "Microsoft.IdentityModel.JsonWebTokens", "Microsoft.IdentityModel.Tokens", "System.IdentityModel.Tokens.Jwt",
-        "Newtonsoft.Json", "Newtonsoft.Json.Bson", "Newtonsoft.Json.Converters", "Newtonsoft.Json.Linq",
-        "ProtoBuf", "ProtoBuf.WellKnownTypes",
-        "YamlDotNet.Core", "YamlDotNet.Core.Events", "YamlDotNet.RepresentationModel", "YamlDotNet.Serialization",
-        "YamlDotNet.Serialization.NamingConventions"
+        "Microsoft.IdentityModel.JsonWebTokens", "Microsoft.IdentityModel.Tokens", "System.IdentityModel.Tokens.Jwt"
     };
 
     /// <summary>
@@ -77,12 +70,6 @@ internal static partial class HostGuard
     /// </remarks>
     private static readonly Dictionary<string, HashSet<string>> Listed = new(StringComparer.Ordinal)
     {
-        ["Newtonsoft.Json.Serialization"] =
-        [
-            "CamelCaseNamingStrategy", "CamelCasePropertyNamesContractResolver", "DefaultContractResolver", "DefaultNamingStrategy",
-            "ErrorContext", "ErrorEventArgs", "IContractResolver", "KebabCaseNamingStrategy", "NamingStrategy", "OnErrorAttribute",
-            "SnakeCaseNamingStrategy"
-        ],
         ["System"] =
         [
             "AccessViolationException", "Action", "Action`1", "Action`10", "Action`11", "Action`12", "Action`13", "Action`14", "Action`15",
@@ -163,19 +150,6 @@ internal static partial class HostGuard
         [
             "ExceptionDispatchInfo"
         ],
-        ["System.Runtime.Serialization"] =
-        [
-            "CollectionDataContractAttribute", "DataContractAttribute", "DataContractSerializer", "DataContractSerializerExtensions",
-            "DataContractSerializerSettings", "DataMemberAttribute", "DateTimeFormat", "EmitTypeInformation", "EnumMemberAttribute",
-            "ExtensionDataObject", "IDeserializationCallback", "IExtensibleDataObject", "IgnoreDataMemberAttribute", "InvalidDataContractException",
-            "IObjectReference", "ISerializable", "KnownTypeAttribute", "OnDeserializedAttribute", "OnDeserializingAttribute", "OnSerializedAttribute",
-            "OnSerializingAttribute", "OptionalFieldAttribute", "SerializationException", "SerializationInfo", "StreamingContext",
-            "StreamingContextStates", "XmlObjectSerializer"
-        ],
-        ["System.Runtime.Serialization.Json"] =
-        [
-            "DataContractJsonSerializer", "DataContractJsonSerializerExtensions", "DataContractJsonSerializerSettings", "JsonReaderWriterFactory"
-        ],
         ["System.Security"] =
         [
             "SecurityException"
@@ -226,15 +200,6 @@ internal static partial class HostGuard
     /// </remarks>
     private static readonly Dictionary<string, HashSet<string>> Unlisted = new(StringComparer.Ordinal)
     {
-        ["Newtonsoft.Json.Serialization"] =
-        [
-            "DefaultSerializationBinder", "DiagnosticsTraceWriter", "DynamicValueProvider", "ExpressionValueProvider", "ExtensionDataGetter",
-            "ExtensionDataSetter", "IAttributeProvider", "IReferenceResolver", "ISerializationBinder", "ITraceWriter", "IValueProvider",
-            "JsonArrayContract", "JsonContainerContract", "JsonContract", "JsonDictionaryContract", "JsonDynamicContract",
-            "JsonISerializableContract", "JsonLinqContract", "JsonObjectContract", "JsonPrimitiveContract", "JsonProperty",
-            "JsonPropertyCollection", "JsonStringContract", "MemoryTraceWriter", "ObjectConstructor`1", "ReflectionAttributeProvider",
-            "ReflectionValueProvider", "SerializationCallback", "SerializationErrorCallback"
-        ],
         ["System"] =
         [
             "Activator", "AppContext", "AppDomain", "AppDomainSetup", "AppDomainUnloadedException", "ApplicationId", "ArgIterator",
@@ -327,19 +292,6 @@ internal static partial class HostGuard
         ["System.Runtime.ExceptionServices"] =
         [
             "ExceptionHandling", "FirstChanceExceptionEventArgs", "HandleProcessCorruptedStateExceptionsAttribute"
-        ],
-        ["System.Runtime.Serialization"] =
-        [
-            "ContractNamespaceAttribute", "DataContractResolver", "DeserializationToken", "ExportOptions", "Formatter", "FormatterConverter",
-            "FormatterServices", "IFormatter", "IFormatterConverter", "ISafeSerializationData", "ISerializationSurrogate",
-            "ISerializationSurrogateProvider", "ISerializationSurrogateProvider2", "ISurrogateSelector", "JsonFormatGeneratorStatics",
-            "ObjectIDGenerator", "ObjectManager", "SafeSerializationEventArgs", "SerializationBinder", "SerializationEntry",
-            "SerializationEventHandler", "SerializationInfoEnumerator", "SerializationObjectManager", "SurrogateSelector", "TypeLoadExceptionHolder",
-            "XmlSerializableServices", "XPathQueryGenerator", "XsdDataContractExporter"
-        ],
-        ["System.Runtime.Serialization.Json"] =
-        [
-            "IXmlJsonReaderInitializer", "IXmlJsonWriterInitializer"
         ],
         ["System.Security"] =
         [

@@ -1,0 +1,854 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Xml;
+using System.Xml.Serialization;
+
+using GenHTTP.Lambda.Capabilities.Serialization;
+
+using ProtoBuf.Meta;
+
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+using YamlDotNet.Serialization;
+using YamlDotNet.Serialization.NamingConventions;
+using YamlDotNet.Serialization.TypeInspectors;
+
+namespace Platform;
+
+/// <summary>
+/// Local implementation of <see cref="ILambdaSerialization"/> matching the
+/// platform's hardened defaults for JSON, XML, YAML and ProtoBuf.
+/// </summary>
+public sealed class LocalSerializer : ILambdaSerialization
+{
+    internal const int MaxPayloadBytes = 16 * 1024 * 1024;
+    internal const int MaxDepth = 64;
+    internal const int MaxNodes = 100_000;
+    internal static readonly UTF8Encoding Utf8NoBom = new(false);
+
+    public IJsonSerializer Json { get; } = new LocalJsonSerializer();
+
+    public IXmlSerializer Xml { get; } = new LocalXmlSerializer();
+
+    public IYamlSerializer Yaml { get; } = new LocalYamlSerializer();
+
+    public IProtobufSerializer Protobuf { get; } = new LocalProtobufSerializer();
+
+    internal static int ClampDepth(int requested) => Math.Clamp(requested, 1, MaxDepth);
+
+    internal static async ValueTask<byte[]> ReadBoundedAsync(Stream stream, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+
+        while (true)
+        {
+            var read = await stream.ReadAsync(chunk, cancellation);
+
+            if (read == 0)
+            {
+                break;
+            }
+
+            if (buffer.Length + read > MaxPayloadBytes)
+            {
+                throw new InvalidOperationException($"Payload exceeds maximum size of {MaxPayloadBytes} bytes.");
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.ToArray();
+    }
+
+    private sealed class LocalJsonSerializer : IJsonSerializer
+    {
+        private readonly ConcurrentDictionary<JsonOptions, JsonSerializerOptions> _options = [];
+
+        public string Serialize<T>(T value, JsonOptions? options = null)
+            => JsonSerializer.Serialize(value, Resolve(options));
+
+        public byte[] SerializeBytes<T>(T value, JsonOptions? options = null)
+            => JsonSerializer.SerializeToUtf8Bytes(value, Resolve(options));
+
+        public async ValueTask SerializeAsync<T>(Stream target, T value, JsonOptions? options = null, CancellationToken cancellation = default)
+            => await JsonSerializer.SerializeAsync(target, value, Resolve(options), cancellation);
+
+        public T? Deserialize<T>(string json, JsonOptions? options = null)
+            => JsonSerializer.Deserialize<T>(json, Resolve(options));
+
+        public T? Deserialize<T>(ReadOnlySpan<byte> utf8Json, JsonOptions? options = null)
+            => JsonSerializer.Deserialize<T>(utf8Json, Resolve(options));
+
+        public T? Deserialize<T>(JsonData data, JsonOptions? options = null)
+            => JsonSerializer.Deserialize<T>(data.RawJson, Resolve(options));
+
+        public async ValueTask<T?> DeserializeAsync<T>(Stream utf8Json, JsonOptions? options = null, CancellationToken cancellation = default)
+        {
+            var bytes = await ReadBoundedAsync(utf8Json, cancellation);
+            return JsonSerializer.Deserialize<T>(bytes, Resolve(options));
+        }
+
+        public JsonData Parse(string json, JsonOptions? options = null)
+        {
+            using var doc = JsonDocument.Parse(json, DocOptions(options));
+            return FromElement(doc.RootElement);
+        }
+
+        public JsonData Parse(ReadOnlySpan<byte> utf8Json, JsonOptions? options = null)
+        {
+            using var doc = JsonDocument.Parse(utf8Json.ToArray(), DocOptions(options));
+            return FromElement(doc.RootElement);
+        }
+
+        public async ValueTask<JsonData> ParseAsync(Stream utf8Json, JsonOptions? options = null, CancellationToken cancellation = default)
+        {
+            var bytes = await ReadBoundedAsync(utf8Json, cancellation);
+            using var doc = JsonDocument.Parse(bytes, DocOptions(options));
+            return FromElement(doc.RootElement);
+        }
+
+        private JsonSerializerOptions Resolve(JsonOptions? requested)
+        {
+            var source = requested ?? JsonOptions.Default;
+            var normalized = source with { MaxDepth = ClampDepth(source.MaxDepth) };
+
+            return _options.GetOrAdd(normalized, static o =>
+            {
+                var resolver = new DefaultJsonTypeInfoResolver
+                {
+                    Modifiers = { ApplyAttributes }
+                };
+
+                var opts = new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = o.CamelCase ? JsonNamingPolicy.CamelCase : null,
+                    WriteIndented = o.Indented,
+                    DefaultIgnoreCondition = o.IgnoreNulls ? JsonIgnoreCondition.WhenWritingNull : JsonIgnoreCondition.Never,
+                    PropertyNameCaseInsensitive = o.CaseInsensitive,
+                    AllowTrailingCommas = o.AllowTrailingCommas,
+                    ReadCommentHandling = o.AllowComments ? JsonCommentHandling.Skip : JsonCommentHandling.Disallow,
+                    MaxDepth = o.MaxDepth,
+                    IncludeFields = false,
+                    TypeInfoResolver = resolver
+                };
+
+                opts.Converters.Add(new JsonDataConverter());
+
+                if (o.EnumsAsStrings)
+                {
+                    opts.Converters.Add(new JsonStringEnumConverter());
+                }
+
+                return opts;
+            });
+        }
+
+        private static JsonDocumentOptions DocOptions(JsonOptions? requested)
+        {
+            var o = requested ?? JsonOptions.Default;
+
+            return new JsonDocumentOptions
+            {
+                AllowTrailingCommas = o.AllowTrailingCommas,
+                CommentHandling = o.AllowComments ? JsonCommentHandling.Skip : JsonCommentHandling.Disallow,
+                MaxDepth = ClampDepth(o.MaxDepth)
+            };
+        }
+
+        private static void ApplyAttributes(JsonTypeInfo typeInfo)
+        {
+            if (typeInfo.Kind != JsonTypeInfoKind.Object)
+            {
+                return;
+            }
+
+            for (var i = typeInfo.Properties.Count - 1; i >= 0; i--)
+            {
+                var prop = typeInfo.Properties[i];
+
+                if (prop.AttributeProvider is not ICustomAttributeProvider provider)
+                {
+                    continue;
+                }
+
+                if (provider.IsDefined(typeof(SerializedIgnoreAttribute), true))
+                {
+                    if (prop.AssociatedParameter != null)
+                    {
+                        prop.ShouldSerialize = static (_, _) => false;
+                    }
+                    else
+                    {
+                        typeInfo.Properties.RemoveAt(i);
+                    }
+
+                    continue;
+                }
+
+                if (provider.GetCustomAttributes(typeof(SerializedNameAttribute), true).OfType<SerializedNameAttribute>().FirstOrDefault() is { } named)
+                {
+                    prop.Name = named.Name;
+                }
+
+                if (provider.GetCustomAttributes(typeof(SerializedOrderAttribute), true).OfType<SerializedOrderAttribute>().FirstOrDefault() is { } ordered)
+                {
+                    prop.Order = ordered.Order;
+                }
+            }
+        }
+
+        internal static JsonData FromElement(JsonElement element)
+        {
+            var count = 0;
+
+            return Convert(element, ref count);
+
+            static JsonData Convert(JsonElement el, ref int nodes)
+            {
+                if (++nodes > MaxNodes)
+                {
+                    throw new InvalidOperationException($"JSON document exceeds maximum node count of {MaxNodes}.");
+                }
+
+                return el.ValueKind switch
+                {
+                    JsonValueKind.Null or JsonValueKind.Undefined => JsonData.Null,
+                    JsonValueKind.True => JsonData.FromBoolean(true),
+                    JsonValueKind.False => JsonData.FromBoolean(false),
+                    JsonValueKind.Number => JsonData.FromNumberRaw(el.GetRawText()),
+                    JsonValueKind.String => JsonData.FromString(el.GetString()),
+                    JsonValueKind.Array => ConvertArray(el, ref nodes),
+                    JsonValueKind.Object => ConvertObject(el, ref nodes),
+                    _ => JsonData.Null
+                };
+            }
+
+            static JsonData ConvertArray(JsonElement array, ref int nodes)
+            {
+                var items = new List<JsonData>();
+
+                foreach (var item in array.EnumerateArray())
+                {
+                    items.Add(Convert(item, ref nodes));
+                }
+
+                return JsonData.FromArray(items);
+            }
+
+            static JsonData ConvertObject(JsonElement obj, ref int nodes)
+            {
+                var props = new Dictionary<string, JsonData>(StringComparer.Ordinal);
+
+                foreach (var prop in obj.EnumerateObject())
+                {
+                    props[prop.Name] = Convert(prop.Value, ref nodes);
+                }
+
+                return JsonData.FromObject(props);
+            }
+        }
+
+        private sealed class JsonDataConverter : JsonConverter<JsonData>
+        {
+            public override JsonData Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            {
+                using var doc = JsonDocument.ParseValue(ref reader);
+                return FromElement(doc.RootElement);
+            }
+
+            public override void Write(Utf8JsonWriter writer, JsonData value, JsonSerializerOptions options)
+            {
+                if (value == null || value.IsNull)
+                {
+                    writer.WriteNullValue();
+                    return;
+                }
+
+                using var doc = JsonDocument.Parse(value.RawJson);
+                doc.RootElement.WriteTo(writer);
+            }
+        }
+    }
+
+    private sealed class LocalXmlSerializer : IXmlSerializer
+    {
+        private readonly ConcurrentDictionary<Type, XmlSerializer> _serializers = [];
+
+        public string Serialize<T>(T value, XmlOptions? options = null)
+            => Utf8NoBom.GetString(SerializeBytes(value, options));
+
+        public byte[] SerializeBytes<T>(T value, XmlOptions? options = null)
+        {
+            using var buffer = new MemoryStream();
+
+            using (var writer = XmlWriter.Create(buffer, WriterSettings(options)))
+            {
+                SerializerFor(typeof(T)).Serialize(writer, value);
+            }
+
+            return buffer.ToArray();
+        }
+
+        public async ValueTask SerializeAsync<T>(Stream target, T value, XmlOptions? options = null, CancellationToken cancellation = default)
+            => await target.WriteAsync(SerializeBytes(value, options), cancellation);
+
+        public T? Deserialize<T>(string xml, XmlOptions? options = null)
+        {
+            using var reader = XmlReader.Create(new StringReader(xml), ReaderSettings());
+            return (T?)SerializerFor(typeof(T)).Deserialize(reader);
+        }
+
+        public T? Deserialize<T>(ReadOnlySpan<byte> xml, XmlOptions? options = null)
+        {
+            using var reader = XmlReader.Create(new MemoryStream(xml.ToArray(), false), ReaderSettings());
+            return (T?)SerializerFor(typeof(T)).Deserialize(reader);
+        }
+
+        public async ValueTask<T?> DeserializeAsync<T>(Stream xml, XmlOptions? options = null, CancellationToken cancellation = default)
+        {
+            var bytes = await ReadBoundedAsync(xml, cancellation);
+            return Deserialize<T>(bytes.AsSpan(), options);
+        }
+
+        public XmlData Parse(string xml, XmlOptions? options = null)
+        {
+            var maxDepth = ClampDepth((options ?? XmlOptions.Default).MaxDepth);
+            using var reader = XmlReader.Create(new StringReader(xml), ReaderSettings());
+            return ReadDocument(reader, maxDepth);
+        }
+
+        public XmlData Parse(ReadOnlySpan<byte> xml, XmlOptions? options = null)
+        {
+            var maxDepth = ClampDepth((options ?? XmlOptions.Default).MaxDepth);
+            using var reader = XmlReader.Create(new MemoryStream(xml.ToArray(), false), ReaderSettings());
+            return ReadDocument(reader, maxDepth);
+        }
+
+        public async ValueTask<XmlData> ParseAsync(Stream xml, XmlOptions? options = null, CancellationToken cancellation = default)
+        {
+            var bytes = await ReadBoundedAsync(xml, cancellation);
+            return Parse(bytes.AsSpan(), options);
+        }
+
+        public string Format(XmlData root, XmlOptions? options = null)
+        {
+            var maxDepth = ClampDepth((options ?? XmlOptions.Default).MaxDepth);
+            using var buffer = new MemoryStream();
+
+            using (var writer = XmlWriter.Create(buffer, WriterSettings(options)))
+            {
+                WriteElement(writer, root, 0, maxDepth);
+            }
+
+            return Utf8NoBom.GetString(buffer.ToArray());
+        }
+
+        private XmlSerializer SerializerFor(Type type) => _serializers.GetOrAdd(type, static t =>
+        {
+            XmlAttributeOverrides? overrides = null;
+
+            if (t.GetCustomAttribute<SerializedNameAttribute>() is { } typeName)
+            {
+                overrides ??= new XmlAttributeOverrides();
+                overrides.Add(t, new XmlAttributes { XmlRoot = new XmlRootAttribute(typeName.Name) });
+            }
+
+            foreach (var prop in t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (prop.IsDefined(typeof(SerializedIgnoreAttribute), true))
+                {
+                    overrides ??= new XmlAttributeOverrides();
+                    overrides.Add(t, prop.Name, new XmlAttributes { XmlIgnore = true });
+                }
+                else if (prop.GetCustomAttribute<SerializedNameAttribute>() is { } propName)
+                {
+                    overrides ??= new XmlAttributeOverrides();
+                    var attrs = new XmlAttributes();
+                    attrs.XmlElements.Add(new XmlElementAttribute(propName.Name));
+                    overrides.Add(t, prop.Name, attrs);
+                }
+            }
+
+            return overrides != null ? new XmlSerializer(t, overrides) : new XmlSerializer(t);
+        });
+
+        private static XmlReaderSettings ReaderSettings() => new()
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            IgnoreComments = true,
+            IgnoreProcessingInstructions = true,
+            MaxCharactersInDocument = MaxPayloadBytes,
+            MaxCharactersFromEntities = 0
+        };
+
+        private static XmlWriterSettings WriterSettings(XmlOptions? options)
+        {
+            var effective = options ?? XmlOptions.Default;
+
+            return new XmlWriterSettings
+            {
+                Indent = effective.Indented,
+                OmitXmlDeclaration = effective.OmitDeclaration,
+                Encoding = Utf8NoBom
+            };
+        }
+
+        private static XmlData ReadDocument(XmlReader reader, int maxDepth)
+        {
+            if (reader.MoveToContent() != XmlNodeType.Element)
+            {
+                throw new InvalidOperationException("The XML document does not contain a root element.");
+            }
+
+            return ReadElement(reader, 0, maxDepth);
+        }
+
+        private static XmlData ReadElement(XmlReader reader, int depth, int maxDepth)
+        {
+            if (depth > maxDepth)
+            {
+                throw new InvalidOperationException($"XML exceeds maximum depth of {maxDepth}.");
+            }
+
+            var name = reader.LocalName;
+            var ns = string.IsNullOrEmpty(reader.NamespaceURI) ? null : reader.NamespaceURI;
+            Dictionary<string, string>? attrs = null;
+
+            if (reader.HasAttributes)
+            {
+                attrs = new Dictionary<string, string>(StringComparer.Ordinal);
+
+                while (reader.MoveToNextAttribute())
+                {
+                    if (reader.Name != "xmlns" && reader.Prefix != "xmlns")
+                    {
+                        attrs[reader.LocalName] = reader.Value;
+                    }
+                }
+
+                reader.MoveToElement();
+            }
+
+            if (reader.IsEmptyElement)
+            {
+                reader.ReadStartElement();
+                return new XmlData(name, null, attrs, null, ns);
+            }
+
+            var children = new List<XmlData>();
+            StringBuilder? text = null;
+            reader.ReadStartElement();
+
+            while (reader.NodeType != XmlNodeType.EndElement && !reader.EOF)
+            {
+                if (reader.NodeType == XmlNodeType.Element)
+                {
+                    children.Add(ReadElement(reader, depth + 1, maxDepth));
+                }
+                else if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace)
+                {
+                    text ??= new StringBuilder();
+                    text.Append(reader.Value);
+                    reader.Read();
+                }
+                else
+                {
+                    reader.Read();
+                }
+            }
+
+            if (reader.NodeType == XmlNodeType.EndElement)
+            {
+                reader.ReadEndElement();
+            }
+
+            return new XmlData(name, text?.ToString(), attrs, children.Count > 0 ? children : null, ns);
+        }
+
+        private static void WriteElement(XmlWriter writer, XmlData element, int depth, int maxDepth)
+        {
+            if (depth >= maxDepth)
+            {
+                throw new InvalidOperationException($"XML exceeds maximum depth of {maxDepth}.");
+            }
+
+            if (element.Namespace != null)
+            {
+                writer.WriteStartElement(element.Name, element.Namespace);
+            }
+            else
+            {
+                writer.WriteStartElement(element.Name);
+            }
+
+            foreach (var (k, v) in element.Attributes)
+            {
+                writer.WriteAttributeString(k, v);
+            }
+
+            if (element.Value != null)
+            {
+                writer.WriteString(element.Value);
+            }
+
+            foreach (var child in element.Elements)
+            {
+                WriteElement(writer, child, depth + 1, maxDepth);
+            }
+
+            writer.WriteEndElement();
+        }
+    }
+
+    private sealed class LocalYamlSerializer : IYamlSerializer
+    {
+        private readonly ConcurrentDictionary<YamlOptions, ISerializer> _serializers = [];
+        private readonly ConcurrentDictionary<YamlOptions, IDeserializer> _deserializers = [];
+
+        public string Serialize<T>(T value, YamlOptions? options = null)
+        {
+            var normalized = Normalize(options);
+
+            var serializer = _serializers.GetOrAdd(normalized, static o =>
+            {
+                var builder = new SerializerBuilder()
+                    .WithNamingConvention(NamingOf(o.Naming))
+                    .WithMaximumRecursion(o.MaxDepth)
+                    .WithTypeInspector(inner => new LocalYamlInspector(inner));
+
+                if (o.OmitNulls)
+                {
+                    builder = builder.ConfigureDefaultValuesHandling(DefaultValuesHandling.OmitNull);
+                }
+
+                return builder.Build();
+            });
+
+            return serializer.Serialize(value);
+        }
+
+        public byte[] SerializeBytes<T>(T value, YamlOptions? options = null)
+            => Utf8NoBom.GetBytes(Serialize(value, options));
+
+        public async ValueTask SerializeAsync<T>(Stream target, T value, YamlOptions? options = null, CancellationToken cancellation = default)
+            => await target.WriteAsync(SerializeBytes(value, options), cancellation);
+
+        public T? Deserialize<T>(string yaml, YamlOptions? options = null)
+        {
+            var normalized = Normalize(options);
+
+            var deserializer = _deserializers.GetOrAdd(normalized, static o =>
+            {
+                var builder = new DeserializerBuilder()
+                    .WithNamingConvention(NamingOf(o.Naming))
+                    .WithMaximumRecursion(o.MaxDepth)
+                    .WithTypeInspector(inner => new LocalYamlInspector(inner));
+
+                if (o.IgnoreUnmatchedProperties)
+                {
+                    builder = builder.IgnoreUnmatchedProperties();
+                }
+
+                return builder.Build();
+            });
+
+            return deserializer.Deserialize<T>(yaml);
+        }
+
+        public T? Deserialize<T>(ReadOnlySpan<byte> yaml, YamlOptions? options = null)
+            => Deserialize<T>(Utf8NoBom.GetString(yaml), options);
+
+        public async ValueTask<T?> DeserializeAsync<T>(Stream yaml, YamlOptions? options = null, CancellationToken cancellation = default)
+        {
+            var bytes = await ReadBoundedAsync(yaml, cancellation);
+            return Deserialize<T>(bytes.AsSpan(), options);
+        }
+
+        public JsonData Parse(string yaml, YamlOptions? options = null)
+        {
+            var maxDepth = Normalize(options).MaxDepth;
+            var stream = new YamlStream();
+            using (var reader = new StringReader(yaml))
+            {
+                stream.Load(reader);
+            }
+
+            if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not { } root)
+            {
+                return JsonData.Null;
+            }
+
+            var nodes = 0;
+            return ConvertNode(root, 0, maxDepth, ref nodes);
+        }
+
+        public JsonData Parse(ReadOnlySpan<byte> yaml, YamlOptions? options = null)
+            => Parse(Utf8NoBom.GetString(yaml), options);
+
+        public async ValueTask<JsonData> ParseAsync(Stream yaml, YamlOptions? options = null, CancellationToken cancellation = default)
+        {
+            var bytes = await ReadBoundedAsync(yaml, cancellation);
+            return Parse(bytes.AsSpan(), options);
+        }
+
+        private static YamlOptions Normalize(YamlOptions? options)
+        {
+            var source = options ?? YamlOptions.Default;
+            return source with { MaxDepth = ClampDepth(source.MaxDepth) };
+        }
+
+        private static INamingConvention NamingOf(YamlNaming naming) => naming switch
+        {
+            YamlNaming.PascalCase => PascalCaseNamingConvention.Instance,
+            YamlNaming.Underscored => UnderscoredNamingConvention.Instance,
+            YamlNaming.Hyphenated => HyphenatedNamingConvention.Instance,
+            _ => CamelCaseNamingConvention.Instance
+        };
+
+        private static JsonData ConvertNode(YamlNode node, int depth, int maxDepth, ref int count)
+        {
+            if (depth > maxDepth || ++count > MaxNodes)
+            {
+                throw new InvalidOperationException("YAML document exceeds allowed depth or node limits.");
+            }
+
+            switch (node)
+            {
+                case YamlScalarNode scalar:
+                    return ConvertScalar(scalar);
+
+                case YamlSequenceNode seq:
+                    var items = new List<JsonData>(seq.Children.Count);
+
+                    foreach (var child in seq.Children)
+                    {
+                        items.Add(ConvertNode(child, depth + 1, maxDepth, ref count));
+                    }
+
+                    return JsonData.FromArray(items);
+
+                case YamlMappingNode map:
+                    var props = new Dictionary<string, JsonData>(StringComparer.Ordinal);
+
+                    foreach (var pair in map.Children)
+                    {
+                        var key = pair.Key is YamlScalarNode ks ? ks.Value ?? string.Empty : pair.Key.ToString();
+                        props[key] = ConvertNode(pair.Value, depth + 1, maxDepth, ref count);
+                    }
+
+                    return JsonData.FromObject(props);
+
+                default:
+                    return JsonData.Null;
+            }
+        }
+
+        private static JsonData ConvertScalar(YamlScalarNode scalar)
+        {
+            var value = scalar.Value;
+
+            if (value == null)
+            {
+                return JsonData.Null;
+            }
+
+            if (scalar.Style is ScalarStyle.SingleQuoted or ScalarStyle.DoubleQuoted or ScalarStyle.Literal or ScalarStyle.Folded)
+            {
+                return JsonData.FromString(value);
+            }
+
+            if (value.Length == 0 || value is "null" or "Null" or "NULL" or "~")
+            {
+                return JsonData.Null;
+            }
+
+            if (value is "true" or "True" or "TRUE")
+            {
+                return JsonData.FromBoolean(true);
+            }
+
+            if (value is "false" or "False" or "FALSE")
+            {
+                return JsonData.FromBoolean(false);
+            }
+
+            if (long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var integer))
+            {
+                return JsonData.FromNumber(integer);
+            }
+
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number))
+            {
+                return JsonData.FromNumber(number);
+            }
+
+            return JsonData.FromString(value);
+        }
+
+        private sealed class LocalYamlInspector(ITypeInspector inner) : TypeInspectorSkeleton
+        {
+            public override string GetEnumName(Type enumType, string name) => inner.GetEnumName(enumType, name);
+            public override string GetEnumValue(object enumValue) => inner.GetEnumValue(enumValue);
+            public override bool HasParseMethod(Type type) => inner.HasParseMethod(type);
+            public override object? Parse(string value, Type type) => inner.Parse(value, type);
+
+            public override IEnumerable<IPropertyDescriptor> GetProperties(Type type, object? container)
+            {
+                foreach (var prop in inner.GetProperties(type, container))
+                {
+                    if (prop.GetCustomAttribute<SerializedIgnoreAttribute>() != null)
+                    {
+                        continue;
+                    }
+
+                    yield return prop.GetCustomAttribute<SerializedNameAttribute>() is { } named
+                        ? new RenamedDescriptor(prop, named.Name)
+                        : prop;
+                }
+            }
+        }
+
+        private sealed class RenamedDescriptor(IPropertyDescriptor inner, string name) : IPropertyDescriptor
+        {
+            public string Name => name;
+            public bool AllowNulls => inner.AllowNulls;
+            public bool CanWrite => inner.CanWrite;
+            public Type Type => inner.Type;
+            public Type? TypeOverride { get => inner.TypeOverride; set => inner.TypeOverride = value; }
+            public int Order { get => inner.Order; set => inner.Order = value; }
+            public ScalarStyle ScalarStyle { get => inner.ScalarStyle; set => inner.ScalarStyle = value; }
+            public bool Required => inner.Required;
+            public Type? ConverterType => inner.ConverterType;
+            public T? GetCustomAttribute<T>() where T : Attribute => inner.GetCustomAttribute<T>();
+            public IObjectDescriptor Read(object target) => inner.Read(target);
+            public void Write(object target, object? value) => inner.Write(target, value);
+        }
+    }
+
+    private sealed class LocalProtobufSerializer : IProtobufSerializer
+    {
+        private readonly RuntimeTypeModel _model = RuntimeTypeModel.Create("Local");
+        private readonly HashSet<Type> _registered = [];
+        private readonly object _lock = new();
+
+        public byte[] Serialize<T>(T value)
+        {
+            EnsureRegistered(typeof(T));
+            using var buffer = new MemoryStream();
+            _model.Serialize(buffer, value);
+            return buffer.ToArray();
+        }
+
+        public async ValueTask SerializeAsync<T>(Stream target, T value, CancellationToken cancellation = default)
+            => await target.WriteAsync(Serialize(value), cancellation);
+
+        public T? Deserialize<T>(ReadOnlySpan<byte> data)
+        {
+            EnsureRegistered(typeof(T));
+            using var stream = new MemoryStream(data.ToArray(), false);
+            return (T?)_model.Deserialize(stream, null, typeof(T));
+        }
+
+        public T? Deserialize<T>(byte[] data) => Deserialize<T>(data.AsSpan());
+
+        public async ValueTask<T?> DeserializeAsync<T>(Stream data, CancellationToken cancellation = default)
+        {
+            var bytes = await ReadBoundedAsync(data, cancellation);
+            return Deserialize<T>(bytes.AsSpan());
+        }
+
+        private void EnsureRegistered(Type root)
+        {
+            lock (_lock)
+            {
+                Register(root);
+            }
+        }
+
+        private void Register(Type type)
+        {
+            if (!_registered.Add(type))
+            {
+                return;
+            }
+
+            if (type.IsArray)
+            {
+                Register(type.GetElementType()!);
+                return;
+            }
+
+            if (type.IsGenericType)
+            {
+                foreach (var arg in type.GetGenericArguments())
+                {
+                    Register(arg);
+                }
+            }
+
+            if (type.IsPrimitive || type == typeof(string) || type == typeof(decimal) || type == typeof(DateTime)
+                || type == typeof(DateTimeOffset) || type == typeof(TimeSpan) || type == typeof(Guid)
+                || type.IsEnum || type.IsInterface || type.IsAbstract || type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
+            {
+                return;
+            }
+
+            if (_model.IsDefined(type))
+            {
+                return;
+            }
+
+            var meta = _model.Add(type, false);
+            meta.UseConstructor = true;
+
+            var props = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                            .Where(p => p.GetIndexParameters().Length == 0 && p.CanRead && p.CanWrite
+                                     && p.GetMethod?.IsPublic == true && p.SetMethod?.IsPublic == true
+                                     && !p.IsDefined(typeof(SerializedIgnoreAttribute), true))
+                            .ToList();
+
+            var unnumbered = new List<PropertyInfo>();
+            var maxTag = 0;
+
+            foreach (var prop in props)
+            {
+                if (prop.GetCustomAttribute<SerializedOrderAttribute>() is { } order)
+                {
+                    meta.Add(order.Order, prop.Name);
+                    if (order.Order > maxTag) maxTag = order.Order;
+                }
+                else
+                {
+                    unnumbered.Add(prop);
+                }
+            }
+
+            var nextTag = maxTag + 1;
+
+            foreach (var prop in unnumbered.OrderBy(p => p.Name, StringComparer.Ordinal))
+            {
+                meta.Add(nextTag++, prop.Name);
+            }
+
+            foreach (var prop in props)
+            {
+                Register(prop.PropertyType);
+            }
+        }
+    }
+}

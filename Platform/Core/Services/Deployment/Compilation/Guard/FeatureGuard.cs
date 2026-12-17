@@ -116,7 +116,7 @@ internal static class FeatureGuard
         UsingDirectiveSyntax { Alias: not null }
             => ("A 'using' alias", "import the namespace with 'using' and write the name of the type, or write it with its namespace (System.Net.Http.HttpClient) where two namespaces have a type of that name"),
         UsingDirectiveSyntax @using when !@using.StaticKeyword.IsKind(SyntaxKind.None)
-            => ("'using static'", "write the type before its member (Math.Max); Database, Workspace, Secret, Resources and the members of a capability are there in every file without it"),
+            => ("'using static'", "write the type before its member (Math.Max); Database, Workspace, Secret, Resources, Serializer and the members of a capability are there in every file without it"),
         ExternAliasDirectiveSyntax
             => ("'extern alias'", null),
         UnsafeStatementSyntax

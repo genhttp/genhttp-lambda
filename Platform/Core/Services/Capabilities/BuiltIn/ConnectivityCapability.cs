@@ -53,7 +53,7 @@ public sealed class ConnectivityCapability : ICapability
     public CapabilityExport Export => CapabilityExport.None;
 
     public string Guide(CapabilityGuideContext context) => """
-        Whether the code may connect to other servers: HttpClient, sockets, WebSocket and mail clients, DNS, XML from an address. Without it, such code does not compile (LAMBDA0003).
+        Whether the code may connect to other servers: HttpClient, sockets, WebSocket and mail clients, DNS. Without it, such code does not compile (LAMBDA0003).
 
         - A public API that browsers may call - open data, weather, maps - is fetched with fetch() from the page: nothing to ask. Only where the server must make the call, request_capability 'connectivity' saying which servers and why, and deploy the code that connects once it is Active.
         - A lambda fetching whatever address it is handed - a proxy, a scraper - is declined and may be blocked.
@@ -83,17 +83,12 @@ public sealed class ConnectivityCapability : ICapability
 
         var offered = assemblies.Where(a => a.GetName().Name is not ("System.IO.Pipes" or "System.Net.NetworkInformation")).ToList();
 
-        // obsolete, and fetching all the same
-#pragma warning disable SYSLIB0047
-        var secure = typeof(System.Xml.XmlSecureResolver);
-#pragma warning restore SYSLIB0047
-
         var claims = new CapabilityClaim([],
-                                         [typeof(System.Net.Mail.SmtpClient), typeof(System.Xml.XmlUrlResolver), secure,
+                                         [typeof(System.Net.Mail.SmtpClient),
                                           typeof(GenHTTP.Modules.IO.Web.WebResource), typeof(GenHTTP.Modules.IO.Web.WebResourceBuilder)],
                                          [.. typeof(GenHTTP.Modules.IO.Resource).GetMethods().Where(m => m.Name == "FromWeb"),
                                           .. typeof(GenHTTP.Modules.Authentication.Bearer.BearerAuthenticationConcernBuilder).GetMethods().Where(m => m.Name == "Issuer"),
-                                          .. Addressed(typeof(System.Xml.XmlReader).Assembly, typeof(System.Xml.Linq.XDocument).Assembly, typeof(System.Data.DataSet).Assembly)]);
+                                          .. Addressed(typeof(System.Data.DataSet).Assembly)]);
 
         var surface = new CapabilitySurface(offered, [], [], claims, [],
                                             "which servers it connects to and what it sends them - any address it names, or a visitor gives it");
@@ -117,7 +112,7 @@ public sealed class ConnectivityCapability : ICapability
 
         foreach (var type in assemblies.SelectMany(a => a.GetExportedTypes()))
         {
-            if (type.Namespace is not { } space || !(space.StartsWith("System.Xml", StringComparison.Ordinal) || space == "System.Data"))
+            if (type.Namespace is not { } space || space != "System.Data")
             {
                 continue;
             }

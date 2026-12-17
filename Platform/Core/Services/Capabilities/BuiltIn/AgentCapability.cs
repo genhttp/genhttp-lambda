@@ -73,7 +73,7 @@ public sealed class AgentCapability(AgentTaskExecutor executor) : ICapability
         - `AgentInputFile(string Name, string MediaType, ReadOnlyMemory<byte> Content)`
         - `AgentProgress(AgentProgressState State, int? QueuePosition = null)` where `AgentProgressState` is `Queued`, `Running`, `Waiting`
         - `AgentResultStatus`: `Completed`, `Declined`, `TimedOut`, `QuotaExceeded`, `Busy`, `Unavailable`, `Cancelled`, `Failed`
-        - `AgentElement` subtypes: `TextElement(string Text)`, `ObjectElement(JsonElement Value, string? Name = null)` with `T? Read<T>()`, `FileElement(string Name, string MediaType, ReadOnlyMemory<byte> Content, string? Description = null)`
+        - `AgentElement` subtypes: `TextElement(string Text)`, `ObjectElement(JsonData Value, string? Name = null)` with `T? Read<T>()`, `FileElement(string Name, string MediaType, ReadOnlyMemory<byte> Content, string? Description = null)`
         - `AgentResult`: `Succeeded`, `Status`, `Text`, `Files`, `Objects`, `Elements`, `Error`, `Read<T>()`
         - `AgentResult<T>`: `Succeeded`, `Status`, `Value`, `Text`, `Files`, `Objects`, `Elements`, `Error`
 

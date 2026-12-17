@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 
 using GenHTTP.Api.Content;
 using GenHTTP.Lambda.Services.Deployment.Model;
+using GenHTTP.Lambda.Services.Deployment.Serialization;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -204,7 +205,11 @@ internal static class LambdaCompiler
     {
         foreach (var member in request.Members)
         {
-            if (request.Bound?.GetValueOrDefault(member.Name) is { } bound)
+            if (member.Name == LambdaSurface.Serializer)
+            {
+                Connect(request, lambda, SourceBuilder.EnvironmentType, new LambdaSerialization(lambda.Assembly), SourceBuilder.FieldOf(member));
+            }
+            else if (request.Bound?.GetValueOrDefault(member.Name) is { } bound)
             {
                 Connect(request, lambda, SourceBuilder.EnvironmentType, bound, SourceBuilder.FieldOf(member));
             }

@@ -42,7 +42,7 @@ public sealed partial class CapabilityRegistry : ICapabilityCatalog
     /// <summary>
     /// What the code of every lambda is handed besides, which no capability may name.
     /// </summary>
-    private static readonly HashSet<string> Reserved = ["Resources", "Assets", "LambdaEnvironment", "LambdaScope", "UseDatabase", "Project", "Platform"];
+    private static readonly HashSet<string> Reserved = ["Resources", "Assets", "Serializer", "LambdaEnvironment", "LambdaScope", "UseDatabase", "Project", "Platform"];
 
     private readonly Dictionary<string, ICapability> _byId = new(StringComparer.Ordinal);
 

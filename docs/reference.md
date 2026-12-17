@@ -1041,13 +1041,19 @@ whether they were peppered, so accounts made before still sign in.
 
 ### Capabilities
 
-What a lambda may use beyond its own code and resources is a capability: its
-database, its workspace, its secrets, connecting to other servers, and
-conditionally executing AI agent tasks (`agent`, installed automatically when
-the configured `IAgentProvider` exposes `Tasks != null`) - the built-ins the
-platform brings - or a system of the organization that runs the
-installation, which its host adds (`.Capability(X.Create(...))` on
-`LambdaPlatform.Create()`, see [Adding a capability](#adding-a-capability)). A
+What a lambda may use beyond its own code, resources and serialization is a
+capability: its database, its workspace, its secrets, connecting to other
+servers, and conditionally executing AI agent tasks (`agent`, installed
+automatically when the configured `IAgentProvider` exposes `Tasks != null`) -
+the built-ins the platform brings - or a system of the organization that runs
+the installation, which its host adds (`.Capability(X.Create(...))` on
+`LambdaPlatform.Create()`, see [Adding a capability](#adding-a-capability)).
+`Resources` and `Serializer` (`ILambdaSerialization`, providing hardened
+`Json`, `Xml`, `Yaml` and `Protobuf` facades plus safe `JsonData`/`XmlData`
+trees, `[SerializedName]`, `[SerializedOrder]`, and `[SerializedIgnore]`) are
+implicit platform capabilities always available without opt-in and backed by
+`Platform/Capabilities/LocalResources.cs` and `Platform/Capabilities/LocalSerializer.cs`
+in exported projects. A
 capability describes itself (`ICapability` in `GenHTTP.Lambda.Api`): what it is
 called and what it allows in each tier by default (`Info`), what a lambda is
 compiled with to use it (`Compilation`: assemblies, namespaces, and the member
@@ -1284,18 +1290,18 @@ it is allowed.
   `LAMBDA0003` and a message that says how to ask, rather than leaving the
   compiler to say a type is missing; and what other assemblies would fetch on
   the code's behalf - the keys of a bearer token's issuer, `Resource.FromWeb`
-  and `WebResource`, a mail client, the resolvers of XML and every reader of
-  XML or a `DataSet` that takes an address - is claimed by the capability's
-  surface and refused as the code resolves it. XML or a `DataSet` read from
-  an address is refused (`LAMBDA0001`) even where the lambda may connect,
-  since an address may be a file of the host - without connectivity, with
-  `LAMBDA0003` beside it: it is fetched with `HttpClient` and loaded from the
-  stream. With connectivity a lambda is offered those assemblies but pipes
-  and the machine's network interfaces, which reach the host. The operator
-  deciding is told that its code chooses which servers it connects to,
-  whatever its request said. What shares a name with them stays: an address family, a mail
-  address, XML parsed from a string or a stream, a name of the lambda's own.
-  It is governance like the rest of the guard, not a sandbox.
+  and `WebResource`, a mail client, and every reader of a `DataSet` that takes
+  an address - is claimed by the capability's surface and refused as the code
+  resolves it. A `DataSet` read from an address is refused (`LAMBDA0001`) even
+  where the lambda may connect, since direct XML serialization is disabled and
+  an address may be a file of the host - without connectivity, with `LAMBDA0003`
+  beside it: fetch with `HttpClient` and parse through `Serializer.Xml`. With
+  connectivity a lambda is offered those assemblies but pipes and the machine's
+  network interfaces, which reach the host. The operator deciding is told that
+  its code chooses which servers it connects to, whatever its request said.
+  What shares a name with them stays: an address family, a mail address, a name
+  of the lambda's own. It is governance like the rest of the guard, not a
+  sandbox.
 - **Part of the build.** Whether a lambda may connect is compiled in
   (`BuildSettings`), so a decision of the operator that takes it away, or a
   change of tier or of a tier's default that does, builds a lambda that was
@@ -2495,20 +2501,27 @@ What a lambda may use of what it is compiled against is a list
 (`Guard/HostGuard.Available.cs`), and what is not on it is refused as "not
 among what a lambda may use": the assemblies of GenHTTP, Entity Framework,
 Evolve, the contracts and the database's clients whole; namespaces all of
-which is fine whole, but not those below them (collections, text, JSON and
-XML, regular expressions, LINQ, numbers, globalization, compression, tasks
-and channels, data annotations, `System.Web`, and what GenHTTP is built on in
-turn: Cottle, caching, logging, options, tokens, Newtonsoft.Json, protobuf,
-YAML); and type by type `System`, `System.IO`, `System.Threading`,
-`System.Net`, `System.Net.WebSockets`, `System.Security`,
+which is fine whole, but not those below them (collections, text, regular
+expressions, LINQ, numbers, globalization, compression, tasks and channels,
+data annotations, `System.Web`, and what GenHTTP is built on in turn: Cottle,
+caching, logging, options, tokens); and type by type `System`, `System.IO`,
+`System.Threading`, `System.Net`, `System.Net.WebSockets`, `System.Security`,
 `System.Security.Cryptography`, `System.ComponentModel`,
 `System.Runtime.CompilerServices` (what awaiting and the caller's name use),
-`System.Runtime.Serialization`, `System.Runtime.ExceptionServices` and
-`Newtonsoft.Json.Serialization` (naming strategies and error handling only;
-binders, contracts and value providers stay out) - each
-type of those either listed or refused as considered, so that one .NET or
-a library adds
-fails `EveryEntryOfThePolicyResolves…` until somebody decides. Asked of a
+and `System.Runtime.ExceptionServices` - each type of those either listed or
+refused as considered, so that one .NET or a library adds fails
+`EveryEntryOfThePolicyResolves…` until somebody decides. Direct serializer
+libraries (`Newtonsoft.Json`, `YamlDotNet`, `protobuf-net`) are excluded from
+lambda references (`ReferenceProvider`), and `System.Text.Json`,
+`System.Net.Http.Json`, `System.Xml`, `System.Runtime.Serialization` and
+GenHTTP's direct serializer hooks (`ISerializationFormat.DeserializeAsync`/
+`SerializeAsync`, `JsonFormat.Options`/`GetDefaultOptions`, `JsonContent`,
+`ErrorHandlingContext`, `ToolsHandlerBuilder.Serialization`,
+`SchemaManager.GetOrCreateSchema`) are refused with diagnostics pointing to
+`Serializer` (`ILambdaSerialization`), which enforces hardened defaults (DTD
+prohibition, `XmlResolver = null`, bounded nesting depth and payload sizes, no
+polymorphic type resolution, no non-public constructors or fields) and runtime
+type validation (`SerializationTypeGuard`). Asked of a
 type the code names, the type a member is declared on and the arguments of
 a generic method or type, not of what an expression merely is; a member a
 type inherits is judged by the type it is reached through. What a
@@ -2522,13 +2535,10 @@ its kind), and the rest the steering lists. The APIs that take a path or an addr
 refused as files of the host - with `File` and its kind, and `Path` but for
 its work on strings (`GetExtension`, `Combine`, `Join` and their kind,
 listed in `Assessed`; `GetFullPath`, `GetRelativePath`, `Exists`, the
-temporary files and `InvalidPathChars` stay refused): readers and writers, XML (documents, readers,
-`XDocument`, XPath, data sets, schemas), tar and zip files, mail
+temporary files and `InvalidPathChars` stay refused): readers and writers,
+`DataSet`/`DataTable` XML methods, tar and zip files, mail
 attachments, `Socket.SendFile`, GenHTTP's file and assembly resources,
-`Assets.From(directory)`; external entities are not resolved in .NET unless
-a resolver is set, and `XmlResolver` itself along with the resolvers that
-read files (`XmlUrlResolver`, `XmlSecureResolver`, `System.Xml.Resolvers`)
-are refused. Before any of
+`Assets.From(directory)`. Before any of
 that, the features of C# not available on this platform are refused for
 what they are (`Guard/FeatureGuard.cs`): directives, `dynamic`, unsafe code,
 `extern`, `__arglist` and its kin, `using` aliases and `using static`, and
@@ -2538,11 +2548,11 @@ every lambda. The rules, the corpus every bypass joins
 (`docs/steering/guard.md`); an operator judges the lambdas online by a
 checkout's guard with `InstalledLambdasTests` (`LAMBDA_JUDGE_URL`,
 `LAMBDA_JUDGE_TOKEN`). What is generated around the code - `LambdaEnvironment`, with
-`Workspace`, `Resources`, `Secret` and `Database` typed by the contracts of
+`Workspace`, `Resources`, `Serializer`, `Secret` and `Database` typed by the contracts of
 `GenHTTP.Lambda.Capabilities` (`Compilation/LambdaSurface.cs`) - is written by
 `SourceBuilder`; once the lambda is loaded the platform puts what implements
 each into a private field of it (`LambdaWorkspace`, `LambdaResources`,
-`LambdaSecrets`, `LambdaDatabase<T>`), and takes them back when the platform
+`LambdaSerialization`, `LambdaSecrets`, `LambdaDatabase<T>`), and takes them back when the platform
 is gone (`LambdaConnections`, `ISeverable`). Only `UseDatabase` is generated as
 code (`Compilation/Scaffolding/ContextScaffold.cs`), since the contracts know
 nothing of Entity Framework. The editor reads the contracts' documentation
