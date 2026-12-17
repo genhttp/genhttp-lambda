@@ -51,10 +51,19 @@ public interface ITelemetryService
     void Upgraded();
 
     /// <summary>
-    /// Follows a request while it is being handled, so the ones in flight can
-    /// be counted.
+    /// Counts a request as in flight, until <see cref="Ended"/> is called for
+    /// it - once, in a <c>finally</c>.
     /// </summary>
-    IDisposable Track();
+    /// <remarks>
+    /// Two calls rather than an object to dispose: it is called for every
+    /// request the server gets.
+    /// </remarks>
+    void Began();
+
+    /// <summary>
+    /// Counts a request <see cref="Began"/> as no longer in flight.
+    /// </summary>
+    void Ended();
 
     /// <summary>
     /// Takes a reading and appends it to the series.

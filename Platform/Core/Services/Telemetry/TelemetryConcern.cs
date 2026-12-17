@@ -21,7 +21,7 @@ public sealed class TelemetryConcern(ITelemetryService telemetry) : IDependentCo
 
     public async ValueTask<IResponse?> HandleAsync(IHandler content, IRequest request)
     {
-        using var tracked = telemetry.Track();
+        telemetry.Began();
 
         var started = Stopwatch.GetTimestamp();
 
@@ -48,6 +48,10 @@ public sealed class TelemetryConcern(ITelemetryService telemetry) : IDependentCo
             // request still cost what it cost
             telemetry.Record(Stopwatch.GetElapsedTime(started), 500);
             throw;
+        }
+        finally
+        {
+            telemetry.Ended();
         }
     }
 
