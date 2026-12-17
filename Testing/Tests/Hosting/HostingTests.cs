@@ -210,6 +210,11 @@ public sealed class HostingTests
             Assert.AreEqual("https://quiz.genhttp.run/", root.Headers.Location?.ToString(), "a key is read as it is stored");
         }
 
+        using (var escaped = await fixture.GetAsync("/lambda/quiz/a%20b/%C3%A9"))
+        {
+            Assert.AreEqual("https://quiz.genhttp.run/a%20b/%C3%A9", escaped.Headers.Location?.OriginalString, "the rest of the path passed on as it was sent");
+        }
+
         using (var posted = await fixture.SendAsync(HttpMethod.Post, "/lambda/quiz/items"))
         {
             Assert.AreEqual(HttpStatusCode.PermanentRedirect, posted.StatusCode, "followed with the same method and body");
