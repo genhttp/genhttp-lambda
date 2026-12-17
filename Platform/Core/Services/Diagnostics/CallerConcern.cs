@@ -120,7 +120,10 @@ public sealed class CallerConcern(ILogService log, GeoTable geo, GeoPlaces place
         // where it never got to be a visit, refused by the rate limit
         var lambda = visit?.Lambda ?? request.GetLambda();
 
-        log.Write(new LogRequest(DateTimeOffset.UtcNow, level,
+        // when it was answered: the visit read the clock for it already
+        var at = visit != null ? new DateTimeOffset(visit.At, TimeSpan.Zero) : DateTimeOffset.UtcNow;
+
+        log.Write(new LogRequest(at, level,
                                  lambda?.Log,
                                  caller.Log, caller.Method, caller.Path, status, bytes, took));
     }

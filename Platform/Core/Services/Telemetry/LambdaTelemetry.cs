@@ -60,8 +60,12 @@ public sealed class LambdaTelemetry
     /// <summary>
     /// Records a visit to a lambda, as <see cref="LambdaActivityConcern"/> made it.
     /// </summary>
+    /// <remarks>
+    /// At the time of the visit: the clock is read once for a request, and
+    /// what is said about it agrees on when it was.
+    /// </remarks>
     public void Record(LambdaVisit visit)
-        => Record(visit.Lambda.Id, visit.Lambda.PublicKey, visit.Elapsed, visit.Status, visit.Bytes, visit.Path, visit.Domain);
+        => Record(visit.Lambda.Id, visit.Lambda.PublicKey, visit.Elapsed, visit.Status, visit.Bytes, visit.Path, visit.Domain, visit.At);
 
     /// <summary>
     /// Records a request a lambda answered.
@@ -73,11 +77,13 @@ public sealed class LambdaTelemetry
     /// <param name="bytes">What the response carried, where that is known</param>
     /// <param name="path">What was asked for, relative to the lambda</param>
     /// <param name="domain">The host it was reached at - its subdomain of the hosting domain, or its own domain</param>
-    public void Record(long id, string publicKey, TimeSpan elapsed, int status, long bytes, string? path = null, string? domain = null)
+    /// <param name="at">When it was answered, where that was taken already - now otherwise</param>
+    public void Record(long id, string publicKey, TimeSpan elapsed, int status, long bytes, string? path = null, string? domain = null,
+                       DateTime? at = null)
     {
         var counters = _lambdas.GetOrAdd(id, _ => new Counters());
 
-        var now = DateTime.UtcNow;
+        var now = at ?? DateTime.UtcNow;
 
         lock (counters)
         {
