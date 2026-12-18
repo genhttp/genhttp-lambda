@@ -85,13 +85,15 @@ public sealed partial class CapabilityRegistry : ICapabilityCatalog
             _byId[capability.Id] = capability;
         }
 
-        // the other files of a lambda reach a member through a using static,
-        // where a namespace of the same name a lambda can see comes first
+        // a member is reached in every file of a lambda before the namespaces
+        // at the top - through a using static in the lambda's own, or as one
+        // of the snippet's class - so one named like a namespace a lambda
+        // imports would hide that namespace from all of its code
         var roots = ModuleCatalog.Imports.Concat(all.SelectMany(c => c.Compilation.Namespaces)).Select(n => n.Split('.')[0]).ToHashSet(StringComparer.Ordinal);
 
         if (all.FirstOrDefault(c => c.Compilation.Binding is { } binding && roots.Contains(binding.MemberName)) is { } hidden)
         {
-            throw Refused(hidden, $"'{hidden.Compilation.Binding!.MemberName}' is also a namespace a lambda imports, which would hide the member in every file but the snippet");
+            throw Refused(hidden, $"'{hidden.Compilation.Binding!.MemberName}' is also a namespace a lambda imports, which the member would hide in every file");
         }
 
         Installed = all;

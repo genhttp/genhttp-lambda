@@ -40,21 +40,12 @@ internal static class LambdaCompiler
             // warnings of nullable analysis
             nullableContextOptions: NullableContextOptions.Annotations
         )
-        .WithSpecificDiagnosticOptions(new Dictionary<string, ReportDiagnostic>
-        {
-            // "async method lacks await" - most snippets are plain synchronous code
-            ["CS1998"] = ReportDiagnostic.Suppress,
-            // "assuming assembly reference ... matches identity": a library built
-            // against an older framework than the one it runs on - Microsoft.Data.Sqlite
-            // on .NET 11 - which the SDK silences in every project for the same reason
-            ["CS1701"] = ReportDiagnostic.Suppress,
-            ["CS1702"] = ReportDiagnostic.Suppress,
-            // "the using directive appeared previously": every file imports
-            // the modules and what lambdas use most (ModuleCatalog.Imports)
-            // ahead of the author's usings, which a local build of a clone
-            // needs - saying so would only tell agents to remove them
-            ["CS0105"] = ReportDiagnostic.Suppress
-        });
+        .WithSpecificDiagnosticOptions(BenignWarnings.Ids.Select(id => KeyValuePair.Create(id, ReportDiagnostic.Suppress))
+                                                         // "assuming assembly reference ... matches identity": a library built
+                                                         // against an older framework than the one it runs on - Microsoft.Data.Sqlite
+                                                         // on .NET 11 - which the SDK silences in every project for the same reason
+                                                         .Append(KeyValuePair.Create("CS1701", ReportDiagnostic.Suppress))
+                                                         .Append(KeyValuePair.Create("CS1702", ReportDiagnostic.Suppress)));
 
     #region Functionality
 
@@ -85,7 +76,10 @@ internal static class LambdaCompiler
         // wrong: a directive may be why the rest does not parse
         var syntaxErrors = roots.SelectMany(CodeGuard.Unavailable).ToList();
 
-        syntaxErrors.AddRange(Translate(snippet.GetDiagnostics()));
+        // read as top-level statements where it declares a using local at its
+        // top, which say statements come before types: the types move beside
+        // the entry point anyway, so where they stand is no matter here
+        syntaxErrors.AddRange(Translate(snippet.GetDiagnostics().Where(d => d.Id != SourceBuilder.StatementsAfterTypes)));
 
         foreach (var other in others)
         {
@@ -353,10 +347,10 @@ internal static class LambdaCompiler
     {
         // raised on the generated entry point, so the raw message would point nowhere
         "CS0161" => "The code must end with a return statement that returns a handler.",
-        // the top level of lambda.cs is read as a script, where a using declaration
-        // is read as a using directive - and the raw message says nothing about that
-        "CS1002" when IsUsingDeclaration(diagnostic) => diagnostic.GetMessage()
-            + ". A using declaration (using var ...) cannot stand at the top level of lambda.cs: write await using (var connection = await Database.GetConnectionAsync()) { ... } there, or declare it inside the method or route that needs it.",
+        // a partial method only a source generator would implement - [GeneratedRegex] -
+        // and the raw message says nothing about why it has no implementation
+        "CS8795" => diagnostic.GetMessage()
+            + ". No source generator runs on this platform, so [GeneratedRegex] and its kind implement nothing: keep a new Regex(\"...\") in a static readonly field instead.",
         // outside the top-level code of lambda.cs, Assets is the type the Files
         // module declares under that name, and the raw message says nothing about why
         "CS0117" when MeantTheLambdaAssets(diagnostic) => diagnostic.GetMessage()
@@ -367,22 +361,6 @@ internal static class LambdaCompiler
             + ". Inside a DbContext, Database is the context's own: open the connection where the context is made and hand it in - new Records(await Database.GetConnectionAsync()) - or write LambdaEnvironment.Database.GetConnectionAsync().",
         _ => diagnostic.GetMessage()
     };
-
-    /// <summary>
-    /// Whether a diagnostic stands on a line that declares something with
-    /// <c>using var</c>.
-    /// </summary>
-    private static bool IsUsingDeclaration(Diagnostic diagnostic)
-    {
-        if (diagnostic.Location.SourceTree is not { } tree)
-        {
-            return false;
-        }
-
-        var line = tree.GetText().Lines.GetLineFromPosition(diagnostic.Location.SourceSpan.Start).ToString().TrimStart();
-
-        return line.StartsWith("using var ", StringComparison.Ordinal) || line.StartsWith("await using var ", StringComparison.Ordinal);
-    }
 
     /// <summary>
     /// What the lambda's own resources offer, which the Files module's type

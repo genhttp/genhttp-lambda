@@ -24,8 +24,8 @@ Read whole before changing what a lambda may use beyond its own code: the contra
   stops the start where a capability would break lambdas - its id, member,
   contract, export, anything claimed twice, `BuiltIn` on one not the
   platform's, its surface ([surfaces.md](surfaces.md)); the reference says
-  which. A member is refused where a namespace a lambda imports hides it:
-  other files reach members through a using static, where it comes first.
+  which. A member is refused where it is named like a namespace a lambda
+  imports, which it would hide from the lambda's code.
 - **What a capability exports is read when a project is packed**, not held
   as long as it is installed.
 

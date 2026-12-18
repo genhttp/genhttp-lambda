@@ -10,8 +10,10 @@ namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 /// The pass of the code guard that refuses the features of C# not available
 /// on this platform, wherever they are written: preprocessor directives,
 /// unsafe code and pointers, <c>stackalloc</c>, <c>fixed</c>, <c>extern</c>,
-/// <c>__arglist</c> and its kin, <c>using</c> aliases and <c>using static</c>,
-/// and attributes of the assembly or the module.
+/// <c>__arglist</c> and its kin, <c>using</c> aliases, <c>using static</c>
+/// and <c>global using</c>, attributes of the assembly or the module - and
+/// what the platform cannot compile as a project would: a namespace in
+/// lambda.cs, and one named after a namespace the lambda compiles against.
 /// </summary>
 /// <remarks>
 /// None of them is needed to write a lambda, and each widens what the guard
@@ -26,9 +28,23 @@ namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 /// <c>dynamic</c> is no keyword, but a type a name may stand for: it is
 /// refused on what the code resolves to (<see cref="HostGuard"/>), in the
 /// words of this pass.
+///
+/// A <c>global using</c> is refused since every file of a lambda is compiled
+/// inside a namespace of its own, which no global using can stand in - it
+/// could never name a namespace the lambda declares. Namespaces of the
+/// lambda's are kept below that one (<see cref="SourceBuilder"/>), where one
+/// named <c>System</c> would hide the namespace of that name from all the
+/// code inside: in a project it would merge with it, so the code that builds
+/// there would not compile here, and is refused for what it is instead.
 /// </remarks>
 internal static class FeatureGuard
 {
+
+    /// <summary>
+    /// The namespaces at the top of what lambdas compile against, which a
+    /// namespace of the lambda's must not be named after.
+    /// </summary>
+    private static readonly Lazy<HashSet<string>> Roots = new(FindRoots, LazyThreadSafetyMode.ExecutionAndPublication);
 
     #region Alternatives
 
@@ -117,6 +133,12 @@ internal static class FeatureGuard
             => ("A 'using' alias", "import the namespace with 'using' and write the name of the type, or write it with its namespace (System.Net.Http.HttpClient) where two namespaces have a type of that name"),
         UsingDirectiveSyntax @using when !@using.StaticKeyword.IsKind(SyntaxKind.None)
             => ("'using static'", "write the type before its member (Math.Max); Database, Workspace, Secret, Resources, Serializer and the members of a capability are there in every file without it"),
+        UsingDirectiveSyntax @using when @using.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword)
+            => ("'global using'", "write the using at the top of each file that needs it; the GenHTTP modules and what lambdas use most are imported in every file already (Platform/Usings.cs in a clone)"),
+        BaseNamespaceDeclarationSyntax when node.SyntaxTree.FilePath == SourceBuilder.UserFile
+            => ("A namespace in lambda.cs", "its code is the body of a method, BuildAsync() of Project.cs in a clone: declare the namespace in a file of its own and import it with a using"),
+        BaseNamespaceDeclarationSyntax { Parent: CompilationUnitSyntax } space when Roots.Value.Contains(First(space.Name))
+            => ($"A namespace named '{First(space.Name)}'", $"the lambda's namespaces are kept below one of its own, where it would hide the namespace '{First(space.Name)}' from the code: name it after the app (Shelf.Models)"),
         ExternAliasDirectiveSyntax
             => ("'extern alias'", null),
         UnsafeStatementSyntax
@@ -156,6 +178,20 @@ internal static class FeatureGuard
     };
 
     private static string Name(DirectiveTriviaSyntax directive) => directive.DirectiveNameToken.ValueText;
+
+    /// <summary>
+    /// The outermost name of a namespace's: <c>Shelf</c> of <c>Shelf.Models</c>.
+    /// </summary>
+    private static string First(NameSyntax name) => name switch
+    {
+        QualifiedNameSyntax qualified => First(qualified.Left),
+        AliasQualifiedNameSyntax alias => alias.Name.Identifier.ValueText,
+        SimpleNameSyntax simple => simple.Identifier.ValueText,
+        _ => name.ToString()
+    };
+
+    private static HashSet<string> FindRoots()
+        => [.. CSharpCompilation.Create("namespaces", references: ReferenceProvider.Resolve()).GlobalNamespace.GetNamespaceMembers().Select(n => n.Name)];
 
     #endregion
 

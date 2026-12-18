@@ -400,6 +400,11 @@ internal static class SyntaxGuard
                 case ParameterSyntax parameter:
                     names.Add(parameter.Identifier.ValueText);
                     break;
+
+                // every part of a namespace's name: Shelf.Process names no process
+                case BaseNamespaceDeclarationSyntax space:
+                    names.UnionWith(space.Name.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Select(n => n.Identifier.ValueText));
+                    break;
             }
         }
 

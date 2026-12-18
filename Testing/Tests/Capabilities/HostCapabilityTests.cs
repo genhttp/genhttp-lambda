@@ -242,9 +242,10 @@ public sealed class HostCapabilityTests
 
         Assert.Contains("global using Acme.Orders.Formatting;", usings, "and imports its namespace, as the platform did");
 
-        var (_, exit, said) = await CloneTests.BuildAsync(lambda.PublicKey, Path.Combine(directory, lambda.PublicKey));
+        var (_, exit, said) = await ProjectBuild.RunAsync(lambda.PublicKey, Path.Combine(directory, lambda.PublicKey));
 
         Assert.AreEqual(0, exit, "the project builds on its own: " + said);
+        Assert.IsEmpty(ProjectBuild.Warnings(said), "without a warning of the compiler's: " + string.Join("\n", ProjectBuild.Warnings(said)));
     }
 
     #region Scenarios

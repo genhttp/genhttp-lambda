@@ -167,6 +167,31 @@ public sealed class CompilationTests
 
         Assert.IsFalse(assets.Success);
         Assert.Contains("what the lambda shipped is Resources", string.Join(" ", assets.Diagnostics.Select(d => d.Message)));
+
+        // no source generator runs, so a method one would implement has no
+        // body - and the message says what to write instead
+        var generated = await fixture.Deployments.ValidateAsync(VersionFile.FromSent([
+            new LambdaFile(LambdaSource.EntryName, "using System.Text.RegularExpressions;\n\nreturn Inline.Create().Get(() => Patterns.Digits().IsMatch(\"42\"));"),
+            new LambdaFile("Patterns.cs", "using System.Text.RegularExpressions;\n\npublic static partial class Patterns\n{\n    [GeneratedRegex(\"^[0-9]+$\")]\n    public static partial Regex Digits();\n}")
+        ]));
+
+        var unimplemented = generated.Diagnostics.SingleOrDefault(d => d.Id == "CS8795");
+
+        Assert.IsNotNull(unimplemented, "a generated regular expression does not compile: " + string.Join("; ", generated.Diagnostics.Select(d => $"{d.Id} {d.Message}")));
+        Assert.AreEqual(("Patterns.cs", 6), (unimplemented.File, unimplemented.Line), "said where it is declared");
+        Assert.Contains("No source generator runs", unimplemented.Message, "saying why");
+        Assert.Contains("new Regex(", unimplemented.Message, "and what to write instead");
+
+        // a namespace is kept below the lambda's own, a file-scoped one as a
+        // block: what is said of its code is still said of the line written,
+        // and of a using declaration at the top of lambda.cs too
+        var nested = await fixture.Deployments.ValidateAsync(VersionFile.FromSent([
+            new LambdaFile(LambdaSource.EntryName, "using Shelf;\n\nusing var stream = new MemoryStream();\nint wrong = \"x\";\nreturn Inline.Create().Get(() => Counted.Value);"),
+            new LambdaFile("Counted.cs", "using System.Text;\n\nnamespace Shelf;\n\npublic static class Counted\n{\n    public static int Value => \"many\";\n}")
+        ]));
+
+        Assert.AreEqual("CS0029 lambda.cs:4, CS0029 Counted.cs:7", string.Join(", ", nested.Diagnostics.Where(d => d.Severity == "Error").Select(d => $"{d.Id} {d.File}:{d.Line}")),
+                        "each said where it was written, and nothing else: " + string.Join("; ", nested.Diagnostics.Select(d => $"{d.Id} {d.File}:{d.Line} {d.Message}")));
     }
 
     [TestMethod]
@@ -277,6 +302,78 @@ public sealed class CompilationTests
 
             Assert.IsTrue(entry.Success, string.Join("; ", entry.Diagnostics.Select(d => d.Message)));
         }
+
+        await NamespacesOfTheLambdasOwnStayItsOwnAsync(fixture);
+        await AUsingDeclarationAtTheTopIsDisposedOfAsItRunsAsync(fixture);
+    }
+
+    /// <summary>
+    /// Namespaces declared as in a C# project - in a file of their own, file-scoped or in a block,
+    /// imported by lambda.cs - are the lambda's: two lambdas both declaring the same one serve
+    /// what each declares, and so does a lambda whose next version changes it.
+    /// </summary>
+    /// <remarks>
+    /// GenHTTP generates the code that calls a route against the types of its signature by their
+    /// full name, so the namespace a lambda declares is kept below the one it is compiled into.
+    /// </remarks>
+    private static async Task NamespacesOfTheLambdasOwnStayItsOwnAsync(LambdaFixture fixture)
+    {
+        LambdaFile[] Files(string kept) =>
+        [
+            new(LambdaSource.EntryName, "using Shelf.Models;\nusing Shelf.Storage;\n\nreturn Inline.Create().Get(() => Kept.Read() ?? new Item(\"nothing\"));\n"),
+            new("Models/Item.cs", "namespace Shelf.Models;\n\npublic record Item(string Name);\n"),
+            new("Storage/Kept.cs", $$"""
+                using Shelf.Models;
+
+                namespace Shelf.Storage
+                {
+                    public static class Kept
+                    {
+                        public static Item? Read() => Workspace.Exists("x") ? null : new Item("{{kept}}");
+                    }
+                }
+                """)
+        ];
+
+        var first = await fixture.CreateLambdaAsync("first-shelf");
+        var second = await fixture.CreateLambdaAsync("second-shelf");
+
+        await fixture.DeployAsync(first.PrivateKey, Files("first"));
+        await fixture.DeployAsync(second.PrivateKey, Files("second"));
+
+        Assert.Contains("\"first\"", await ServedAsync(fixture, "first-shelf"), "a lambda serves the type of its own namespace");
+        Assert.Contains("\"second\"", await ServedAsync(fixture, "second-shelf"), "and another, declaring the same, its own");
+
+        await fixture.DeployAsync(first.PrivateKey, Files("changed"));
+
+        Assert.Contains("\"changed\"", await ServedAsync(fixture, "first-shelf"), "a version that changes the namespace's type serves the new one");
+    }
+
+    /// <summary>
+    /// A clone's BuildAsync() may open what it disposes of with a using
+    /// declaration, which lambda.cs takes at its top as well.
+    /// </summary>
+    private static async Task AUsingDeclarationAtTheTopIsDisposedOfAsItRunsAsync(LambdaFixture fixture)
+    {
+        var declared = await fixture.CreateLambdaAsync("declared");
+
+        await fixture.DeployAsync(declared.PrivateKey, [
+            new LambdaFile(LambdaSource.EntryName, """
+                using System.Text;
+
+                await using var stream = new MemoryStream();
+                using var writer = new StreamWriter(stream, Encoding.UTF8);
+
+                await writer.WriteAsync("written");
+                await writer.FlushAsync();
+
+                var text = Encoding.UTF8.GetString(stream.ToArray());
+
+                return Inline.Create().Get(() => text);
+                """)
+        ]);
+
+        Assert.AreEqual("written", await ServedAsync(fixture, "declared"));
     }
 
     private static async Task CompilesAsync(LambdaFixture fixture, string code)
