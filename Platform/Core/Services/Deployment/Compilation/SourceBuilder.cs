@@ -17,7 +17,12 @@ namespace GenHTTP.Lambda.Services.Deployment.Compilation;
 /// every compiler message pointing at the line the user actually wrote.
 /// Everything lands in a namespace of its own: GenHTTP generates invocation
 /// code that refers to the types of a handler by their full name, and two
-/// lambdas both declaring a <c>Book</c> must not collide there.
+/// lambdas both declaring a <c>Book</c> must not collide there. A namespace
+/// the author declares in another file, as a C# project would, lands below
+/// it for the same reason - and the usings of every file are written inside
+/// it, the platform's beside the author's, so that one naming a namespace
+/// of the lambda's finds it, and neither set is preferred over the other,
+/// as in a project, where both are imported at the top of the file.
 ///
 /// What the code reaches of the platform's - its workspace, resources,
 /// secrets and database (<see cref="LambdaSurface"/>) - is generated beside
@@ -74,6 +79,13 @@ internal static class SourceBuilder
     /// </remarks>
     internal const string ScopeType = "__LambdaScope";
 
+    /// <summary>
+    /// What the compiler says of top-level statements that follow a type,
+    /// which a snippet read as top-level statements may well have: its types
+    /// move beside the entry point, so where they stood does not matter.
+    /// </summary>
+    internal const string StatementsAfterTypes = "CS8803";
+
     internal static CSharpParseOptions ScriptOptions { get; } = new(LanguageVersion.Latest, DocumentationMode.None, SourceCodeKind.Script);
 
     internal static CSharpParseOptions RegularOptions { get; } = new(LanguageVersion.Latest, DocumentationMode.None);
@@ -84,7 +96,36 @@ internal static class SourceBuilder
     /// Parses the snippet the way the user wrote it, so diagnostics and the
     /// code guard can work on the original line numbers.
     /// </summary>
-    internal static SyntaxTree ParseSnippet(string code) => CSharpSyntaxTree.ParseText(code, ScriptOptions, UserFile);
+    /// <remarks>
+    /// As a script, which takes statements and types in any order - but
+    /// reads a using declaration at the top (<c>using var stream = ...;</c>)
+    /// as a using directive, and does not parse. That is what a clone's
+    /// <c>BuildAsync()</c> holds as soon as it opens anything it disposes of,
+    /// and what builds there, so a snippet that does not parse as a script
+    /// and declares one is read as top-level statements instead, which take
+    /// it. Every snippet that parses as a script is read as it always was.
+    /// </remarks>
+    internal static SyntaxTree ParseSnippet(string code)
+    {
+        var script = CSharpSyntaxTree.ParseText(code, ScriptOptions, UserFile);
+
+        if (!script.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+        {
+            return script;
+        }
+
+        var statements = CSharpSyntaxTree.ParseText(code, RegularOptions, UserFile);
+
+        return DeclaresUsingLocal(statements) ? statements : script;
+    }
+
+    /// <summary>
+    /// Whether the top of a snippet read as top-level statements declares a
+    /// local with <c>using</c>, awaited or not.
+    /// </summary>
+    private static bool DeclaresUsingLocal(SyntaxTree statements)
+        => ((CompilationUnitSyntax)statements.GetRoot()).Members.OfType<GlobalStatementSyntax>()
+                                                        .Any(s => s.Statement is LocalDeclarationStatementSyntax local && local.UsingKeyword.IsKind(SyntaxKind.UsingKeyword));
 
     /// <summary>
     /// Parses a file that is not the snippet: ordinary C#, holding types.
@@ -100,6 +141,12 @@ internal static class SourceBuilder
     /// a global using would have to be emitted once, and each file is its own
     /// compilation unit so there is no single place that is. Line directives
     /// carry the file's own name, which is what a diagnostic then reports.
+    ///
+    /// The namespace of the lambda is a block, so a namespace the file
+    /// declares in a block of its own is copied as it is, below it; one
+    /// declared for the whole file (<c>namespace Shelf.Models;</c>) becomes
+    /// a block of the same name, holding what the file holds - a file-scoped
+    /// namespace cannot be nested.
     /// </remarks>
     /// <param name="imports">What every file of the lambda imports, see <see cref="ModuleCatalog.Imports"/></param>
     internal static SyntaxTree WrapFile(SyntaxTree file, string scope, string name, IReadOnlyList<string> imports)
@@ -110,25 +157,25 @@ internal static class SourceBuilder
 
         var builder = new StringBuilder();
 
-        foreach (var import in imports)
-        {
-            builder.AppendLine($"using {import};");
-        }
+        builder.AppendLine($"namespace {scope}");
+        builder.AppendLine("{");
 
-        AppendUsings(builder, text, root, name);
-
-        builder.AppendLine($"using static {scope}.{ScopeType};");
-
-        builder.AppendLine();
-        builder.AppendLine($"namespace {scope};");
-        builder.AppendLine();
+        AppendImports(builder, text, root, name, scope, imports);
 
         foreach (var member in root.Members)
         {
-            AppendFrom(builder, text, member, name);
+            if (member is FileScopedNamespaceDeclarationSyntax space)
+            {
+                AppendNamespace(builder, text, space, name);
+            }
+            else
+            {
+                AppendFrom(builder, text, member, name);
+            }
         }
 
         builder.AppendLine("#line default");
+        builder.AppendLine("}");
 
         return CSharpSyntaxTree.ParseText(builder.ToString(), RegularOptions, $"{name}.generated.cs");
     }
@@ -158,19 +205,13 @@ internal static class SourceBuilder
 
         var builder = new StringBuilder();
 
-        foreach (var import in imports)
-        {
-            builder.AppendLine($"using {import};");
-        }
-
-        AppendUsings(builder, text, root, UserFile);
+        builder.AppendLine($"namespace {scope};");
+        builder.AppendLine();
 
         // types declared in lambda.cs sit outside the entry class, so they
-        // need the import as much as the other files do
-        builder.AppendLine($"using static {scope}.{ScopeType};");
+        // need the imports as much as the other files do
+        AppendImports(builder, text, root, UserFile, scope, imports);
 
-        builder.AppendLine();
-        builder.AppendLine($"namespace {scope};");
         builder.AppendLine();
         AppendEnvironment(builder, members);
 
@@ -304,18 +345,29 @@ internal static class SourceBuilder
         => Append(builder, text, member.Span, text.ToString(member.Span), UserFile);
 
     /// <summary>
-    /// Copies a member of one of the other files over, mapped onto that file.
-    /// </summary>
-    /// <summary>
-    /// Copies the imports of the author over where they wrote them, so what
-    /// the compiler and the code guard say of one is said of their line.
+    /// Writes the imports of a file inside the namespace of the lambda: what
+    /// every file imports, from the global namespace, and the author's own
+    /// where they wrote them, so what the compiler and the code guard say of
+    /// one is said of their line.
     /// </summary>
     /// <remarks>
-    /// The scaffolding that follows is mapped back to nothing, so it is not
-    /// taken for what the author wrote (<see cref="CodeReach.IsWritten"/>).
+    /// Inside, so a using of a namespace the lambda declares - kept below the
+    /// lambda's own - finds it, as it does in a project. Both sets stand side
+    /// by side, as the platform's global usings and a file's own do in a
+    /// project, so a name both import is as ambiguous here as there.
+    ///
+    /// The scaffolding that follows the author's is mapped back to nothing,
+    /// so it is not taken for what the author wrote (<see cref="CodeReach.IsWritten"/>).
     /// </remarks>
-    private static void AppendUsings(StringBuilder builder, SourceText text, CompilationUnitSyntax root, string file)
+    private static void AppendImports(StringBuilder builder, SourceText text, CompilationUnitSyntax root, string file, string scope, IReadOnlyList<string> imports)
     {
+        foreach (var import in imports)
+        {
+            builder.AppendLine($"using global::{import};");
+        }
+
+        builder.AppendLine($"using static global::{scope}.{ScopeType};");
+
         if (root.Usings.Count == 0)
         {
             return;
@@ -329,6 +381,40 @@ internal static class SourceBuilder
         builder.AppendLine("#line default");
     }
 
+    /// <summary>
+    /// Copies a namespace declared for the whole of a file over as a block
+    /// of the same name, its usings and members inside.
+    /// </summary>
+    /// <remarks>
+    /// The line that declares it is the author's, up to its name; the braces
+    /// around what follows are the platform's.
+    /// </remarks>
+    private static void AppendNamespace(StringBuilder builder, SourceText text, FileScopedNamespaceDeclarationSyntax space, string file)
+    {
+        var declared = TextSpan.FromBounds(space.NamespaceKeyword.SpanStart, space.Name.Span.End);
+
+        Append(builder, text, declared, text.ToString(declared), file);
+
+        builder.AppendLine("#line default");
+        builder.AppendLine("{");
+
+        foreach (var import in space.Usings)
+        {
+            AppendFrom(builder, text, import, file);
+        }
+
+        foreach (var member in space.Members)
+        {
+            AppendFrom(builder, text, member, file);
+        }
+
+        builder.AppendLine("#line default");
+        builder.AppendLine("}");
+    }
+
+    /// <summary>
+    /// Copies a member of one of the other files over, mapped onto that file.
+    /// </summary>
     private static void AppendFrom(StringBuilder builder, SourceText text, SyntaxNode member, string file)
         => Append(builder, text, member.Span, text.ToString(member.Span), file);
 

@@ -138,12 +138,16 @@ public static class ProjectTree
     {
         // laid out as the platform did once: what was in assets/ then would
         // be read as code, and the lambda would serve nothing - and what was
-        // the platform's in Platform/ then is not what lambdas compile with
+        // the platform's in Platform/ or the project file then is not what
+        // lambdas compile with; said of the oldest layout among them
         if (parents.Any(p => !p.IsCurrent))
         {
-            var moved = parents.Any(p => (p.Layout ?? GitLayouts.Assets) == GitLayouts.Assets)
-                ? "what it reads and serves is in resources/, not assets/"
-                : "what stands in for the platform in Platform/ is what lambdas compile with now";
+            var moved = parents.Where(p => !p.IsCurrent).Min(p => p.Layout ?? GitLayouts.Assets) switch
+            {
+                GitLayouts.Assets => "what it reads and serves is in resources/, not assets/",
+                < GitLayouts.Serializer => "what stands in for the platform in Platform/ is what lambdas compile with now",
+                _ => "the project file builds as the platform compiles now - nullable annotations on, no source generator"
+            };
 
             return ReadTree.Refused($"This builds on a commit made before the platform laid the lambda's files out anew: {moved}. "
                                   + "Rebase onto origin/main (git pull --rebase, or git rebase origin/main) - git moves your changes along - and push again.");

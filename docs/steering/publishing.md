@@ -24,10 +24,19 @@ repository on disk.
   (`GitHistory.MoveAsync`); a push built on the old layout is refused, saying
   to rebase onto `origin/main`. Do the same for any later layout change.
   **What the platform writes is part of the layout**: a change to the files
-  of `Platform/` a clone builds with bumps `GitLayouts.Current` (the
-  serialization capability made it 4), keeping a named constant for the one
-  before, and the refusal says what moved. Its release notes say that every
-  repository gets a commit on top and an old clone pulls with `--rebase`.
+  of `Platform/` or the project file a clone builds with bumps
+  `GitLayouts.Current` (the project file building as the platform compiles
+  made it 5), keeping a named constant for the one before, and the refusal
+  says what moved. Its release notes say that every repository gets a
+  commit on top and an old clone pulls with `--rebase`.
+- **A clone builds as the platform compiles**: what builds there without a
+  warning compiles on a push, but for what the guard refuses - nullable
+  annotations without their warnings, no source generator or analyzer, the
+  same warnings quiet (`BenignWarnings`, one list for both). The tests build
+  every demo's clone, export and published source and fail on any warning
+  of the compiler's. A difference found is removed where it can be, and
+  said in `AGENTS.md` and the guide where it cannot (the types of
+  `Project.cs` are made public on the platform only).
 - **The platform's files are refused, not ignored**, with how to undo it.
 - **Each commit pushed to main is a version**: linear, forward only; the newest
   must compile. Pushes go through the same services as every door.

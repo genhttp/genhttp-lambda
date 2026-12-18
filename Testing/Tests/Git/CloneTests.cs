@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 
 using GenHTTP.Lambda.Services.Deployment.Model;
@@ -103,12 +102,13 @@ public sealed class CloneTests
 
             var clone = await git.CloneAsync(fixture.EditorUrl(lambda), demo.Id);
 
-            builds.Add(BuildAsync(demo.Id, clone));
+            builds.Add(ProjectBuild.RunAsync(demo.Id, clone));
         }
 
         foreach (var (demo, exit, output) in await Task.WhenAll(builds))
         {
             Assert.AreEqual(0, exit, $"The clone of {demo} does not build:\n{output}");
+            Assert.IsEmpty(ProjectBuild.Warnings(output), $"The clone of {demo} builds with warnings of the compiler's:\n{string.Join("\n", ProjectBuild.Warnings(output))}");
         }
     }
 
@@ -297,31 +297,5 @@ public sealed class CloneTests
 
     #endregion
 
-    #region Helpers
-
-    /// <summary>
-    /// Builds a project as its owner would, from the directory it is in.
-    /// </summary>
-    /// <returns>What it was, how dotnet ended and what it said</returns>
-    internal static async Task<(string, int, string)> BuildAsync(string demo, string directory)
-    {
-        var start = new ProcessStartInfo("dotnet", "build -c Release -nologo -clp:ErrorsOnly")
-        {
-            WorkingDirectory = directory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-
-        using var process = Process.Start(start)!;
-
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-
-        await process.WaitForExitAsync();
-
-        return (demo, process.ExitCode, await output + await error);
-    }
-
-    #endregion
 
 }
