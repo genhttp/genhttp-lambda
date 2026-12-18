@@ -181,7 +181,7 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             - It is the exported project: Project.cs is {{entry}}, the rest as in the lambda, around it the platform's files (Program.cs, .csproj, Platform/, AGENTS.md ...) which pushes may not change.
             - Each commit on main is a version: linear, no merge commits (git pull --rebase), first line its change; pushes to main must compile (`-o deploy` puts it online).
             - Other branches are features: pushing starts/updates the preview; `git push origin <branch>:main` merges commit-by-commit, `-o merge` as one version; deleting the branch deletes the feature.
-            - Data stays on the platform. Local builds run source generators (see compiling) and use GenHTTP's default error shape (see requests).
+            - Data stays on the platform. Local builds use GenHTTP's default error shape (see requests).
 
             ## restApi
 
@@ -241,8 +241,8 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             ## compiling
 
             - Imported in every file: {{Imports()}}. Those are the GenHTTP modules available. Anything else needs a using - System.Text.RegularExpressions and System.Net.Http among them.
-            - No source generators run ([GeneratedRegex] fails with CS8795): keep a new Regex(...) in a static field. A local build of a clone runs them.
-            - Not available: preprocessor directives (#region, #if, #nullable - string? is always on), dynamic, unsafe code and pointers, stackalloc, fixed, extern, __arglist, __makeref, using aliases, using static, [assembly:] and [module:] attributes.
+            - No source generators run, nor in a clone ([GeneratedRegex] fails with CS8795): keep a new Regex(...) in a static field.
+            - Not available: preprocessor directives (#region, #if, #nullable), dynamic, unsafe code and pointers, stackalloc, fixed, extern, __arglist, __makeref, using aliases, using static, global using, [assembly:] and [module:] attributes, a namespace in {{entry}} or named like one compiled against (System, GenHTTP).
             - Refused, however written: reflection (of a Type, little but its name), processes, the environment, files beyond Workspace and Resources (readers take a stream or string, never a path), direct serializer libraries (use Serializer - see serialization), the server behind a request beyond request.Server.Running, what all lambdas share (framework statics, Console.SetOut, ArrayPool<T>.Shared), a connection a deserializer would make. Your own type named like a refused one is fine.
             - Available: GenHTTP, EF Core, Evolve, `Serializer` (JSON/XML/YAML/ProtoBuf), and .NET's collections, text, LINQ, numbers, tasks, cryptography; what nobody assessed is refused ("not among what a lambda may use").
             - Never wait for a task (.Result, .Wait(), .GetAwaiter().GetResult(), Task.WaitAll/WaitAny, SemaphoreSlim.Wait()): a request's thread is the one its task finishes on. Await - routes may be async; so are Database, Workspace and Secret (plain forms are for older code) - or await semaphore.WaitAsync(), or lock without an await inside.

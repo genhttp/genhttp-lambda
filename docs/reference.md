@@ -543,6 +543,24 @@ most. The names a project gives its own files at the top (`Dockerfile`,
 so are `.lambda/` and `assets/`, which name where the documentation and the
 served files used to be, with an answer that says where they go now.
 
+**How the C# is compiled.** `lambda.cs` is read as a script, which takes
+statements and types in any order, or - where it does not parse as one and
+declares a local with `using` at its top, as `BuildAsync()` of a clone may -
+as top-level statements (`SourceBuilder.ParseSnippet`). Its statements
+become the body of the method that returns the handler, its types stand
+beside it, made public. Everything is compiled in a namespace of the
+lambda's own, `Lambda_{name}_{id}`, since GenHTTP names a handler's types in
+full in the code it generates, and two lambdas may both declare a `Book`. A
+namespace the other files declare, file-scoped or in a block, is kept below
+it - a file-scoped one as a block of the same name - and the usings of every
+file are written inside it, the platform's (`using global::…`) beside the
+author's, so a using of a namespace of the lambda's finds it. `#line`
+directives map what the compiler says back to the line written. What a
+project takes and this cannot is refused for what it is (`FeatureGuard`):
+a namespace in `lambda.cs`, one named after a namespace the code compiles
+against (`System`, `GenHTTP`, …), which would hide it there, and a `global
+using`, which no file inside a namespace can hold.
+
 Only the compiled C# and where the resources are identify a build, so a
 version that changes nothing else - its documentation, its tests, what it is
 built from - builds its handler from the assembly already loaded rather than
@@ -1691,6 +1709,7 @@ without this platform (`Services/Deployment/ProjectPacker.cs`):
 | `Project.cs` | `lambda.cs`: its statements are the body of `Project.Create()` (`CreateAsync()` when they `await`), its types sit beside the class, made public as on the platform |
 | `*.cs` | the other C#, in its folders, its code unchanged, the first letter of the name capitalized |
 | `Platform/` | what the platform provided, typed by the same contracts as on the platform (`ILambdaWorkspace`, `ILambdaResources`, `ILambdaSecrets`, `ILambdaDatabase<SqliteConnection>` of `GenHTTP.Lambda.Capabilities`) in `LambdaEnvironment.cs`, and implemented by plain source in `Platform/Capabilities/`: `Workspace` and `Resources` as folders (with `Assets` beside it where the code still says that), `Secret` reading environment variables of the same name (the values are never exported), `Database` opening `database/database.db` where the code uses one and `UseDatabase` configuring a context on it with SQLite; the contracts themselves in `Platform/Contracts/`, unless the server is a release, whose projects reference the package `GenHTTP.Lambda.Capabilities` at its version instead; the switch that turns what `Project` returns into a handler, and the imports every lambda gets as global usings |
+| `{name}.csproj` | GenHTTP at the version the platform runs, and what the code uses besides; nullable annotations on and the warnings the platform keeps quiet kept quiet (`BenignWarnings`), so it builds as the platform compiled it |
 | `resources/` | its resources, copied beside the program on build |
 | `docs/`, `tests/`, … | the rest of its code where it was - its documentation, its tests, what it is built from; the project compiles every `.cs` file but the resources and what dotnet and the app write (`EnableDefaultItems` is off), and the image takes only what it compiles and copies |
 | `database/database.db` | the lambda's database, an ordinary SQLite file - its records go with it |
@@ -1932,18 +1951,31 @@ already pushed is deployed in the editor or with
 
 **Lambdas from before.** A lambda's history is laid out as the project was
 exported then: what it served in `assets/` before the resources (layout 1),
-and the platform's files in `Platform/` as they were before the capabilities
-(layout 2) - a commit keeps the layout it was made in (`GitLayouts`). Commits
+the platform's files in `Platform/` as they were before the capabilities
+(layout 2), before the serializer (3), and a project file that built without
+nullable annotations and ran source generators (4) - a commit keeps the
+layout it was made in (`GitLayouts`). Commits
 are never made again, so none of those changed; instead the newest version
 gets a commit of its own on top, which moves `assets/` to `resources/` where
 it has to and brings the platform's files up to date - `Platform/Capabilities/`
-in place of the stand-ins of before - and `main` is that commit
+in place of the stand-ins of before, the project file as it is now - and `main` is that commit
 (`GitHistory.MoveAsync`, recorded as `moved` in the index). A version saved
 afterwards is a commit on top of it, and a feature's branch gets the same
 commit on top of its tip. A clone made before pulls it like any other commit;
 a push built on a commit laid out the old way is refused, saying what moved
 and to rebase onto `origin/main` (`git pull --rebase`). What the platform
-writes into `Platform/` is part of the layout: a change to it is a new one.
+writes into `Platform/` and the project file are part of the layout: a
+change to either is a new one.
+
+**Builds as the platform compiles.** A clone's project compiles its C# as
+the platform does, so a build without a warning there is a push that
+compiles, but for what the guard refuses: nullable annotations on without
+their warnings (`<Nullable>annotations</Nullable>`), no source generator or
+analyzer (a target removes them before the compiler runs, so
+`[GeneratedRegex]` fails with CS8795 where it is written), and the same
+warnings kept quiet (`BenignWarnings`: CS1998 and CS0105). An export
+compiles the same, but runs the generators: it is the way out, a project
+like any other.
 
 **Threads and limits.** Reading a lambda for the first time reads every
 version, so the commits are made on the pool, in the lambda's turn - a
@@ -2541,13 +2573,14 @@ attachments, `Socket.SendFile`, GenHTTP's file and assembly resources,
 `Assets.From(directory)`. Before any of
 that, the features of C# not available on this platform are refused for
 what they are (`Guard/FeatureGuard.cs`): directives, `dynamic`, unsafe code,
-`extern`, `__arglist` and its kin, `using` aliases and `using static`, and
-attributes of the assembly or the module; nullable annotations are on in
-every lambda. The rules, the corpus every bypass joins
+`extern`, `__arglist` and its kin, `using` aliases, `using static` and
+`global using`, attributes of the assembly or the module, a namespace in
+`lambda.cs` and one named after a namespace the code compiles against;
+nullable annotations are on in every lambda. The rules, the corpus every bypass joins
 (`GuardTests`) and what stays reachable are in the steering
 (`docs/steering/guard.md`); an operator judges the lambdas online by a
-checkout's guard with `InstalledLambdasTests` (`LAMBDA_JUDGE_URL`,
-`LAMBDA_JUDGE_TOKEN`). What is generated around the code - `LambdaEnvironment`, with
+checkout's guard with `InstalledLambdasTests` (`LAMBDA_JUDGE_URL` and
+`LAMBDA_JUDGE_TOKEN`, or `LAMBDA_JUDGE_DIRS` for clones). What is generated around the code - `LambdaEnvironment`, with
 `Workspace`, `Resources`, `Serializer`, `Secret` and `Database` typed by the contracts of
 `GenHTTP.Lambda.Capabilities` (`Compilation/LambdaSurface.cs`) - is written by
 `SourceBuilder`; once the lambda is loaded the platform puts what implements

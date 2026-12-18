@@ -143,19 +143,19 @@ public sealed class ProjectPackerTests
     [TestMethod]
     public void ASnippetThatWaitsIsCreatedAsynchronously()
     {
-        IReadOnlyList<LambdaFile> files =
-        [
-            new("lambda.cs", """
-                await Task.Delay(1);
+        foreach (var (snippet, what) in ((string, string)[])
+                 [
+                     ("await Task.Delay(1);\n\nreturn Content.From(Resource.FromString(\"x\"));", "awaiting a statement"),
+                     ("var text = await Task.FromResult(\"x\");\n\nreturn Content.From(Resource.FromString(text));", "awaiting what it declares"),
+                     ("await using var stream = new MemoryStream();\n\nreturn Content.From(Resource.FromString(\"x\"));", "disposing of what it declares, awaited"),
+                     ("await foreach (var line in Lines()) { }\n\nreturn Content.From(Resource.FromString(\"x\"));\n\nstatic async IAsyncEnumerable<int> Lines() { await Task.Yield(); yield return 1; }", "awaiting each of a sequence")
+                 ])
+        {
+            var zip = Pack(Lambda, [new LambdaFile("lambda.cs", snippet)]);
 
-                return Content.From(Resource.FromString("x"));
-                """)
-        ];
-
-        var zip = Pack(Lambda, files);
-
-        Assert.Contains(".Handler(await Project.CreateAsync())", Read(zip, "my-lambda/Program.cs"));
-        Assert.Contains("private static async Task<object> BuildAsync()", Read(zip, "my-lambda/Project.cs"));
+            Assert.Contains(".Handler(await Project.CreateAsync())", Read(zip, "my-lambda/Program.cs"), what);
+            Assert.Contains("private static async Task<object> BuildAsync()", Read(zip, "my-lambda/Project.cs"), what);
+        }
     }
 
     [TestMethod]
@@ -319,12 +319,13 @@ public sealed class ProjectPackerTests
 
             await ZipFile.ExtractToDirectoryAsync(new MemoryStream(await answer.Content.ReadAsByteArrayAsync()), directory);
 
-            builds.Add(BuildAsync(demo.Id, Path.Combine(directory, lambda.PublicKey)));
+            builds.Add(ProjectBuild.RunAsync(demo.Id, Path.Combine(directory, lambda.PublicKey)));
         }
 
         foreach (var (demo, exit, output) in await Task.WhenAll(builds))
         {
             Assert.AreEqual(0, exit, $"The export of {demo} does not build:\n{output}");
+            Assert.IsEmpty(ProjectBuild.Warnings(output), $"The export of {demo} builds with warnings of the compiler's:\n{string.Join("\n", ProjectBuild.Warnings(output))}");
         }
     }
 
@@ -355,9 +356,10 @@ public sealed class ProjectPackerTests
         {
             await ZipFile.ExtractToDirectoryAsync(new MemoryStream(zip), directory);
 
-            var (_, exit, output) = await BuildAsync("shop", Path.Combine(directory, "shop"));
+            var (_, exit, output) = await ProjectBuild.RunAsync("shop", Path.Combine(directory, "shop"));
 
             Assert.AreEqual(0, exit, $"The export of a lambda that uses a host's capability does not build:\n{output}");
+            Assert.IsEmpty(ProjectBuild.Warnings(output), $"nor without a warning of the compiler's:\n{string.Join("\n", ProjectBuild.Warnings(output))}");
         }
         finally
         {
@@ -415,12 +417,13 @@ public sealed class ProjectPackerTests
             // every demo keeps its records with Entity Framework, so every project needs it
             Assert.Contains("<PackageReference Include=\"Microsoft.EntityFrameworkCore.Sqlite\"", await File.ReadAllTextAsync(project), demo.Id);
 
-            builds.Add(BuildAsync(demo.Id, Path.GetDirectoryName(project)!));
+            builds.Add(ProjectBuild.RunAsync(demo.Id, Path.GetDirectoryName(project)!));
         }
 
         foreach (var (demo, exit, output) in await Task.WhenAll(builds))
         {
             Assert.AreEqual(0, exit, $"The published source of {demo} does not build:\n{output}");
+            Assert.IsEmpty(ProjectBuild.Warnings(output), $"The published source of {demo} builds with warnings of the compiler's:\n{string.Join("\n", ProjectBuild.Warnings(output))}");
         }
     }
 
@@ -492,32 +495,14 @@ public sealed class ProjectPackerTests
             Assert.Contains($"<PackageReference Include=\"GenHTTP.Lambda.Capabilities\" Version=\"{Version}\" />", await File.ReadAllTextAsync(Path.Combine(project, $"{demo.Id}.csproj")),
                             $"{demo.Id}: a release references the package of the contracts");
 
-            builds.Add(BuildAsync(demo.Id, project));
+            builds.Add(ProjectBuild.RunAsync(demo.Id, project));
         }
 
         foreach (var (demo, exit, output) in await Task.WhenAll(builds))
         {
             Assert.AreEqual(0, exit, $"The release export of {demo} does not build against the package of the contracts:\n{output}");
+            Assert.IsEmpty(ProjectBuild.Warnings(output), $"The release export of {demo} builds with warnings of the compiler's:\n{string.Join("\n", ProjectBuild.Warnings(output))}");
         }
-    }
-
-    private static async Task<(string, int, string)> BuildAsync(string demo, string directory)
-    {
-        var start = new ProcessStartInfo("dotnet", "build -c Release -nologo -clp:ErrorsOnly")
-        {
-            WorkingDirectory = directory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-
-        using var process = Process.Start(start)!;
-
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-
-        await process.WaitForExitAsync();
-
-        return (demo, process.ExitCode, await output + await error);
     }
 
     #endregion

@@ -255,6 +255,8 @@ public sealed class LayoutMigrationTests
         await AnAssetsFolderOfBeforeIsLaidOutAnewAsync(fixture, git);
 
         await APlatformFolderOfBeforeIsLaidOutAnewAsync(fixture, git);
+
+        await AProjectFileOfBeforeIsLaidOutAnewAsync(fixture, git);
     }
 
     #region Scenarios
@@ -429,6 +431,65 @@ public sealed class LayoutMigrationTests
         Assert.IsFalse(File.Exists(Path.Combine(clone, "Platform", "Folder.cs")), "rebased, it has what stands in for the platform now");
 
         var pushed = await git.RunAsync("scaffolded", "push");
+
+        Assert.Contains("Saved version 3", pushed.Said);
+
+        Assert.AreEqual("<h1>two, and mine</h1>", (await fixture.VersionAsync(lambda, 3)).Files.Single(f => f.Name == "resources/web/index.html").Code);
+    }
+
+    /// <summary>
+    /// A history laid out with the serializer already, whose project file
+    /// built without nullable annotations and ran source generators: a clone
+    /// builds on a commit on top of it whose project builds as the platform
+    /// compiles, and a push built on the tip of before is told to rebase.
+    /// </summary>
+    private static async Task AProjectFileOfBeforeIsLaidOutAnewAsync(LambdaFixture fixture, GitClient git)
+    {
+        var lambda = await fixture.CreateLambdaAsync("annotated");
+
+        await fixture.SaveAsync(lambda, "Adds a page", new LambdaFile("lambda.cs", "return Resources.App(\"web\");"), new LambdaFile("resources/web/index.html", "<h1>two</h1>"));
+
+        var store = new GitStore(fixture.Options);
+
+        var id = (await fixture.Lambdas.GetIdAsync(lambda.PrivateKey))!.Value;
+
+        var first = await OldCommitAsync(store, id, [], 1, "Version 1", GitLayouts.Serializer, ("Project.cs", "public static class Project { }\n", "lambda.cs"));
+
+        var second = await OldCommitAsync(store, id, [first], 2, "Adds a page", GitLayouts.Serializer,
+                                          ("Project.cs", "public static class Project { }\n", "lambda.cs"), ("resources/web/index.html", "<h1>two</h1>", "resources/web/index.html"));
+
+        store.WriteIndex(id, new GitIndex(new Dictionary<int, string> { [1] = first.ToString(), [2] = second.ToString() }, [], []));
+
+        var clone = await git.CloneAsync(fixture.EditorUrl(lambda), "annotated");
+
+        var project = git.Read("annotated", "annotated.csproj");
+
+        Assert.Contains("<Nullable>annotations</Nullable>", project, "the project builds with nullable annotations on, as the platform compiles");
+        Assert.Contains("<Analyzer Remove=\"@(Analyzer)\" />", project, "and without source generators");
+        Assert.IsFalse(File.Exists(Path.Combine(clone, "historic.csproj")), "the project file of before is gone from main");
+
+        Assert.Contains("Brings the platform's files up to date", await git.ReadAsync("annotated", "log", "-1", "--format=%s"), "by a commit on top of the version");
+        Assert.AreEqual(second.ToString(), await git.ReadAsync("annotated", "rev-parse", "HEAD~1"), "which follows the history as it was");
+
+        // a clone of before: main at the old tip, with a change of its own
+        await git.RunAsync("annotated", "update-ref", "refs/remotes/origin/main", second.ToString());
+        await git.RunAsync("annotated", "reset", "--hard", second.ToString());
+
+        git.Write("annotated", "resources/web/index.html", "<h1>two, and mine</h1>");
+
+        await git.CommitAsync("annotated", "Changes the page");
+
+        var refused = await git.TryAsync("annotated", "push", "--force", "origin", "HEAD:refs/heads/annotations");
+
+        Assert.AreNotEqual(0, refused.ExitCode, "a branch built on the tip of before is refused");
+        Assert.Contains("the project file builds as the platform compiles now", refused.Said, "saying what moved");
+        Assert.Contains("git pull --rebase", refused.Said, "and how to go on");
+
+        await git.RunAsync("annotated", "pull", "--rebase");
+
+        Assert.Contains("<Nullable>annotations</Nullable>", git.Read("annotated", "annotated.csproj"), "rebased, it builds as the platform compiles");
+
+        var pushed = await git.RunAsync("annotated", "push");
 
         Assert.Contains("Saved version 3", pushed.Said);
 
