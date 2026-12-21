@@ -100,7 +100,8 @@ operator configures the default value for each option the integration exposes
 (leaving an entry empty uses the integration's default), the run limits, and
 whether the agent builds and changes apps at all in the panel's **Build agent**
 section - the same way app-task defaults are configured for the `agent`
-capability. Every build and change run uses those installation defaults, and
+capability. No model or option is behind a password: the operator's choice is
+all there is. Every build and change run uses those installation defaults, and
 still records the resolved option values on runs and versions (`AgentMark`,
 usage counts, usage reports).
 

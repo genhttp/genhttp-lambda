@@ -31,13 +31,13 @@ test('without anything said, the builds run at Anthropic on its four models, as 
   assert.equal(provider.base, null);
   assert.equal(provider.auth, 'subscription');
   assert.deepEqual(Object.fromEntries(Object.entries(provider.models).map(([name, model]) => [name, model.id])),
-    { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5', fable: 'claude-fable-5-2' });
+    { opus: 'claude-opus-5-6', sonnet: 'claude-sonnet-5-6', haiku: 'claude-haiku-5-5', fable: 'claude-fable-5-2' });
   assert.equal(provider.model, 'opus');
   assert.deepEqual(provider.efforts, EFFORTS);
   assert.equal(provider.effort, 'high');
   assert.deepEqual(provider.warnings, []);
 
-  assert.equal(providerFrom({ AGENT_MODEL: 'claude-opus-5-6' }).models.opus.id, 'claude-opus-5-6', 'AGENT_MODEL is still Opus\'s');
+  assert.equal(providerFrom({ AGENT_MODEL: 'claude-opus-5-5' }).models.opus.id, 'claude-opus-5-5', 'AGENT_MODEL is still Opus\'s');
 });
 
 test('at Anthropic the subscription\'s token wins over an API key, and a token for another API is not used', () => {

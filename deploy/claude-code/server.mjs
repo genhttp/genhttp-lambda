@@ -192,9 +192,9 @@ export function createRunner(config, options = {}) {
    * and the unbounded ones, one per installation at once. Builds and changes
    * share both.
    *
-   * Which job is unbounded, the server says (unbounded): it is the one that
-   * checked the password, for whichever model its operator put behind it. A job
-   * that does not say so runs on the clock, whatever model it asked for.
+   * Which job is unbounded, the server says (unbounded, or no time of protocol
+   * 2): it is where the operator set the limits. A job that does not say so
+   * runs on the clock, whatever model it is on.
    */
   const lanes = {
     quick: new Lane(config.concurrency),
@@ -796,7 +796,7 @@ export function createRunnerServer(runner, options = {}) {
         prompt: clip(prompt, 2000),
         model,
         effort: effort || undefined,
-        // the server checked the password for it; nothing else runs unbounded
+        // the operator set no limit, says the server; nothing else runs unbounded
         unbounded: body.unbounded === true,
         key: key || undefined,
         lambda: key ? lambda : undefined,

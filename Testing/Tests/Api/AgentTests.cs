@@ -488,7 +488,7 @@ public sealed class AgentTests
         var effortOption = offer.Options.Single(o => o.Name == "effort");
 
         CollectionAssert.AreEqual(new[] { "opus", "sonnet", "haiku", "fable" }, modelOption.Values.Select(m => m.Name).ToArray());
-        Assert.AreEqual("Opus 5.5", modelOption.Values[0].Label);
+        Assert.AreEqual("Opus 5.6", modelOption.Values[0].Label);
         Assert.AreEqual("opus", modelOption.Default);
         CollectionAssert.AreEqual(new[] { "low", "medium", "high", "xhigh", "max" }, effortOption.Values.Select(e => e.Name).ToArray());
         Assert.AreEqual("high", effortOption.Default);
@@ -652,7 +652,7 @@ public sealed class AgentTests
 
             Assert.AreEqual("an API key", Fact("Signs in with"));
             Assert.AreEqual("claude-fable-5-2", Fact("Model fable"));
-            Assert.AreEqual("2.1.329", Fact("Claude Code"));
+            Assert.AreEqual("2.1.354", Fact("Claude Code"));
             Assert.AreEqual("any", settings.Agent!.Web, "whether a build may read any public site, as the agent declares it");
             Assert.IsNull(Fact("Reads pages"), "and not said twice");
             Assert.IsNull(runner.Concurrency, "a runner from before says nothing of how many builds run at once");

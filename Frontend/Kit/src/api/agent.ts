@@ -232,7 +232,7 @@ export interface AgentState {
 export interface OfferedValue {
   /** What it is called: opus, sonnet, haiku, high, etc. */
   name: string;
-  /** What to call it, with a version where it has one: Opus 5.5. */
+  /** What to call it, with a version where it has one: Opus 5.6. */
   label: string;
 }
 
