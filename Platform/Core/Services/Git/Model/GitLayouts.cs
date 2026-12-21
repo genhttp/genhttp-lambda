@@ -36,6 +36,8 @@ public static class GitLayouts
     public const int Serializer = 4;
 
     /// <summary>As <see cref="Serializer"/>, with a project file that builds as the platform compiles: nullable annotations on, no source generator, the same warnings quiet.</summary>
-    public const int Current = 5;
+    public const int ProjectFile = 5;
+    /// <summary>As <see cref="ProjectFile"/>, with the resources served from their directory in <c>Platform/Capabilities/LocalResources.cs</c> - <c>Website</c>, and <c>App</c> no longer from a tree.</summary>
+    public const int Current = 6;
 
 }

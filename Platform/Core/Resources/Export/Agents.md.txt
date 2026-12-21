@@ -179,8 +179,12 @@ when a push is refused, the line says why.
     namespaces below one of its own, and one of those names would hide the
     real one there.
 - `Workspace`, `Resources`, `Serializer`, `Secret` and `Database` work in every file.
-  `Resources.App("web")` serves `resources/web/`. `Assets`, the name
-  `Resources` had before, still works in `Project.cs`. Use `Serializer.Json`,
+  `Resources.App("web")` serves `resources/web/` as a single page
+  application, `Resources.Website("web")` as pages that link to one another,
+  `Resources.Files("media")` as plain files - from the folder itself, the
+  fastest way; never `StaticWebsite` or `SinglePageApplication` over
+  `Resources.Tree()`. `Assets`, the name `Resources` had before, still works
+  in `Project.cs`. Use `Serializer.Json`,
   `Serializer.Xml`, `Serializer.Yaml` and `Serializer.Protobuf` for all
   manual serialization (direct `System.Text.Json`, `Newtonsoft.Json`, `System.Xml`,
   `YamlDotNet` and `ProtoBuf` usage is refused on the platform).

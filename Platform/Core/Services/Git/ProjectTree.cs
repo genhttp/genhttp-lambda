@@ -145,8 +145,8 @@ public static class ProjectTree
             var moved = parents.Where(p => !p.IsCurrent).Min(p => p.Layout ?? GitLayouts.Assets) switch
             {
                 GitLayouts.Assets => "what it reads and serves is in resources/, not assets/",
-                < GitLayouts.Serializer => "what stands in for the platform in Platform/ is what lambdas compile with now",
-                _ => "the project file builds as the platform compiles now - nullable annotations on, no source generator"
+                GitLayouts.Serializer => "the project file builds as the platform compiles now - nullable annotations on, no source generator",
+                _ => "what stands in for the platform in Platform/ is what lambdas compile with now"
             };
 
             return ReadTree.Refused($"This builds on a commit made before the platform laid the lambda's files out anew: {moved}. "

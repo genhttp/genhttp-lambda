@@ -44,6 +44,8 @@ internal static partial class HostGuard
 
     private const string Files = "the files of the host are off limits - use Workspace for what the lambda keeps and Resources for what it ships, and read a body or another stream";
 
+    private const string Serving = "a lambda serves what it ships from its own directory, with Resources.Website(\"web\"), Resources.App(\"web\") or Resources.Files(\"media\"), and what it keeps with Workspace.Files()";
+
     private const string Host = "the process of the host and its environment are off limits";
 
     private const string Reflection = "reflection is disabled";
@@ -405,15 +407,16 @@ internal static partial class HostGuard
 
         new("GenHTTP.Modules.IO.Resource", "FromFile", Files),
         new("GenHTTP.Modules.IO.Resource", "FromAssembly", Files),
-        new("GenHTTP.Modules.IO.ResourceTree", "FromDirectory", Files),
+        new("GenHTTP.Modules.IO.ResourceTree", "FromDirectory", Serving),
         new("GenHTTP.Modules.IO.ResourceTree", "FromAssembly", Files),
-        new("GenHTTP.Modules.Files.Assets", "From", Files, Overloads.PathFirst),
+        new("GenHTTP.Modules.Files.Assets", "From", Serving, Overloads.PathFirst),
         new("GenHTTP.Modules.Files.Asset", "From", Files, Overloads.PathFirst),
-        // since GenHTTP 11.4 both serve a directory as well as a tree
-        new("GenHTTP.Modules.SinglePageApplications.SinglePageApplication", "From", Files, Overloads.PathFirst),
-        new("GenHTTP.Modules.SinglePageApplications.Provider.SinglePageBuilder", "Directory", Files),
-        new("GenHTTP.Modules.StaticWebsites.StaticWebsite", "From", Files, Overloads.PathFirst),
-        new("GenHTTP.Modules.StaticWebsites.Provider.StaticWebsiteBuilder", "Directory", Files),
+        // since GenHTTP 11.4 both serve a directory as well as a tree: the
+        // lambda's own is served so by Resources.Website and Resources.App
+        new("GenHTTP.Modules.SinglePageApplications.SinglePageApplication", "From", Serving, Overloads.PathFirst),
+        new("GenHTTP.Modules.SinglePageApplications.Provider.SinglePageBuilder", "Directory", Serving),
+        new("GenHTTP.Modules.StaticWebsites.StaticWebsite", "From", Serving, Overloads.PathFirst),
+        new("GenHTTP.Modules.StaticWebsites.Provider.StaticWebsiteBuilder", "Directory", Serving),
         // what the workspace hands out is one of these, made on a directory of its own
         new("GenHTTP.Modules.Files.Multi.FileAssetsBuilder", ".ctor", Files),
         new("GenHTTP.Modules.Files.Multi.FileAssetsHandler", ".ctor", Files),

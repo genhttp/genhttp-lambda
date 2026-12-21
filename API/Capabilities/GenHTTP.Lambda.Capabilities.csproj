@@ -35,6 +35,7 @@
         <PackageReference Include="GenHTTP.Modules.IO" />
         <PackageReference Include="GenHTTP.Modules.Files" />
         <PackageReference Include="GenHTTP.Modules.SinglePageApplications" />
+        <PackageReference Include="GenHTTP.Modules.StaticWebsites" />
 
     </ItemGroup>
 

@@ -287,7 +287,8 @@ const BUILD_STEPS = `How to work:
    they never meant to read.
 3. Write the code. One page that works beats four that do not. If it wants a
    front end, ship its pages, scripts and styles with the code as resources,
-   in resources/web/, served with Resources.App("web"), and make it look
+   in resources/web/, served with Resources.App("web") (Resources.Website("web")
+   for pages that link to one another), and make it look
    deliberate rather than default.
 4. Write down what you built, as three more files saved with the code:
    docs/product.md - what the app is in a sentence or two, then who it is

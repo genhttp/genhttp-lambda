@@ -96,6 +96,8 @@ public sealed class GuardTests
         ("return SinglePageApplication.From(Resources.Tree(\"web\")).Directory(null!);", "a single page application moved onto a directory"),
         ("return StaticWebsite.From(\"/\");", "a static website of a directory"),
         ("return GenHTTP.Modules.StaticWebsites.StaticWebsite.From(Resources.Tree(\"web\")).Directory(null!);", "a static website moved onto a directory"),
+        ("return Resources.App(\"web\").Directory(new System.IO.DirectoryInfo(\"/\"));", "the lambda's own single page application moved onto another directory"),
+        ("return Resources.Website(\"web\").Directory(new System.IO.DirectoryInfo(\"/\"));", "the lambda's own static website moved onto another directory"),
         ("""
          return Inline.Create().Get(() => new Leak());
 
@@ -324,6 +326,9 @@ public sealed class GuardTests
         ("return GenHTTP.Modules.Files.Assets.From(Resources.Tree(\"web\"));", "assets from what the lambda ships"),
         ("return SinglePageApplication.From(Resources.Tree(\"web\")).ServerSideRouting();", "a single page application of what the lambda ships"),
         ("return StaticWebsite.From(Resources.Tree(\"web\"));", "a static website of what the lambda ships"),
+        ("return Resources.Website(\"web\");", "a static website of what the lambda ships, served from its directory"),
+        ("return Resources.App(\"web\").Add(CorsPolicy.Permissive());", "a single page application of what the lambda ships, served from its directory"),
+        ("return Layout.Create().Add(\"media\", Resources.Files(\"media\")).Add(Resources.Website());", "files and a website of what the lambda ships"),
         ("return Inline.Create().Query((Item filter) => new[] { filter });\n\nrecord Item(string Name);", "a route answering QUERY"),
         ("""
          return Websocket.Reactive().MaxFrameSize(64 * 1024).Handler(new Echo());

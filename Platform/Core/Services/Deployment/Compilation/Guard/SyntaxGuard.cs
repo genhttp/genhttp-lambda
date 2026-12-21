@@ -500,12 +500,13 @@ internal static class SyntaxGuard
         Add("runtime internals are off limits", "GC", "RuntimeHelpers", "Thread", "ThreadPool", "Unsafe");
 
         // these all accept a plain path and would hand out a resource tree pointing
-        // anywhere on the host - Listing, StaticWebsite and SinglePageApplication only
-        // accept a tree and therefore stay available
-        // Assets is no longer among these: a lambda ships its own resources
-        // now, and Resources.Tree() is the thing it reaches them with
+        // anywhere on the host. StaticWebsite, SinglePageApplication and Assets
+        // take a directory as well since GenHTTP 11.4, refused by what they
+        // resolve to (HostGuard): a lambda serves its own directory through
+        // Resources, which is what the hint leads to.
         // FromWeb is connectivity's, which claims it as resolved
-        Add("use Workspace.Tree() or Resources.Tree() to serve files", "FromFile", "FromDirectory", "FromAssembly");
+        Add("serve what the lambda ships with Resources.Website(\"web\"), Resources.App(\"web\") or Resources.Files(\"media\"), and what it keeps with Workspace.Files()",
+            "FromFile", "FromDirectory", "FromAssembly");
 
         Add("outbound proxying is disabled", "Proxy", "ReverseProxy");
 

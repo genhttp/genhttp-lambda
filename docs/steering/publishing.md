@@ -26,9 +26,10 @@ repository on disk.
   **What the platform writes is part of the layout**: a change to the files
   of `Platform/` or the project file a clone builds with bumps
   `GitLayouts.Current` (the project file building as the platform compiles
-  made it 5), keeping a named constant for the one before, and the refusal
-  says what moved. Its release notes say that every repository gets a
-  commit on top and an old clone pulls with `--rebase`.
+  made it 5, resources served from their directory 6), keeping a named
+  constant for the one before, and the refusal says what moved. Its release
+  notes say that every repository gets a commit on top and an old clone
+  pulls with `--rebase`.
 - **A clone builds as the platform compiles**: what builds there without a
   warning compiles on a push, but for what the guard refuses - nullable
   annotations without their warnings, no source generator or analyzer, the

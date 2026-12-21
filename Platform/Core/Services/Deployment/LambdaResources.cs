@@ -5,6 +5,10 @@ using GenHTTP.Lambda.Capabilities;
 using GenHTTP.Modules.Files;
 using GenHTTP.Modules.Files.Multi;
 using GenHTTP.Modules.IO;
+using GenHTTP.Modules.SinglePageApplications;
+using GenHTTP.Modules.SinglePageApplications.Provider;
+using GenHTTP.Modules.StaticWebsites;
+using GenHTTP.Modules.StaticWebsites.Provider;
 
 namespace GenHTTP.Lambda.Services.Deployment;
 
@@ -60,6 +64,24 @@ internal sealed class LambdaResources : ILambdaResources
     public FileAssetsBuilder Files() => Assets.From(_root).RefreshInterval(Timeout.InfiniteTimeSpan);
 
     public FileAssetsBuilder Files(string folder) => Assets.From(Folder(folder)).RefreshInterval(Timeout.InfiniteTimeSpan);
+
+    /// <remarks>
+    /// From the directory, as <see cref="Files()"/>, so the files are served
+    /// by the same handler. GenHTTP's website takes no refresh interval, so
+    /// it looks at the directory again at most four times a second while it
+    /// is asked for, and finds it unchanged.
+    /// </remarks>
+    public StaticWebsiteBuilder Website() => StaticWebsite.From(new DirectoryInfo(_root));
+
+    public StaticWebsiteBuilder Website(string folder) => StaticWebsite.From(new DirectoryInfo(Folder(folder)));
+
+    /// <remarks>
+    /// From the directory, as <see cref="Website()"/>, with the same
+    /// look at it.
+    /// </remarks>
+    public SinglePageBuilder App() => SinglePageApplication.From(new DirectoryInfo(_root)).ServerSideRouting();
+
+    public SinglePageBuilder App(string folder) => SinglePageApplication.From(new DirectoryInfo(Folder(folder))).ServerSideRouting();
 
     #endregion
 

@@ -17,6 +17,8 @@ using GenHTTP.Lambda.Services.Deployment;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Meta;
 
+using GenHTTP.Api.Infrastructure;
+
 using GenHTTP.Testing;
 
 using GenHTTP.Lambda.Editing;
@@ -304,7 +306,16 @@ internal sealed class LambdaFixture : IAsyncDisposable
                                   .Handler(Runner.Create(platform).Site(site))
                                   .Build();
 
-        var host = new TestHost(handler, false, false);
+        // on the engine the settings name, as a host would serve: the io_uring
+        // engine serves a directory natively, and only a test on it sees that
+        var engine = (server?.Engine ?? LambdaEngine.Internal) switch
+        {
+            LambdaEngine.Ioxide => ServerEngine.Ioxide,
+            LambdaEngine.Kestrel => ServerEngine.Kestrel,
+            _ => ServerEngine.Internal
+        };
+
+        var host = new TestHost(handler, false, false, engine);
 
         host.Host.Platform(platform);
 

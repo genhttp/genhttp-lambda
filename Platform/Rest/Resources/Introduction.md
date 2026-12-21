@@ -95,7 +95,8 @@ A version is sent and read as a list of files:
 - `lambda.cs` comes first. It is the snippet that returns the handler.
 - Every other `.cs` file, in any folder, is compiled with it.
 - Files below `resources/` are the **resources**: what the lambda reads and
-  serves while it runs (`Resources.App("web")` serves `resources/web/`).
+  serves while it runs (`Resources.App("web")` serves `resources/web/` from
+  disk, `Resources.Website("web")` as pages that link to one another).
 - Every other file - `docs/product.md`, `tests/README.md`, the sources of a front
   end - is kept with the version and never compiled or served.
 - Text is sent as it is. Anything else is sent base64 encoded with
