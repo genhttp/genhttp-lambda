@@ -73,6 +73,8 @@ internal static partial class HostGuard
 
     private const string Proxying = "a lambda serves what it makes and passes no request on to another server";
 
+    private const string Sockets = "the writes to a socket are taken one at a time, which keeps one that outlives its handler from reaching another connection";
+
     private const string Kept = "a request, the server and its end points are used while a request is handled - read what is needed off them, and keep or hand on that instead";
 
     private const string Unclassified = "the guard cannot tell what it reaches, so it is refused";
@@ -407,10 +409,19 @@ internal static partial class HostGuard
         new("GenHTTP.Modules.IO.ResourceTree", "FromAssembly", Files),
         new("GenHTTP.Modules.Files.Assets", "From", Files, Overloads.PathFirst),
         new("GenHTTP.Modules.Files.Asset", "From", Files, Overloads.PathFirst),
+        // since GenHTTP 11.4 both serve a directory as well as a tree
+        new("GenHTTP.Modules.SinglePageApplications.SinglePageApplication", "From", Files, Overloads.PathFirst),
+        new("GenHTTP.Modules.SinglePageApplications.Provider.SinglePageBuilder", "Directory", Files),
+        new("GenHTTP.Modules.StaticWebsites.StaticWebsite", "From", Files, Overloads.PathFirst),
+        new("GenHTTP.Modules.StaticWebsites.Provider.StaticWebsiteBuilder", "Directory", Files),
         // what the workspace hands out is one of these, made on a directory of its own
         new("GenHTTP.Modules.Files.Multi.FileAssetsBuilder", ".ctor", Files),
         new("GenHTTP.Modules.Files.Multi.FileAssetsHandler", ".ctor", Files),
         new("GenHTTP.Modules.LoadBalancing.Provider.LoadBalancerBuilder", "Proxy", Proxying),
+        // GenHTTP 11.4: a write in flight as the handler ends is waited for under the same lock, before the engine
+        // hands the sink to the next connection - without it, a socket's frame may reach somebody else's
+        new("GenHTTP.Modules.Websockets.Provider.WebsocketBuilder`1", "DisableWriteSynchronization", Sockets),
+        new("GenHTTP.Modules.Websockets.Functional.FunctionalWebsocketBuilder", "DisableWriteSynchronization", Sockets),
 
         new("GenHTTP.Api.Infrastructure.IServer", "Handler", Server),
         new("GenHTTP.Api.Infrastructure.IServer", "Properties", Server),

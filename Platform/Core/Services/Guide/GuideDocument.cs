@@ -264,7 +264,7 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             Never poll - no fetch on a timer to see whether something changed: on a shared server each is a request for nothing. Push changes:
 
             - The page only listens: server-sent events - EventSource.Create().Generator(...) at a relative path (events), new EventSource("events") in the browser, a POST to say something back. demo-live shows it.
-            - The browser talks back - a game, a chat: Websocket.Reactive() or Websocket.Functional(), addressed as in paths; guard writes to a socket with a semaphore (await WaitAsync()). demo-game shows it.
+            - The browser talks back - a game, a chat: Websocket.Reactive() or Websocket.Functional(), addressed as in paths; writes to one socket are taken one at a time, no lock of yours needed. demo-game shows it.
             - Loading when the page opens or the user acts is not polling.
 
             ## toolsForAgents

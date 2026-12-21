@@ -115,7 +115,6 @@ public sealed record LambdaSettings(LambdaOptions Platform, ServerSettings Serve
             Engine = read.Engine("LAMBDA_ENGINE", server.Engine),
             Protocols = read.Protocols("LAMBDA_HTTP_PROTOCOLS", server.Protocols),
             ReceiveBuffers = read.Int("LAMBDA_RECEIVE_BUFFERS", server.ReceiveBuffers),
-            ReceiveQueueEntries = read.Int("LAMBDA_RECEIVE_QUEUE_ENTRIES", server.ReceiveQueueEntries),
             SecurePort = read.Port("LAMBDA_TLS_PORT", server.SecurePort),
             CertificatePath = read.Optional("LAMBDA_CERTIFICATE"),
             CertificateKeyPath = read.Optional("LAMBDA_CERTIFICATE_KEY"),

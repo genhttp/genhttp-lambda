@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.IO.Pipelines;
 
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 namespace GenHTTP.Lambda.Infrastructure;
@@ -84,11 +85,22 @@ public sealed class OffloadedContent(IResponseContent content) : IResponseConten
         }
     }
 
-    private sealed class Sink(IBufferWriter<byte> writer, Stream stream) : IResponseSink
+    /// <summary>
+    /// What the content is written to: the pipe the reactor copies from.
+    /// </summary>
+    /// <remarks>
+    /// What is written to <see cref="Writer"/> reaches the reader once
+    /// flushed; a reader that went away - the client closed the connection -
+    /// ends the writing with an exception rather than letting it write for
+    /// nobody.
+    /// </remarks>
+    private sealed class Sink(PipeWriter writer, Stream stream) : IResponseSink
     {
         public IBufferWriter<byte> Writer => writer;
 
         public Stream Stream => stream;
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken = default) => writer.FlushOrThrowAsync(cancellationToken);
     }
 
 }

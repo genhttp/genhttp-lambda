@@ -2,6 +2,8 @@ using System.IO.Compression;
 
 using GenHTTP.Api.Protocol;
 
+using GenHTTP.Modules.IO.Streaming;
+
 namespace GenHTTP.Lambda.Rest.Infrastructure;
 
 /// <summary>
@@ -50,7 +52,7 @@ public sealed class ZipEntryContent(string archive, string entry, long length, s
 
         await using var source = found.Open();
 
-        await source.CopyToAsync(sink.Stream);
+        await source.WriteAsync(sink);
     }
 
 }

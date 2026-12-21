@@ -3,9 +3,8 @@ using GenHTTP.Lambda.Server;
 namespace GenHTTP.Lambda.Tests.Hosting;
 
 /// <summary>
-/// How many reads the io_uring engine shares per reactor and lets a
-/// connection have waiting, as the environment says - and that a connection
-/// is slowed down rather than dropped, whatever it says.
+/// How many reads the io_uring engine shares per reactor, as the environment
+/// says - within what the engine can take.
 /// </summary>
 /// <remarks>
 /// The environment belongs to the whole process, so these change it alone,
@@ -15,68 +14,52 @@ namespace GenHTTP.Lambda.Tests.Hosting;
 [DoNotParallelize]
 public sealed class ReceiveSettingsTests
 {
-    private static readonly string[] Variables = ["LAMBDA_RECEIVE_BUFFERS", "LAMBDA_RECEIVE_QUEUE_ENTRIES"];
+    private const string Variable = "LAMBDA_RECEIVE_BUFFERS";
 
-    private readonly Dictionary<string, string?> _before = [];
+    private string? _before;
 
     [TestInitialize]
     public void Remember()
     {
-        foreach (var variable in Variables)
-        {
-            _before[variable] = Environment.GetEnvironmentVariable(variable);
-            Environment.SetEnvironmentVariable(variable, null);
-        }
+        _before = Environment.GetEnvironmentVariable(Variable);
+        Environment.SetEnvironmentVariable(Variable, null);
     }
 
     [TestCleanup]
-    public void Restore()
-    {
-        foreach (var (variable, value) in _before)
-        {
-            Environment.SetEnvironmentVariable(variable, value);
-        }
-    }
+    public void Restore() => Environment.SetEnvironmentVariable(Variable, _before);
 
     [TestMethod]
     public void WithoutBeingToldAReactorSharesAThousandReads()
     {
-        var (buffers, queue) = LambdaSettings.FromEnvironment().Server.Receiving();
-
-        Assert.AreEqual(1024, buffers);
-        Assert.AreEqual(2048, queue);
+        Assert.AreEqual(1024, LambdaSettings.FromEnvironment().Server.Receiving());
     }
 
     [TestMethod]
-    public void AConnectionMayAlwaysHaveTwiceTheReadsOfItsReactorWaiting()
+    public void AReactorSharesTheReadsItIsTold()
     {
-        Environment.SetEnvironmentVariable("LAMBDA_RECEIVE_BUFFERS", "4096");
-        Environment.SetEnvironmentVariable("LAMBDA_RECEIVE_QUEUE_ENTRIES", "1024");
+        Environment.SetEnvironmentVariable(Variable, "4096");
 
-        var (buffers, queue) = LambdaSettings.FromEnvironment().Server.Receiving();
-
-        Assert.AreEqual(4096, buffers);
-        Assert.AreEqual(8192, queue);
-    }
-
-    [TestMethod]
-    public void ALongerQueueThanNeededIsKept()
-    {
-        Environment.SetEnvironmentVariable("LAMBDA_RECEIVE_QUEUE_ENTRIES", "8192");
-
-        Assert.AreEqual(8192, LambdaSettings.FromEnvironment().Server.Receiving().QueueEntries);
+        Assert.AreEqual(4096, LambdaSettings.FromEnvironment().Server.Receiving());
     }
 
     [TestMethod]
     public void NumbersTheEngineCannotTakeAreRoundedUpToAPowerOfTwo()
     {
-        Environment.SetEnvironmentVariable("LAMBDA_RECEIVE_BUFFERS", "1000");
-        Environment.SetEnvironmentVariable("LAMBDA_RECEIVE_QUEUE_ENTRIES", "3000");
+        Environment.SetEnvironmentVariable(Variable, "1000");
 
-        var (buffers, queue) = LambdaSettings.FromEnvironment().Server.Receiving();
+        Assert.AreEqual(1024, LambdaSettings.FromEnvironment().Server.Receiving());
+    }
 
-        Assert.AreEqual(1024, buffers);
-        Assert.AreEqual(4096, queue);
+    [TestMethod]
+    public void TooFewOrTooManyAreKeptWithinWhatTheEngineTakes()
+    {
+        Environment.SetEnvironmentVariable(Variable, "10");
+
+        Assert.AreEqual(64, LambdaSettings.FromEnvironment().Server.Receiving(), "too few reads are raised to 64");
+
+        Environment.SetEnvironmentVariable(Variable, "100000");
+
+        Assert.AreEqual(32768, LambdaSettings.FromEnvironment().Server.Receiving(), "too many reads are lowered to 32768");
     }
 
 }

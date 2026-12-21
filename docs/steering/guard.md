@@ -93,7 +93,8 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   culture, `TaskScheduler.UnobservedTaskException`); `Console.SetOut` and the
   console's streams; `ArrayPool<T>.Shared`, which hands out what other
   requests used (`ArrayPool<T>.Create()` is the lambda's own);
-  `Encoding.RegisterProvider`, `UriParser.Register`.
+  `Encoding.RegisterProvider`, `UriParser.Register`; a socket's
+  `DisableWriteSynchronization` (see reference).
 - **The server behind a request**: an `IServer` is read for `Running`,
   `Development`, `Version` and `ServerEngine`, or handed on as itself (a
   handler's `PrepareAsync`), and an `IEndPoint` for what describes it -
