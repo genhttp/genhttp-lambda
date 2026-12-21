@@ -3027,11 +3027,11 @@ Kestrel adds the header itself; on `ioxide` the server does
 lambda's own. GenHTTP hands the platform no client address for an HTTP/3
 request, so blocked addresses, the rate limit and the count of visitors do
 not see what comes over it, and the server warns as it starts. Nor is it
-ready for browsers: the ioxide of GenHTTP 11.4 closes the connection of
-every browser built on Chromium as soon as it sends a PRIORITY_UPDATE
-(ioxide #717), which it does on every page - they show
-`ERR_QUIC_PROTOCOL_ERROR`. genhttp.dev serves `Http1AndHttp2`, with
-`443/udp` published for the day it serves `All`.
+ready for browsers: on the ioxide of GenHTTP 11.4, Chromium with QUIC forced
+for a test failed on every page with `ERR_QUIC_PROTOCOL_ERROR`, the server
+logging `ERR_H3_ID_ERROR` - ioxide #717, by which a PRIORITY_UPDATE, which
+Chromium sends, closes the connection. genhttp.dev serves `Http1AndHttp2`,
+with `443/udp` published for the day it serves `All`.
 
 It runs the server on io_uring under `deploy/cloud/seccomp-ioxide.json`, which is
 the default profile of the runtime with `io_uring_setup`, `io_uring_enter` and

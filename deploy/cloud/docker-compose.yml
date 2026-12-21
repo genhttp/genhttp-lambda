@@ -35,10 +35,10 @@ services:
       LAMBDA_ENGINE: ioxide
       # HTTP/1.1 and HTTP/2 on both ports, HTTP/2 chosen by ALPN over TLS. Http1
       # falls back without a release. All adds HTTP/3 on 443/udp, advertised
-      # with Alt-Svc - not yet: Chrome and every browser built on it lose the
-      # connection over it (ioxide #717), and GenHTTP hands the platform no
-      # client address for an HTTP/3 request, so blocked addresses and the
-      # rate limit would not see it. A value in .env wins over this default.
+      # with Alt-Svc - not yet: Chromium's requests failed over it in a test
+      # (H3_ID_ERROR, ioxide #717), and GenHTTP hands the platform no client
+      # address for an HTTP/3 request, so blocked addresses and the rate limit
+      # would not see it. A value in .env wins over this default.
       LAMBDA_HTTP_PROTOCOLS: ${LAMBDA_HTTP_PROTOCOLS:-Http1AndHttp2}
       # the administration panel, off unless .env supplies a token
       LAMBDA_ADMIN_TOKEN: ${LAMBDA_ADMIN_TOKEN:-}

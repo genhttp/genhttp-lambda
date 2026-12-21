@@ -73,7 +73,7 @@ public sealed class LambdaServerBuilder(LambdaPlatform platform)
 
         if (AdvertisesHttp3(_settings))
         {
-            concerns.Add(new AlternativeServiceConcernBuilder());
+            concerns.Add(new AlternativeServiceConcernBuilder(_settings.SecurePort));
         }
 
         return concerns.Count > 0 ? Concerns.Chain(concerns, handler.Build()) : handler.Build();

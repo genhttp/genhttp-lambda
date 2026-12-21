@@ -15,23 +15,19 @@ namespace GenHTTP.Lambda.Server;
 /// in front of that engine, since the internal one would be advertising a
 /// protocol it does not speak.
 ///
-/// The port is the one the request came in on: QUIC listens on the same
-/// number, so TCP and UDP are published under one number. An hour rather than
+/// The port is the TLS port: QUIC listens on the same number, so TCP and UDP
+/// are published under one number. An hour rather than
 /// the usual day: where HTTP/3 is switched off again, browsers try a port that
 /// no longer answers for at most that long, over TCP in the meantime.
 ///
 /// A response that already names its alternatives - a lambda's own - keeps
 /// them.
 /// </remarks>
-public sealed class AlternativeServiceConcern(IHandler content) : IConcern
+public sealed class AlternativeServiceConcern(IHandler content, ushort port) : IConcern
 {
     private static readonly ByteString Header = new("Alt-Svc");
 
-    /// <summary>
-    /// The value for the port a request came in on, made once per port: the
-    /// TLS port is the only one, so this is one string for the server's life.
-    /// </summary>
-    private (ushort Port, ByteString Value)? _advertised;
+    private readonly ByteString _advertised = new($"h3=\":{port}\"; ma=3600");
 
     #region Get-/Setters
 
@@ -55,24 +51,10 @@ public sealed class AlternativeServiceConcern(IHandler content) : IConcern
             && request.Header.Protocol != HttpProtocol.Http3
             && response.Headers.GetEntry(Header) is null)
         {
-            response.Rebuild().Header(Header, Advertised(endPoint.Port));
+            response.Rebuild().Header(Header, _advertised);
         }
 
         return response;
-    }
-
-    private ByteString Advertised(ushort port)
-    {
-        if (_advertised is { } known && known.Port == port)
-        {
-            return known.Value;
-        }
-
-        var value = new ByteString($"h3=\":{port}\"; ma=3600");
-
-        _advertised = (port, value);
-
-        return value;
     }
 
     #endregion

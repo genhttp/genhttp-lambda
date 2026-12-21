@@ -41,9 +41,10 @@ public sealed record ServerSettings
     ///
     /// <c>All</c> adds HTTP/3, which the io_uring engine serves on the TLS port
     /// over UDP and the platform advertises (<see cref="AlternativeServiceConcern" />).
-    /// It is not ready for browsers yet: the ioxide GenHTTP 11.4 brings drops
-    /// the connection of every browser built on Chromium (a PRIORITY_UPDATE,
-    /// ioxide #717). And GenHTTP hands the platform no client address for an
+    /// It is not ready for browsers yet: on the ioxide GenHTTP 11.4 brings,
+    /// Chromium's requests failed over it in a test, the server answering
+    /// H3_ID_ERROR - ioxide #717, by which a PRIORITY_UPDATE closes the
+    /// connection. And GenHTTP hands the platform no client address for an
     /// HTTP/3 request, so blocked addresses, the rate limit and the count of
     /// visitors do not see what comes over it. The cloud waits for both.
     /// </remarks>
