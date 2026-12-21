@@ -213,7 +213,7 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             - Send them with the code: { name: "resources/web/app.css", code: "..." }, binary as base64 with encoding "base64" - styles and scripts as files, not C# strings.
             - Resources.App("web") serves resources/web/ at the root as a single page application (resources/web/app.css is app.css); index.html answers every path no file matches. Like the demos: return Layout.Create().Add("api", api).Add(Resources.App("web"));
-            - Resources.Website("web") serves linked pages, Resources.Files("media") plain files - all three from disk, the fastest way: never StaticWebsite or SinglePageApplication over Tree(). ReadText, ReadBytes, Exists, List, Tree() read them; Root is their path.
+            - Resources.Website("web") serves linked pages, Resources.Files("media") plain files - all three from disk, fastest: never StaticWebsite/SinglePageApplication over Tree(). ReadText, ReadBytes, Exists, List, Tree() read them; Root is their path.
             - Names: letters, digits, - _ . and /, with an extension; no dot files, no "..".
             - Each version keeps a copy, read whole on every save and deploy: large data belongs in the workspace.
 

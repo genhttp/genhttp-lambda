@@ -205,7 +205,7 @@ public sealed class McpTests
 
         Assert.Contains("Resources.App(\"web\") serves resources/web/", resources, "the guide has to say a folder can be served by naming it");
         Assert.Contains("Resources.Website(\"web\") serves linked pages", resources, "and pages that link to one another too");
-        Assert.Contains("from disk, the fastest way: never StaticWebsite or SinglePageApplication over Tree()", resources,
+        Assert.Contains("from disk, fastest: never StaticWebsite/SinglePageApplication over Tree()", resources,
                         "and that serving them from their folder is the way, not through a tree");
         Assert.Contains("belongs in the workspace", resources, "and the resources say where their large files belong");
 
