@@ -39,7 +39,8 @@ edition answers **by path** (`{public address}/lambda/{key}/`,
   (`LambdaKeys.TryRead`), never by the rules for claiming one
   (`TryNormalize`): a later rule must not take an existing lambda offline.
 - The wildcard certificate is presented to every name with no certificate of
-  its own (`CertificateLoader`). A handshake reads no file and takes no lock:
+  its own (`CertificateLoader`), and never handed to the io_uring engine as a
+  name: it refuses one as it starts (0.19.0 did not start so). A handshake reads no file and takes no lock:
   the files are looked at again at most once a minute (`CheckEvery`), by one
   handshake while the others go on, and a certificate replaced is disposed of
   a look later, not while a handshake may hold it.
