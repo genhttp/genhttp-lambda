@@ -1,7 +1,13 @@
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Engine.Ioxide;
+using GenHTTP.Modules.IO;
+using GenHTTP.Testing;
 
 using GenHTTP.Lambda.Server;
 
@@ -179,6 +185,62 @@ public sealed class CertificateTests
         Assert.AreEqual("CN=genhttp.dev", loader.Provide("genhttp.dev")?.Subject);
     }
 
+    /// <remarks>
+    /// genhttp.dev's arrangement, served by the io_uring engine as the cloud
+    /// runs it: with GenHTTP 11.4's ioxide a wildcard handed to the engine as
+    /// a name stopped it from starting at all. Linux only, where the engine
+    /// runs.
+    /// </remarks>
+    [TestMethod]
+    public async Task TheIoxideEngineStartsWithTheWildcardOfTheHostingDomainAndPresentsIt()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Inconclusive("The io_uring engine runs on Linux only.");
+        }
+
+        using var workspace = new TemporaryDirectory();
+
+        var site = Write(Path.Combine(workspace.Path, "default"), "genhttp.dev");
+
+        var hosts = Path.Combine(workspace.Path, "hosts");
+
+        Write(Path.Combine(hosts, "genhttp.run"), "*.genhttp.run", "genhttp.run");
+
+        Write(Path.Combine(hosts, "quiz.example"), "quiz.example");
+
+        using var loader = new CertificateLoader(site with { CertificateDirectory = hosts }, "https://genhttp.run", NullLogger<CertificateLoader>.Instance);
+
+        var port = (ushort)TestHost.NextPort();
+
+        var server = Host.Create()
+                         .Handler(Content.From(Resource.FromString("served")))
+                         .Bind(IPAddress.Loopback, port, loader, httpProtocols: HttpProtocols.Http1AndHttp2);
+
+        await server.StartAsync();
+
+        try
+        {
+            foreach (var (name, presented, what) in new[]
+                     {
+                         ("genhttp.dev", "CN=genhttp.dev", "the site, its own"),
+                         ("quiz.genhttp.run", "CN=*.genhttp.run", "a lambda, the wildcard nobody listed"),
+                         ("genhttp.run", "CN=*.genhttp.run", "the hosting domain, which the wildcard names too"),
+                         ("quiz.example", "CN=quiz.example", "a lambda's own domain, its own"),
+                         ("unknown.example", "CN=*.genhttp.run", "a name nobody has, the default")
+                     })
+            {
+                Assert.AreEqual(presented, await PresentedAsync(port, name), what);
+            }
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+
+        Assert.IsFalse(loader.Hosts.Any(h => h.StartsWith('*')), "a client asks for a name, never a pattern, so none is handed to the engine");
+    }
+
     [TestMethod]
     public void WithoutAWildcardTheConfiguredCertificateIsPresented()
     {
@@ -212,6 +274,44 @@ public sealed class CertificateTests
     }
 
     #region Helpers
+
+    /// <summary>
+    /// The subject of the certificate the server on the given port presents
+    /// to a client asking for a name, after a request answered over it.
+    /// </summary>
+    private static async Task<string?> PresentedAsync(int port, string name)
+    {
+        string? subject = null;
+
+        using var handler = new SocketsHttpHandler
+        {
+            // the name is asked for, the loopback is where it goes
+            ConnectCallback = async (_, cancellation) =>
+            {
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+
+                await socket.ConnectAsync(IPAddress.Loopback, port, cancellation);
+
+                return new NetworkStream(socket, true);
+            },
+            SslOptions = new SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = (_, certificate, _, _) =>
+                {
+                    subject = certificate?.Subject;
+                    return true;
+                }
+            }
+        };
+
+        using var client = new HttpClient(handler);
+
+        using var response = await client.GetAsync($"https://{name}:{port}/");
+
+        Assert.AreEqual("served", await response.Content.ReadAsStringAsync(), $"{name}: answered over it");
+
+        return subject;
+    }
 
     /// <summary>
     /// Writes a self signed certificate into the workspace and returns the

@@ -222,15 +222,26 @@ public sealed class CertificateLoader : IHostCertificateProvider, IFileCertifica
     }
 
     /// <summary>
-    /// Every hostname the server holds a certificate for.
+    /// Every hostname the server holds a certificate for, as a client asks
+    /// for it - wildcards left out.
     /// </summary>
     /// <remarks>
     /// The io_uring engine registers a certificate per name when it starts, so
     /// a name missing here is one it will answer for with the default
     /// certificate however well covered it is.
+    ///
+    /// A client names the host it wants, never a pattern, so the engine
+    /// matches names as text: a wildcard here could never be asked for, and
+    /// the ioxide GenHTTP 11.4 brings refuses one as the engine starts, so a
+    /// server with certificates like genhttp.dev's (<c>*.genhttp.run</c>)
+    /// did not start at all. The wildcard of
+    /// the hosting domain covers the lambdas by being the default instead
+    /// (<see cref="ProvideFiles" /> without a name); one of another domain
+    /// covers its subdomains on the other engines only, as it always did.
     /// </remarks>
     public IEnumerable<string> Hosts
         => _entries.SelectMany(e => e.Current.Names)
+                   .Where(n => !n.StartsWith("*.", StringComparison.Ordinal))
                    .Distinct(StringComparer.OrdinalIgnoreCase)
                    .ToList();
 

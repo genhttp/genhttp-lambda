@@ -3505,9 +3505,11 @@ names it was told when it opened the port, and a wildcard is no such name:
 `quiz.genhttp.run` is never in that list. So the certificate whose names
 include `*.` and the hosting domain is presented to every name no
 certificate is listed for, in place of the default one - which keeps being
-presented, by name, to the names it carries. Kestrel and the internal engine
-ask per connection and find the wildcard by the name anyway; they are given
-the same.
+presented, by name, to the names it carries. A wildcard is never among the
+names the engine is told: the ioxide GenHTTP 11.4 brings refuses one as it
+starts, which kept 0.19.0 from starting with this arrangement. Kestrel
+and the internal engine ask per connection and find the wildcard by the name
+anyway; they are given the same.
 
 A wildcard is issued only against a challenge in the DNS - the HTTP challenge
 the server answers proves one host, not all of them - so it takes the DNS
