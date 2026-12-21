@@ -14,7 +14,7 @@ import { useT } from '../i18n';
 /** The command the README starts the community edition with. */
 const RUN = 'docker run -d -p 8080:8080 -v lambda-data:/data -e LAMBDA_ADMIN_TOKEN=secure-password genhttp/lambda';
 
-const README = `${REPOSITORY}#running-it`;
+const README = `${REPOSITORY}#quick-start`;
 
 const DOCKER_HUB = 'https://hub.docker.com/r/genhttp/lambda';
 
@@ -259,7 +259,7 @@ export function SelfHosting() {
           </div>
           <a href={REPOSITORY} target="_blank" rel="noreferrer" className="btn-secondary shrink-0">
             <IconGitHub />
-            MDA2AV/GenHTTP.Lambda
+            genhttp/genhttp-lambda
           </a>
         </Reveal>
       </section>
