@@ -1,11 +1,10 @@
 /*
  * The order jobs run in.
  *
- * Two lanes, because one of them has no end. A job asked for with the
- * password (unbounded) runs without a turn limit and without a clock, which
- * is the point of it - so sharing the lane of the public text box, it would
- * hold that shut for as long as it felt like running. Neither lane waits on
- * the other.
+ * Two lanes, because one of them has no end. Where the operator set no limit,
+ * a job (unbounded) runs without a clock - so sharing the lane of the jobs on
+ * the clock, it would hold that shut for as long as it felt like running.
+ * Neither lane waits on the other.
  *
  *   quick   the jobs on the clock: at most AGENT_CONCURRENCY at once, one
  *           unless the operator gives the machine more.

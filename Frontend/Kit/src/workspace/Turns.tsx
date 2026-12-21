@@ -320,7 +320,7 @@ export interface AppHand {
   goOn: (turn: Turn) => void;
   /** Opens an app this browser knows, by its public key - one a message built beside this one. */
   open?: (publicKey: string) => void;
-  /** Whether a message can go now: one left today, nothing under way, the password where one is needed. */
+  /** Whether a message can go now: one left today, nothing under way. */
   possible: boolean;
   /** What of what a turn waited for still waits, as the app is now. */
   live: (blockers?: RunBlocker[] | null) => RunBlocker[] | null;
