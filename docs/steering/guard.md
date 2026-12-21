@@ -87,8 +87,8 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
 - **Files of the host through any API that takes a path or an address**:
   `File` and its kind; `Path` but for its work on strings (`Assessed`, an
   allow-list within a refused type); the overloads whose first parameter is
-  a path, a file, a URI or a directory by its name (which, in the
-  reference). `DataSet`/`DataTable` XML methods are refused altogether.
+  a path, a file, a URI or a directory by its name, `DataSet`'s XML
+  methods among them (which, in the reference).
 - **What every lambda shares**: writing a static property or field, or
   subscribing to a static event, of a type not the lambda's (the default
   culture, `TaskScheduler.UnobservedTaskException`); `Console.SetOut` and the
@@ -138,8 +138,7 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   wrong at once.
 - **Every entry of the guard's lists resolves** to what lambdas compile
   against, and every type of a namespace listed type by type is assessed
-  (`EveryEntryOfThePolicyResolves…`): one naming nothing refuses nothing. What no lambda is handed is `ReferenceProvider`'s to keep out;
-  interceptors need a feature of the compiler never switched on.
+  (`EveryEntryOfThePolicyResolves…`): one naming nothing refuses nothing. What no lambda is handed is `ReferenceProvider`'s to keep out.
 - **Before a guard that refuses more is released, the lambdas online are
   judged by it**: `InstalledLambdasTests`, run by the operator (see
   reference), compiles every version online with every capability granted

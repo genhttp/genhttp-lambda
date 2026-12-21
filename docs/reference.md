@@ -2542,7 +2542,9 @@ caching, logging, options, tokens); and type by type `System`, `System.IO`,
 `System.Runtime.CompilerServices` (what awaiting and the caller's name use),
 and `System.Runtime.ExceptionServices` - each type of those either listed or
 refused as considered, so that one .NET or a library adds fails
-`EveryEntryOfThePolicyResolves…` until somebody decides. Direct serializer
+`EveryEntryOfThePolicyResolves…` until somebody decides. An interceptor
+needs a feature of the compiler that is never switched on for lambdas,
+besides its attribute being refused. Direct serializer
 libraries (`Newtonsoft.Json`, `YamlDotNet`, `protobuf-net`) are excluded from
 lambda references (`ReferenceProvider`), and `System.Text.Json`,
 `System.Net.Http.Json`, `System.Xml`, `System.Runtime.Serialization` and
