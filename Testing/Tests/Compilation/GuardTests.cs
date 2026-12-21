@@ -120,6 +120,15 @@ public sealed class GuardTests
                  => await connection.WritePayloadAsync(await message.ReadPayloadAsync<string>());
          }
          """, "a reactive socket whose writes may overlap and outlive it"),
+        ("""
+         return Websocket.Imperative().DisableWriteSynchronization().Handler(new Loop());
+
+         class Loop : IImperativeHandler
+         {
+             public async ValueTask HandleAsync(IImperativeConnection connection)
+                 => await connection.WritePayloadAsync("hello");
+         }
+         """, "an imperative socket whose writes may overlap and outlive it"),
         ("var zip = System.IO.Compression.ZipFile.OpenRead(\"/x.zip\");\nreturn Inline.Create();", "a zip file"),
         ("var shell = Microsoft.VisualBasic.Interaction.Shell(\"id\");\nreturn Inline.Create();", "a process started by Visual Basic"),
         ("var token = Microsoft.VisualBasic.Interaction.Environ(\"LAMBDA_ADMIN_TOKEN\");\nreturn Inline.Create();", "the environment read by Visual Basic"),
@@ -325,6 +334,15 @@ public sealed class GuardTests
                  => await connection.WritePayloadAsync(await message.ReadPayloadAsync<string>());
          }
          """, "a websocket with a limit on frames"),
+        ("""
+         return Websocket.Imperative().Handler(new Loop());
+
+         class Loop : IImperativeHandler
+         {
+             public async ValueTask HandleAsync(IImperativeConnection connection)
+                 => await connection.WritePayloadAsync("hello");
+         }
+         """, "an imperative websocket, its writes taken in order"),
         ("return Inline.Create().Get((IRequest request) => request.Respond().Status(ResponseStatus.NoContent).Build());", "a response built"),
         ("var text = Files.ReadAllText(\"x\");\nreturn Content.From(Resource.FromString(text));\n\nstatic class Files { public static string ReadAllText(string p) => p; }", "a type of the lambda's own with a method named like a refused one"),
         ("var name = Environments.GetEnvironmentVariable(\"x\");\nreturn Content.From(Resource.FromString(name));\n\nstatic class Environments { public static string GetEnvironmentVariable(string n) => n; }", "a type of the lambda's own named like the environment"),
