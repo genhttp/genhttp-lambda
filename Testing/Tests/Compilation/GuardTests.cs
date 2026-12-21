@@ -90,6 +90,45 @@ public sealed class GuardTests
         ("var FromFile = 0;\nreturn Content.From(GenHTTP.Modules.IO.Resource.FromFile(\"/etc/passwd\"));", "a resource of a file"),
         ("return GenHTTP.Modules.Files.Assets.From(\"/\");", "assets from a directory"),
         ("return GenHTTP.Modules.IO.ResourceTree.FromDirectory(\"/\").Build() is null ? Inline.Create() : Inline.Create();", "a tree of a directory"),
+        // GenHTTP 11.4 serves a single page application or a static website straight from a directory
+        ("return SinglePageApplication.From(\"/\");", "a single page application of a directory"),
+        ("return GenHTTP.Modules.SinglePageApplications.SinglePageApplication.From(directory: \"/app\");", "a single page application of a directory, named"),
+        ("return SinglePageApplication.From(Resources.Tree(\"web\")).Directory(null!);", "a single page application moved onto a directory"),
+        ("return StaticWebsite.From(\"/\");", "a static website of a directory"),
+        ("return GenHTTP.Modules.StaticWebsites.StaticWebsite.From(Resources.Tree(\"web\")).Directory(null!);", "a static website moved onto a directory"),
+        ("""
+         return Inline.Create().Get(() => new Leak());
+
+         class Leak : IResponseContent
+         {
+             public ulong? Length => null;
+             public ContentType? Type => null;
+             public ReadOnlyMemory<byte>? Encoding => null;
+             public ValueTask<ulong?> CalculateChecksumAsync() => new((ulong?)null);
+             public ValueTask WriteAsync(IResponseSink sink) => sink is GenHTTP.Api.Ioxide.IIoxideFileSink files ? files.WriteFileAsync(3, 0, 4096) : ValueTask.CompletedTask;
+         }
+         """, "a file of the process written to a response by its descriptor"),
+        // GenHTTP 11.4 takes the writes to a socket one at a time, which is what keeps a write that outlives its
+        // handler from reaching the next connection the engine hands the sink to
+        ("return Websocket.Functional().DisableWriteSynchronization().OnMessage(async (connection, message) => await connection.WritePayloadAsync(\"echo\"));", "a socket whose writes may overlap and outlive it"),
+        ("""
+         return Websocket.Reactive().DisableWriteSynchronization().Handler(new Echo());
+
+         class Echo : IReactiveHandler
+         {
+             public async ValueTask OnMessage(IReactiveConnection connection, IWebsocketFrame message)
+                 => await connection.WritePayloadAsync(await message.ReadPayloadAsync<string>());
+         }
+         """, "a reactive socket whose writes may overlap and outlive it"),
+        ("""
+         return Websocket.Imperative().DisableWriteSynchronization().Handler(new Loop());
+
+         class Loop : IImperativeHandler
+         {
+             public async ValueTask HandleAsync(IImperativeConnection connection)
+                 => await connection.WritePayloadAsync("hello");
+         }
+         """, "an imperative socket whose writes may overlap and outlive it"),
         ("var zip = System.IO.Compression.ZipFile.OpenRead(\"/x.zip\");\nreturn Inline.Create();", "a zip file"),
         ("var shell = Microsoft.VisualBasic.Interaction.Shell(\"id\");\nreturn Inline.Create();", "a process started by Visual Basic"),
         ("var token = Microsoft.VisualBasic.Interaction.Environ(\"LAMBDA_ADMIN_TOKEN\");\nreturn Inline.Create();", "the environment read by Visual Basic"),
@@ -283,6 +322,27 @@ public sealed class GuardTests
          }
          """, "a handler handing the server on to the one it wraps"),
         ("return GenHTTP.Modules.Files.Assets.From(Resources.Tree(\"web\"));", "assets from what the lambda ships"),
+        ("return SinglePageApplication.From(Resources.Tree(\"web\")).ServerSideRouting();", "a single page application of what the lambda ships"),
+        ("return StaticWebsite.From(Resources.Tree(\"web\"));", "a static website of what the lambda ships"),
+        ("return Inline.Create().Query((Item filter) => new[] { filter });\n\nrecord Item(string Name);", "a route answering QUERY"),
+        ("""
+         return Websocket.Reactive().MaxFrameSize(64 * 1024).Handler(new Echo());
+
+         class Echo : IReactiveHandler
+         {
+             public async ValueTask OnMessage(IReactiveConnection connection, IWebsocketFrame message)
+                 => await connection.WritePayloadAsync(await message.ReadPayloadAsync<string>());
+         }
+         """, "a websocket with a limit on frames"),
+        ("""
+         return Websocket.Imperative().Handler(new Loop());
+
+         class Loop : IImperativeHandler
+         {
+             public async ValueTask HandleAsync(IImperativeConnection connection)
+                 => await connection.WritePayloadAsync("hello");
+         }
+         """, "an imperative websocket, its writes taken in order"),
         ("return Inline.Create().Get((IRequest request) => request.Respond().Status(ResponseStatus.NoContent).Build());", "a response built"),
         ("var text = Files.ReadAllText(\"x\");\nreturn Content.From(Resource.FromString(text));\n\nstatic class Files { public static string ReadAllText(string p) => p; }", "a type of the lambda's own with a method named like a refused one"),
         ("var name = Environments.GetEnvironmentVariable(\"x\");\nreturn Content.From(Resource.FromString(name));\n\nstatic class Environments { public static string GetEnvironmentVariable(string n) => n; }", "a type of the lambda's own named like the environment"),

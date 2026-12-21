@@ -173,16 +173,10 @@ public sealed class LambdaServerBuilder(LambdaPlatform platform)
         _ => GenHTTP.Engine.Internal.Host.Create()
     };
 
-    private static IServerHost CreateIoxide(ServerSettings settings)
+    private static IServerHost CreateIoxide(ServerSettings settings) => GenHTTP.Engine.Ioxide.Host.Create(options: new GenHTTP.Engine.Ioxide.EngineOptions
     {
-        var (buffers, queue) = settings.Receiving();
-
-        return GenHTTP.Engine.Ioxide.Host.Create(options: new GenHTTP.Engine.Ioxide.EngineOptions
-        {
-            Reactor = new GenHTTP.Engine.Ioxide.ReactorOptions { RecvSlots = buffers },
-            Tcp = new GenHTTP.Engine.Ioxide.TcpTransportOptions { RecvQueueEntries = queue }
-        });
-    }
+        Reactor = new GenHTTP.Engine.Ioxide.ReactorOptions { RecvSlots = settings.Receiving() }
+    });
 
     /// <remarks>
     /// Must be awaited rather than returned: the registrations have to stay

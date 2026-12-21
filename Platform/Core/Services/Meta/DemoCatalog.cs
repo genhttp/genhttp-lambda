@@ -44,7 +44,7 @@ public static class DemoCatalog
         new("demo-game", "A multiplayer game over a websocket",
             "A game to play together", "Something several people play at the same time, live in their browsers.",
             "Tic-tac-toe against whoever else opens the page, or against the house when nobody is around. The server keeps the board and decides every move.",
-            "A reactive websocket handler (IReactiveHandler), typed JSON messages both ways with ReadPayloadAsync<T> and WritePayloadAsync, matchmaking and per-game state, a server that validates every move, one write at a time per socket, counts kept in the database and counted up in one statement (Entity Framework Core's ExecuteUpdate), and a single page application talking to it.",
+            "A reactive websocket handler (IReactiveHandler), typed JSON messages both ways with ReadPayloadAsync<T> and WritePayloadAsync, matchmaking and per-game state, a server that validates every move, counts kept in the database and counted up in one statement (Entity Framework Core's ExecuteUpdate), and a single page application talking to it.",
             "Anything live between several browsers: games, shared boards, chat, collaboration.",
             Database: true),
 

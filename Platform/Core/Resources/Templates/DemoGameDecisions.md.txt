@@ -29,9 +29,9 @@ The browser sends moves, the server sends boards to both players the moment one 
 
 A frame that cannot be read as a message is ignored rather than dropping the player.
 
-## One lock for the lobby, one write at a time per socket
+## One lock for the lobby, writing outside it
 
-The callbacks of different sockets run at the same time, so everything the lobby shares - who is waiting, the players, the boards - is changed under one lock. Two writes to the same socket at once corrupt it, so every player has a semaphore that `Send` holds while it writes. The writing happens outside the lock: a slow browser must not hold up every other game while its frame is on its way.
+The callbacks of different sockets run at the same time, so everything the lobby shares - who is waiting, the players, the boards - is changed under one lock. The writing happens outside the lock: a slow browser must not hold up every other game while its frame is on its way. Two callbacks may then write to the same socket at once - a player's own move and their opponent's - and GenHTTP takes the writes to a socket one at a time, so `Send` needs no lock of its own.
 
 ## Matching is first come, first served
 

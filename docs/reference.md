@@ -2538,7 +2538,16 @@ listed in `Assessed`; `GetFullPath`, `GetRelativePath`, `Exists`, the
 temporary files and `InvalidPathChars` stay refused): readers and writers,
 `DataSet`/`DataTable` XML methods, tar and zip files, mail
 attachments, `Socket.SendFile`, GenHTTP's file and assembly resources,
-`Assets.From(directory)`. Before any of
+`Assets.From(directory)`, and a single page application or static website
+served from a directory (`SinglePageApplication.From(directory)`,
+`StaticWebsite.From(directory)`, their builders' `Directory`; GenHTTP 11.4) -
+a lambda serves its own with `Resources.Tree(...)` or `Resources.App(...)`.
+A websocket's `DisableWriteSynchronization()` is refused too: since GenHTTP
+11.4 the writes to a socket are taken one at a time, and its end waits for a
+write in flight under the same lock before the engine hands its sink to the
+next connection - unsynchronized, a write that outlives its handler could
+reach somebody else's.
+Before any of
 that, the features of C# not available on this platform are refused for
 what they are (`Guard/FeatureGuard.cs`): directives, `dynamic`, unsafe code,
 `extern`, `__arglist` and its kin, `using` aliases and `using static`, and
@@ -2930,7 +2939,7 @@ configuration and are set in the administration panel while it runs (see
 ([`LambdaOptions`](../Platform/Core/Configuration/LambdaOptions.cs)),
 which every component is built with, and the host's (`ServerSettings`), which
 only `LambdaServer` reads - `LAMBDA_ENGINE`, `LAMBDA_HTTP_PROTOCOLS`,
-`LAMBDA_RECEIVE_BUFFERS`, `LAMBDA_RECEIVE_QUEUE_ENTRIES`, `LAMBDA_TLS_PORT`,
+`LAMBDA_RECEIVE_BUFFERS`, `LAMBDA_TLS_PORT`,
 the `LAMBDA_CERTIFICATE` variables and `LAMBDA_ACME_DIRECTORY`. `LAMBDA_PORT`
 goes into both, since the platform makes addresses on localhost with it. A host adds what is its own:
 genhttp.dev's terms and legal pages, which no variable sets, and its contact
@@ -2945,7 +2954,6 @@ not with a variable (see [Branding](#branding)).
 | `LAMBDA_ENGINE`                     | `internal`       | `internal`, `kestrel` or `ioxide` (see below) |
 | `LAMBDA_HTTP_PROTOCOLS`             | `Http1`          | the HTTP versions both ports answer on; `Http1AndHttp2` tries HTTP/2 again |
 | `LAMBDA_RECEIVE_BUFFERS`            | `1024`           | reads of 32 KB each io_uring reactor shares between its connections |
-| `LAMBDA_RECEIVE_QUEUE_ENTRIES`      | `2048`           | reads a connection may have waiting on io_uring; never fewer than twice `LAMBDA_RECEIVE_BUFFERS` |
 | `LAMBDA_DATA_DIRECTORY`             | `./data`         | database, code and workspaces               |
 | `LAMBDA_DEVELOPMENT`                | `false`          | verbose error pages and debug logging       |
 | `LAMBDA_MAINTENANCE_INTERVAL_HOURS` | `0.25`           | how often expired lambdas are looked for    |
@@ -3014,27 +3022,27 @@ the default profile of the runtime with `io_uring_setup`, `io_uring_enter` and
 is real: io_uring reaches further into the kernel than ordinary sockets, and
 this platform runs code written by strangers in the same process.
 
-The engine does not slow a sender down while a request is read more slowly
-than it arrives. It keeps what came in, and once `LAMBDA_RECEIVE_QUEUE_ENTRIES`
-reads are waiting it drops the connection with `recv queue overflow` on stderr.
-Its own default of 64 is two megabytes, which a JSON body of a few megabytes
-outruns while it is being parsed - an upload of 24 MB was dropped even at
-5 MB/s. The reads come out of the `LAMBDA_RECEIVE_BUFFERS` each reactor shares,
-and when those run out it waits for them rather than dropping anybody - so a
-connection may always have at least twice as many waiting as its reactor
-shares, and is only ever slowed down: with 4096 against 4096, 200 MB went
-through at the full speed of the loopback, where 1024 against 4096 dropped
-100 MB sent at 50 MB/s. A shorter queue is raised to that, and both numbers
-are rounded up to powers of two, which the engine requires.
+A request read more slowly than it arrives slows its sender down: once 32
+of a connection's reads are waiting, the engine stops receiving on it until
+the handler has read them down, and TCP holds the client back meanwhile
+(ioxide 0.37, GenHTTP 11.4). 200 MB sent at the full speed of the loopback to
+a lambda reading ten megabytes a second went through, four at once as well,
+while other requests were answered within milliseconds. Until 0.18 the
+engine dropped such a connection with `recv queue overflow` once its queue
+was full, and `LAMBDA_RECEIVE_QUEUE_ENTRIES` made the queue longer; it is no
+longer read, and the queue is the engine's own.
 
-There is a reactor per core, and the kernel takes a reactor's reads in turn,
-so over time every one of them is written to and stays in memory: 32 KB each,
-at most 32 MB a core at the default of 1024, where the engine's own 4096 come
-to as much as half a gigabyte on four cores. A request is read within a
-moment, so a reactor seldom has more than a few reads waiting; what holds them
-is a body read more slowly than it arrives, and while one large upload holds
-all of them the other connections of its reactor wait. Kestrel and the
-internal engine slow the sender down and need none of this.
+The reads come out of the `LAMBDA_RECEIVE_BUFFERS` each reactor shares,
+rounded up to a power of two, which the engine requires. There is a reactor
+per core, and the kernel takes a reactor's reads in turn, so over time every
+one of them is written to and stays in memory: 32 KB each, at most 32 MB a
+core at the default of 1024, where the engine's own 4096 come to as much as
+half a gigabyte on four cores. A request is read within a moment, and a slow
+upload holds a megabyte or so of them before it is paused, so a reactor
+seldom has more than a few reads waiting; when many slow uploads use them up
+all the same, the engine waits for them to come back rather than dropping
+anybody. Kestrel and the internal engine slow the sender down and need none
+of this.
 
 A workspace file sent as it is, to `…/files/:path/content`, is written to the
 disk as it arrives: 200 MB went through with the server growing by 160 MB,

@@ -52,53 +52,30 @@ public sealed record ServerSettings
     /// reactor per core. The kernel takes them in turn, so over a day of
     /// traffic every one of them is written to and stays in memory: up to
     /// half a gigabyte on four cores, for reads of which a few are ever
-    /// waiting at once. A request is read within a moment; what holds reads is a body
-    /// read more slowly than it arrives. When they run out the engine waits
-    /// for them to come back rather than dropping anybody, so fewer only
-    /// means that one large upload makes the other connections of its reactor
-    /// wait sooner - after 32 MB here instead of 128. A power of two.
+    /// waiting at once. A request is read within a moment; what holds reads
+    /// is a body read more slowly than it arrives, and such a connection
+    /// stops receiving once 32 of its reads wait - its client is slowed down
+    /// by TCP until they are read. Only many slow uploads at once use up a
+    /// reactor's reads, and then the engine waits for them to come back
+    /// rather than dropping anybody. A power of two.
     /// </remarks>
     public int ReceiveBuffers { get; init; } = 1024;
 
     /// <summary>
-    /// How many reads a connection may have waiting on the io_uring engine
-    /// before the engine drops it.
+    /// The reads each reactor shares, as the io_uring engine is given them:
+    /// rounded up to a power of two, which it requires.
     /// </summary>
     /// <remarks>
-    /// The engine does not slow a sender down while a request is read more
-    /// slowly than it arrives: it keeps what came in and, once this many reads
-    /// are waiting, closes the connection. Its own default of 64 is two
-    /// megabytes, which a JSON body of a few megabytes outruns while it is
-    /// being parsed - uploads of 24 MB were dropped even at 5 MB/s. What
-    /// slows the sender down instead is the reactor running out of
-    /// <see cref="ReceiveBuffers"/>, so a connection may always have more
-    /// reads waiting than its reactor has - see <see cref="Receiving"/>.
-    /// With 1024 reads against 4096 shared, 100 MB sent at 50 MB/s was
-    /// dropped; with 4096 against 4096, 200 MB went through at the full speed
-    /// of the loopback.
+    /// The queue of reads a connection may have waiting is the engine's own.
+    /// Until ioxide 0.37 (GenHTTP 11.4) the engine dropped a connection whose
+    /// queue was full rather than slowing its client down, so the queue was
+    /// made longer than a reactor's reads (LAMBDA_RECEIVE_QUEUE_ENTRIES, up to
+    /// 0.18); now a connection stops receiving long before its queue is full,
+    /// and 200 MB sent at the full speed of the loopback to a lambda reading
+    /// ten megabytes a second went through with the engine's queue and 64
+    /// reads a reactor.
     /// </remarks>
-    public int ReceiveQueueEntries { get; init; } = 2048;
-
-    /// <summary>
-    /// The reads each reactor shares, and the reads a connection may have
-    /// waiting, as the io_uring engine is given them.
-    /// </summary>
-    /// <remarks>
-    /// Both are rounded up to powers of two, which the engine requires. A
-    /// connection may have at least twice the reads its reactor shares
-    /// waiting, whatever was asked for: with all of them on one connection
-    /// its queue must still not fill up, or the engine drops it instead of
-    /// slowing it down - and the end of a connection takes a place in the
-    /// queue as well. Each place is 24 bytes, allocated with the connection.
-    /// </remarks>
-    public (int Buffers, int QueueEntries) Receiving()
-    {
-        var buffers = (int)BitOperations.RoundUpToPowerOf2((uint)Math.Clamp(ReceiveBuffers, 64, 32768));
-
-        var queue = (int)BitOperations.RoundUpToPowerOf2((uint)Math.Clamp(ReceiveQueueEntries, 64, 65536));
-
-        return (buffers, Math.Max(queue, buffers * 2));
-    }
+    public int Receiving() => (int)BitOperations.RoundUpToPowerOf2((uint)Math.Clamp(ReceiveBuffers, 64, 32768));
 
     /// <summary>
     /// The port the server offers TLS on. Zero leaves the secure endpoint off.

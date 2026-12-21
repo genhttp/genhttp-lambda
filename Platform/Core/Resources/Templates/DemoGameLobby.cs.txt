@@ -2,15 +2,13 @@
 // OnConnected, OnMessage and OnClose, and this class keeps who is waiting,
 // who plays whom, and each game's board.
 //
-// Two things matter with sockets that are easy to get wrong:
-//
-//   - The callbacks of different sockets run at the same time, so everything
-//     shared here is changed under one lock.
-//   - Two writes to the same socket at once corrupt it. Every player has a
-//     semaphore, and nothing writes to a socket without holding it.
+// The callbacks of different sockets run at the same time, so everything
+// shared here is changed under one lock.
 //
 // Writing happens outside the lock: a slow browser must not stop every other
-// game while its frame is on its way.
+// game while its frame is on its way. Two callbacks may write to the same
+// socket at once - a player's own move and their opponent's - which GenHTTP
+// takes one at a time, so a socket needs no lock of its own.
 
 public sealed class Lobby(Func<string, ValueTask> finished) : IReactiveHandler
 {
@@ -250,7 +248,6 @@ public sealed class Game
 
 public sealed class Player(IReactiveConnection connection)
 {
-    private readonly SemaphoreSlim _sending = new(1, 1);
 
     public static Player House() => new(null);
 
@@ -263,7 +260,7 @@ public sealed class Player(IReactiveConnection connection)
     public Game Game { get; set; }
 
     /// <summary>
-    /// Writes one message to this player's socket - one write at a time.
+    /// Writes one message to this player's socket.
     /// </summary>
     public async ValueTask Send(object message)
     {
@@ -271,8 +268,6 @@ public sealed class Player(IReactiveConnection connection)
         {
             return;
         }
-
-        await _sending.WaitAsync();
 
         try
         {
@@ -282,10 +277,6 @@ public sealed class Player(IReactiveConnection connection)
         catch (Exception)
         {
             // gone already; OnClose cleans up after it
-        }
-        finally
-        {
-            _sending.Release();
         }
     }
 }
