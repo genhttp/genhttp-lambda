@@ -34,6 +34,14 @@ Read whole before changing a Dockerfile (`Hosts/*/Dockerfile`, `deploy/claude-co
   configuration of this one, never an image. Image names are what installations
   pull, so they stay when a folder moves.
 
+- **The cloud serves HTTP/1.1 and HTTP/2 (open)** (`LAMBDA_HTTP_PROTOCOLS` in
+  `deploy/cloud`, the switch back without a release). HTTP/3 is ready - the
+  UDP port published, `Alt-Svc` sent where it is served - and stays off until
+  browsers built on Chromium keep their connection over it (ioxide #717, a
+  PRIORITY_UPDATE closes it) and GenHTTP hands the platform an HTTP/3
+  request's client address: blocked addresses, the rate limit and the
+  visitors depend on it.
+
 - **CI and SonarCloud**: `build.yml` hands the tests' coverage (coverlet) and
   an analysis to SonarCloud (project `GenHTTP.Lambda`, organization
   `kaliumhexacyanoferrat`, the README's badge) where the `SONAR_TOKEN` secret

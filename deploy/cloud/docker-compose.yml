@@ -25,15 +25,21 @@ services:
       # redirect clients to a port that is not open to them
       - "80:80"
       - "443:443"
+      # QUIC, for HTTP/3: the TLS port's number, which is where Alt-Svc points
+      # browsers. Nothing answers here unless LAMBDA_HTTP_PROTOCOLS is All.
+      - "443:443/udp"
     environment:
       LAMBDA_PORT: 80
       # The io_uring engine, which the images do not default to: it needs the
       # seccomp profile below.
       LAMBDA_ENGINE: ioxide
-      # HTTP/1.1 only, on both ports. HTTP/2 misbehaves again, and this is the
-      # switch ServerSettings names for falling back without a release -
-      # Http1AndHttp2 turns it back on once the engine is fixed.
-      LAMBDA_HTTP_PROTOCOLS: ${LAMBDA_HTTP_PROTOCOLS:-Http1}
+      # HTTP/1.1 and HTTP/2 on both ports, HTTP/2 chosen by ALPN over TLS. Http1
+      # falls back without a release. All adds HTTP/3 on 443/udp, advertised
+      # with Alt-Svc - not yet: Chrome and every browser built on it lose the
+      # connection over it (ioxide #717), and GenHTTP hands the platform no
+      # client address for an HTTP/3 request, so blocked addresses and the
+      # rate limit would not see it. A value in .env wins over this default.
+      LAMBDA_HTTP_PROTOCOLS: ${LAMBDA_HTTP_PROTOCOLS:-Http1AndHttp2}
       # the administration panel, off unless .env supplies a token
       LAMBDA_ADMIN_TOKEN: ${LAMBDA_ADMIN_TOKEN:-}
       # TLS, terminated by the server itself - the certificate is published
