@@ -10,7 +10,7 @@ export const DISCORD = 'https://discord.gg/PRkwKrnrB4';
  * Where the source of GenHTTP Lambda is - the platform itself, MIT licensed -
  * which every installation runs, so every installation links to it.
  */
-export const REPOSITORY = 'https://github.com/MDA2AV/GenHTTP.Lambda';
+export const REPOSITORY = 'https://github.com/genhttp/genhttp-lambda';
 
 /**
  * Where running an installation of one's own starts: the quick start of the
