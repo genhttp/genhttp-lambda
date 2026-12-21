@@ -64,10 +64,28 @@ public sealed class LambdaServerBuilder(LambdaPlatform platform)
     {
         var handler = _handler ?? throw new BuilderMissingPropertyException("Handler");
 
-        return _settings.AcmeDirectory is { } acme
-             ? Concerns.Chain([new AcmeChallengeConcernBuilder(acme)], handler.Build())
-             : handler.Build();
+        var concerns = new List<IConcernBuilder>();
+
+        if (_settings.AcmeDirectory is { } acme)
+        {
+            concerns.Add(new AcmeChallengeConcernBuilder(acme));
+        }
+
+        if (AdvertisesHttp3(_settings))
+        {
+            concerns.Add(new AlternativeServiceConcernBuilder(_settings.SecurePort));
+        }
+
+        return concerns.Count > 0 ? Concerns.Chain(concerns, handler.Build()) : handler.Build();
     }
+
+    /// <remarks>
+    /// The io_uring engine is the one that serves HTTP/3 and does not say so
+    /// itself: Kestrel adds its own <c>Alt-Svc</c>, and the internal engine
+    /// speaks HTTP/1.1 only.
+    /// </remarks>
+    private static bool AdvertisesHttp3(ServerSettings settings)
+        => settings.Engine == LambdaEngine.Ioxide && settings.Secure && settings.Protocols.HasFlag(HttpProtocols.Http3);
 
     /// <summary>
     /// Starts the server, the background jobs, the warm-up of the lambdas
@@ -105,6 +123,12 @@ public sealed class LambdaServerBuilder(LambdaPlatform platform)
         }
 
         await host.StartAsync();
+
+        if (AdvertisesHttp3(settings))
+        {
+            logger.LogWarning("Serving HTTP/3 on port {SecurePort}, whose requests GenHTTP hands no client address: blocked addresses, the rate limit and the count of visitors do not see them",
+                              settings.SecurePort);
+        }
 
         // after the server is up: the lambdas kept warm and the demos have to be
         // compiled, and doing it first would be seconds spent refusing connections

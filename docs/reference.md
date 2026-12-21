@@ -2952,7 +2952,7 @@ not with a variable (see [Branding](#branding)).
 |-------------------------------------|------------------|---------------------------------------------|
 | `LAMBDA_PORT`                       | `8080`           | port of the root server                     |
 | `LAMBDA_ENGINE`                     | `internal`       | `internal`, `kestrel` or `ioxide` (see below) |
-| `LAMBDA_HTTP_PROTOCOLS`             | `Http1`          | the HTTP versions both ports answer on; `Http1AndHttp2` tries HTTP/2 again |
+| `LAMBDA_HTTP_PROTOCOLS`             | `Http1`          | the HTTP versions both ports answer on: `Http1`, `Http1AndHttp2` (the cloud's) or `All`, which adds HTTP/3 (see below) |
 | `LAMBDA_RECEIVE_BUFFERS`            | `1024`           | reads of 32 KB each io_uring reactor shares between its connections |
 | `LAMBDA_DATA_DIRECTORY`             | `./data`         | database, code and workspaces               |
 | `LAMBDA_DEVELOPMENT`                | `false`          | verbose error pages and debug logging       |
@@ -3014,6 +3014,24 @@ is chosen only where it is known to work - genhttp.dev does, in
 `deploy/cloud/docker-compose.yml`. The cloud's image sets `kestrel`. The
 internal engine speaks HTTP/1.1 only, whatever `LAMBDA_HTTP_PROTOCOLS` says
 beyond it.
+
+HTTP/2 is chosen by ALPN over TLS, and spoken as h2c on the plain port to a
+client that asks for it (which is sent on to TLS like any other). On
+`ioxide` a websocket stays on HTTP/1.1: the engine offers none over HTTP/2,
+so a browser opens a connection of its own for it. HTTP/3 (`All`) is served
+on the TLS port's number over UDP - published under the same number, since
+that is where a browser is pointed: it connects over TCP first and moves to
+QUIC once a response's `Alt-Svc` header (`h3=":443"; ma=3600`) says it may.
+Kestrel adds the header itself; on `ioxide` the server does
+(`AlternativeServiceConcern`), only where HTTP/3 is served, never over a
+lambda's own. GenHTTP hands the platform no client address for an HTTP/3
+request, so blocked addresses, the rate limit and the count of visitors do
+not see what comes over it, and the server warns as it starts. Nor is it
+ready for browsers: on the ioxide of GenHTTP 11.4, Chromium with QUIC forced
+for a test failed on every page with `ERR_QUIC_PROTOCOL_ERROR`, the server
+logging `ERR_H3_ID_ERROR` - ioxide #717, by which a PRIORITY_UPDATE, which
+Chromium sends, closes the connection. genhttp.dev serves `Http1AndHttp2`,
+with `443/udp` published for the day it serves `All`.
 
 It runs the server on io_uring under `deploy/cloud/seccomp-ioxide.json`, which is
 the default profile of the runtime with `io_uring_setup`, `io_uring_enter` and

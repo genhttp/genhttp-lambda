@@ -31,15 +31,22 @@ public sealed record ServerSettings
     /// Which HTTP versions a port answers on.
     /// </summary>
     /// <remarks>
-    /// This was HTTP/1.1 only for a while: the ioxide engine's HTTP/2 driver
-    /// stopped writing once it had filled the window the client advertised,
-    /// so Firefox, which advertises a hundred and twenty eight kilobytes,
-    /// never finished loading the editor. That was fixed in ioxide, and HTTP/2
-    /// turned out to be buggy again afterwards, so it is HTTP/1.1 only once
-    /// more.
+    /// HTTP/1.1 unless a host says otherwise. HTTP/2 was switched off twice on
+    /// the io_uring engine - once its driver stopped writing at the window a
+    /// client advertised, so Firefox never finished loading the editor, and
+    /// again in September 2026 - and has had a stack of its own since
+    /// (ioxide.http2, which GenHTTP 11.4 brings). The cloud serves it again
+    /// first (<c>LAMBDA_HTTP_PROTOCOLS=Http1AndHttp2</c>); the default follows
+    /// once it has served there.
     ///
-    /// Set LAMBDA_HTTP_PROTOCOLS=Http1AndHttp2 to try HTTP/2 again without a
-    /// release.
+    /// <c>All</c> adds HTTP/3, which the io_uring engine serves on the TLS port
+    /// over UDP and the platform advertises (<see cref="AlternativeServiceConcern" />).
+    /// It is not ready for browsers yet: on the ioxide GenHTTP 11.4 brings,
+    /// Chromium's requests failed over it in a test, the server answering
+    /// H3_ID_ERROR - ioxide #717, by which a PRIORITY_UPDATE closes the
+    /// connection. And GenHTTP hands the platform no client address for an
+    /// HTTP/3 request, so blocked addresses, the rate limit and the count of
+    /// visitors do not see what comes over it. The cloud waits for both.
     /// </remarks>
     public HttpProtocols Protocols { get; init; } = HttpProtocols.Http1;
 
