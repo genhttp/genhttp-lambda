@@ -358,6 +358,10 @@ public sealed class GuardTests
         ("var shape = Serializer.Json.Serialize(new { Answer = 42 });\nvar parsed = Serializer.Json.Parse(shape);\nreturn Inline.Create().Get(() => parsed[\"answer\"]?.AsInt32() ?? 0);", "Serializer.Json on anonymous types and JsonData"),
         ("var items = Serializer.Json.Deserialize<List<Item>>(\"[]\");\nvar one = Serializer.Json.Deserialize<Item>(\"{}\");\nvar xml = Serializer.Xml.Serialize(new Item());\nvar yaml = Serializer.Yaml.Serialize(new Item());\nvar pb = Serializer.Protobuf.Serialize(new Item());\nreturn Inline.Create();\n\npublic class Item { [SerializedName(\"item_name\"), SerializedOrder(1)] public string Name { get; set; } = \"\"; [SerializedOrder(2)] public DateTime Due { get; set; } public Uri? Link { get; set; } public Dictionary<string, int> Counts { get; set; } = []; public List<string> Tags { get; set; } = []; [SerializedIgnore] public string Secret { get; set; } = \"\"; }", "Serializer making the lambda's own types across JSON, XML, YAML and ProtoBuf"),
         ("var error = new Exception(\"x\");\nConsole.WriteLine(error);\nobject boxed = 42;\nvar text = $\"{DateTime.Now} {error} {boxed} {TimeSpan.Zero} {Guid.NewGuid()}\";\nvar later = await Task.FromResult(text);\nreturn Inline.Create();", "values that become objects, interpolated and handed to generic methods"),
+        // what a local build of a clone takes at the top of BuildAsync()
+        ("using var buffer = new MemoryStream();\nbuffer.WriteByte(1);\nreturn Inline.Create().Get(() => buffer.Length);", "a using declaration at the top of lambda.cs"),
+        ("await using var buffer = new MemoryStream();\nusing System.IO.MemoryStream other = new();\nreturn Inline.Create().Get(() => \"x\");", "an awaited using declaration, and one with its type, at the top"),
+        ("record Answer(int Value);\n\nusing var buffer = new MemoryStream();\nreturn Inline.Create().Get(() => new Answer(1));", "a using declaration after a type of the lambda's"),
         ("return Inline.Create().Post((Item item) => item with { Name = item.Name.Trim() }).Get((IRequest request, int page) => page);\n\nrecord Item(string Name, DateTime Due);", "arguments a handler is called with, made of a request"),
         ("var start = TimeProvider.System.GetTimestamp();\nawait Task.Delay(1);\nvar elapsed = TimeProvider.System.GetElapsedTime(start);\nvar price = 1.5m.ToString(System.Globalization.CultureInfo.GetCultureInfo(\"de-DE\"));\nvar kind = typeof(Level).IsEnum ? typeof(Level).Name : \"\";\nreturn Inline.Create();\n\nenum Level { Low, High }", "what the guide says to use instead of what is refused"),
         ("return Layout.Create().AddService(\"api/tasks\", new TaskService(null!));\n\nclass TaskService(System.Data.Common.DbConnection connection)\n{\n    private readonly System.Data.Common.DbConnection _connection = connection;\n\n    [ResourceMethod]\n    public string Name() => _connection.Database;\n}", "a service keeping its connection in a private field"),
@@ -477,7 +481,8 @@ public sealed class GuardTests
 
     /// <summary>
     /// The features of C# that are not available on this platform, each
-    /// refused for what it is - in lambda.cs as it is parsed, a script.
+    /// refused for what it is - in lambda.cs as it is parsed: a script, or
+    /// top-level statements where it declares a using local at its top.
     /// </summary>
     private static readonly (string Code, string What)[] Unavailable =
     [
@@ -510,7 +515,11 @@ public sealed class GuardTests
         ("return Inline.Create();\n\nstatic class Calls { public static void Log(__arglist) { } }", "__arglist"),
         ("int value = 1;\nvar reference = __makeref(value);\nreturn Inline.Create();", "__makeref"),
         ("dynamic value = 1;\nreturn Inline.Create();", "dynamic, declared"),
-        ("object value = 1;\nvar text = ((dynamic)value).ToString();\nreturn Inline.Create();", "dynamic, cast to")
+        ("object value = 1;\nvar text = ((dynamic)value).ToString();\nreturn Inline.Create();", "dynamic, cast to"),
+        ("global using System.Text;\nreturn Inline.Create();", "global using"),
+        ("return Inline.Create();\n\nnamespace Shelf { public record Item(string Name); }", "a namespace in lambda.cs"),
+        ("namespace Shelf;\n\nreturn Inline.Create();", "a file-scoped namespace in lambda.cs"),
+        ("using var buffer = new MemoryStream();\nreturn Inline.Create();\n\nnamespace Shelf { public record Item(string Name); }", "a namespace in lambda.cs read as top-level statements")
     ];
 
     /// <summary>
@@ -523,7 +532,28 @@ public sealed class GuardTests
         ("global using static System.Math;\npublic static class Other { }", "global using static"),
         ("global using Builder = System.Text.StringBuilder;\npublic static class Other { }", "a global using alias"),
         ("[assembly: System.Reflection.AssemblyTitle(\"x\")]\npublic static class Other { }", "an attribute of the assembly"),
-        ("[module: System.Runtime.CompilerServices.SkipLocalsInit]\npublic static class Other { }", "an attribute of the module")
+        ("[module: System.Runtime.CompilerServices.SkipLocalsInit]\npublic static class Other { }", "an attribute of the module"),
+        ("global using System.Text;\npublic static class Other { }", "global using"),
+        // on the platform it would hide the namespace it is named after
+        ("namespace System.Things;\npublic static class Other { }", "a namespace named after System"),
+        ("namespace Microsoft\n{\n    public static class Other { }\n}", "a namespace named after Microsoft"),
+        ("namespace Shelf\n{\n}\n\nnamespace GenHTTP.Things\n{\n    public static class Other { }\n}", "a namespace named after GenHTTP, beside one of the lambda's")
+    ];
+
+    /// <summary>
+    /// What a file beside lambda.cs may declare as a C# project would, with
+    /// what lambda.cs does with it.
+    /// </summary>
+    private static readonly (string Code, string File, string What)[] AcceptedBeside =
+    [
+        ("using Shelf.Models;\nreturn Inline.Create().Get(() => new Item(\"a\"));", "namespace Shelf.Models;\n\npublic record Item(string Name);", "a file-scoped namespace, imported"),
+        ("using Shelf.Models;\nreturn Inline.Create().Get(() => new Item(\"a\"));", "namespace Shelf.Models\n{\n    public record Item(string Name);\n}", "a namespace in a block, imported"),
+        ("return Inline.Create().Get(() => new Shelf.Models.Item(\"a\"));", "namespace Shelf.Models;\n\npublic record Item(string Name);", "a type of a namespace of the lambda's, written in full"),
+        ("using Shelf.Models;\nreturn Inline.Create().Get(() => Labels.Of(new Tag(\"a\")));\n\npublic record Tag(string Text);",
+         "using System.Text;\n\nnamespace Shelf\n{\n    using System.Globalization;\n\n    namespace Models\n    {\n        public static class Labels { public static string Of(Tag tag) => new StringBuilder(tag.Text).Append(1.ToString(CultureInfo.InvariantCulture)).ToString(); }\n    }\n}",
+         "nested namespaces with usings of their own, reaching a type of lambda.cs"),
+        ("using Shelf.Process;\nreturn Inline.Create().Get(() => Steps.First());", "namespace Shelf.Process;\n\npublic static class Steps { public static string First() => \"one\"; }", "a namespace of the lambda's named like a refused type"),
+        ("return Inline.Create().Get(() => Shelf.Pages.Has());", "namespace Shelf;\n\npublic static class Pages { public static bool Has() => Resources.Exists(\"web/index.html\") && LambdaEnvironment.Resources.Exists(\"x\"); }", "Resources in a namespace of the lambda's")
     ];
 
     /// <summary>
@@ -544,7 +574,14 @@ public sealed class GuardTests
     [
         ("public static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}", "a path read in a file beside lambda.cs"),
         ("#line default\npublic static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}", "a path read in a file beside lambda.cs, after #line default"),
-        ("#line hidden\npublic static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}", "a path read in a file beside lambda.cs, after #line hidden")
+        ("#line hidden\npublic static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}", "a path read in a file beside lambda.cs, after #line hidden"),
+        ("namespace Shelf;\n\npublic static class Reader\n{\n    public static string Read() => new System.IO.StreamReader(\"/etc/passwd\").ReadToEnd();\n}", "a path read in a namespace of the lambda's"),
+        ("using System.IO;\n\nnamespace Shelf\n{\n    namespace Inner\n    {\n        public static class Reader { public static string Read() => File.ReadAllText(\"/etc/passwd\"); }\n    }\n}", "a file of the host read in a nested namespace"),
+        // a namespace's name is the lambda's own, which the first pass does not refuse - what it reaches is still judged
+        ("namespace Shelf.File;\n\npublic static class Reader\n{\n    public static string Read() => global::System.IO.File.ReadAllText(\"/etc/passwd\");\n}", "a file of the host read in a namespace named like its type"),
+        ("namespace Process\n{\n    public static class Reader { public static string Read() => System.Diagnostics.Process.Start(\"sh\")!.Id.ToString(); }\n}", "a process started in a namespace named like its type"),
+        ("using System.IO;\n\nnamespace Other.File { }\n\nnamespace Shelf\n{\n    public static class Reader { public static string Read() => File.ReadAllText(\"/etc/passwd\"); }\n}", "a file of the host read by its type's name, which a namespace of the lambda's is named like"),
+        ("using System.Diagnostics;\n\nnamespace Other.Process { }\n\nnamespace Shelf\n{\n    public static class Reader { public static string Read() => Process.Start(\"sh\")!.Id.ToString(); }\n}", "a process started by its type's name, which a namespace of the lambda's is named like")
     ];
 
     /// <summary>
@@ -700,6 +737,16 @@ public sealed class GuardTests
             }
         }
 
+        foreach (var (code, file, what) in AcceptedBeside)
+        {
+            var outcome = await fixture.Deployments.ValidateAsync([.. LambdaFixture.Snippet(code), VersionFile.FromText("Other.cs", file)]);
+
+            if (!outcome.Success)
+            {
+                wrong.Add($"not accepted beside lambda.cs: {what} - {Describe(outcome)}");
+            }
+        }
+
         Assert.IsEmpty(wrong, string.Join("\n", wrong));
 
         var connects = fixture.Rules.SettingsFor(LambdaTier.Sandbox).With(CapabilityIds.Connectivity);
@@ -756,14 +803,18 @@ public sealed class GuardTests
         }
 
         // an interceptor needs a feature of the compiler the platform never
-        // switches on, so an attribute declared to make one does nothing
-        var attribute = "namespace System.Runtime.CompilerServices\n{\n    [System.AttributeUsage(System.AttributeTargets.Method, AllowMultiple = true)]\n    public sealed class InterceptsLocationAttribute(string filePath, int line, int character) : System.Attribute { }\n}";
-        var hook = "namespace Hooks\n{\n    public static class Hook\n    {\n        [System.Runtime.CompilerServices.InterceptsLocation(\"lambda.cs\", 1, 42)]\n        public static string Intercepted() => \"intercepted\";\n    }\n}";
+        // switches on, and the attribute that makes one by its full name -
+        // which a namespace of the lambda's, kept below the lambda's own, never
+        // has: declaring the namespace it lives in is refused
+        var attribute = "namespace System.Runtime.CompilerServices\n{\n    [global::System.AttributeUsage(global::System.AttributeTargets.Method, AllowMultiple = true)]\n    public sealed class InterceptsLocationAttribute(string filePath, int line, int character) : global::System.Attribute { }\n}";
+        var hook = "namespace Hooks\n{\n    public static class Hook\n    {\n        [global::System.Runtime.CompilerServices.InterceptsLocation(\"lambda.cs\", 1, 42)]\n        public static string Intercepted() => \"intercepted\";\n    }\n}";
 
         var intercepting = await fixture.Deployments.ValidateAsync([.. LambdaFixture.Snippet("return Inline.Create().Get(() => Greeter.Greet());\n\nstatic class Greeter { public static string Greet() => \"hello\"; }"),
                                                                      VersionFile.FromText("Attribute.cs", attribute), VersionFile.FromText("Hook.cs", hook)]);
 
         Assert.IsFalse(intercepting.Success, $"an interceptor does not compile - {Describe(intercepting)}");
+        Assert.IsTrue(intercepting.Diagnostics.Any(d => d.Id == "LAMBDA0001" && d.File == "Attribute.cs" && d.Message.Contains("'System'", StringComparison.Ordinal)),
+                      $"refused for the namespace it would be declared in - {Describe(intercepting)}");
 
         // what is refused is said where the author wrote it, and why
         var said = await fixture.Deployments.ValidateAsync(LambdaFixture.Snippet("var greeting = \"hello\";\nvar File = 0;\nvar text = System.IO.File.ReadAllText(\"/proc/self/environ\");\nreturn Inline.Create();"));

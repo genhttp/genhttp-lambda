@@ -17,7 +17,6 @@ using GenHTTP.Lambda.Services.Capabilities;
 using GenHTTP.Lambda.Services.Deployment.Model;
 using GenHTTP.Lambda.Services.Guide;
 using GenHTTP.Lambda.Services.UsageReports;
-using GenHTTP.Lambda.Tests.Git;
 using GenHTTP.Lambda.Tests.Infrastructure;
 
 using GenHTTP.Testing;
@@ -260,8 +259,9 @@ public sealed class AgentCapabilityTests
         var localStub = await File.ReadAllTextAsync(Path.Combine(exportDir, lambda.PublicKey, "Platform", "Capabilities", "LocalAgent.cs"));
         Assert.Contains("AgentResultStatus.Unavailable", localStub);
 
-        var (_, exit, output) = await CloneTests.BuildAsync(lambda.PublicKey, Path.Combine(exportDir, lambda.PublicKey));
+        var (_, exit, output) = await ProjectBuild.RunAsync(lambda.PublicKey, Path.Combine(exportDir, lambda.PublicKey));
         Assert.AreEqual(0, exit, "exported project with Agent capability builds cleanly:\n" + output);
+        Assert.IsEmpty(ProjectBuild.Warnings(output), "and without a warning of the compiler's - LocalAgent.cs and the contracts are the platform's:\n" + string.Join("\n", ProjectBuild.Warnings(output)));
     }
 
     /// <summary>

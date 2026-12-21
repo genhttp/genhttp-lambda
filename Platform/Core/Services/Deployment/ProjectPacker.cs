@@ -312,7 +312,7 @@ public static class ProjectPacker
 
         var result = new List<ProjectFile>
         {
-            Text($"{name}.csproj", Csproj(true, exported, exported.Any(c => c.Id == CapabilityIds.Database), true, contracts, awaitsAlways: true)),
+            Text($"{name}.csproj", Csproj(true, exported, exported.Any(c => c.Id == CapabilityIds.Database), true, contracts, repository: true)),
             Text(ProjectPaths.Program, RepositoryProgram(project)),
             Text(ProjectPaths.Snippet, ProjectSnippet.ForRepository(snippet), LambdaSource.EntryName)
         };
@@ -358,26 +358,30 @@ public static class ProjectPacker
     /// copied beside the program when there are any.
     /// </summary>
     /// <remarks>
-    /// No nullable context and no implicit usings, as on the platform: the
-    /// lambda was written without either, and Platform/Usings.cs brings in
-    /// exactly what it had. Nothing is gathered by default: the project
-    /// compiles the C# of the code, in whichever folder, and what stands in for
-    /// the platform, as the platform compiled the lambda, and copies its
-    /// resources. What is not the lambda's is left out by name - the
-    /// resources, what dotnet writes, what the app keeps where it runs - so a
-    /// .cs file among them is never compiled into the program.
+    /// It compiles as the platform compiles the lambda: nullable annotations
+    /// without their warnings, no implicit usings - Platform/Usings.cs brings
+    /// in exactly what the lambda had - and the same warnings kept quiet
+    /// (<see cref="BenignWarnings"/>), so what builds here without a warning
+    /// compiles there, and an agent is not asked to change what is fine.
+    /// Nothing is gathered by default: the project compiles the C# of the
+    /// code, in whichever folder, and what stands in for the platform, and
+    /// copies its resources. What is not the lambda's is left out by name -
+    /// the resources, what dotnet writes, what the app keeps where it runs -
+    /// so a .cs file among them is never compiled into the program.
+    ///
+    /// The project of a repository runs no source generator and no analyzer,
+    /// as the platform runs none: code that needs one ([GeneratedRegex])
+    /// fails where it is written rather than once pushed. An export is the
+    /// way out, a project like any other.
     /// </remarks>
     /// <param name="resources">Whether there are resources to copy</param>
     /// <param name="exported">The capabilities it carries, whose packages it references</param>
     /// <param name="entities">Whether it keeps its records with Entity Framework Core</param>
     /// <param name="evolve">Whether it migrates it with Evolve</param>
     /// <param name="contracts">Whether it references the package of the contracts, or carries their sources</param>
-    /// <param name="awaitsAlways">
-    /// Whether the snippet is made asynchronous whether it waits for anything or not, as the project of a
-    /// repository has it - which the compiler only warns about, and need not
-    /// </param>
+    /// <param name="repository">Whether it is the project of a repository, which is pushed back to the platform</param>
     private static string Csproj(bool resources, IReadOnlyList<ExportedCapability> exported, bool entities, bool evolve, ProjectContracts contracts,
-                                 bool awaitsAlways = false)
+                                 bool repository = false)
     {
         var capabilities = contracts.Version is { } version ? $"\n        <PackageReference Include=\"{ProjectContracts.Package}\" Version=\"{version}\" />" : string.Empty;
 
@@ -391,8 +395,20 @@ public static class ProjectPacker
 
         var migrations = evolve ? $"\n        <PackageReference Include=\"{EvolvePackage}\" Version=\"{EvolveVersion}\" />" : string.Empty;
 
-        // CS1998: an async method that awaits nothing
-        var quiet = awaitsAlways ? "\n        <NoWarn>$(NoWarn);CS1998</NoWarn>" : string.Empty;
+        var quiet = string.Join(';', BenignWarnings.Ids);
+
+        var generators = repository
+            ? """
+
+
+                <!-- the platform runs no source generator, so neither does a build here -->
+                <Target Name="WithoutSourceGenerators" BeforeTargets="CoreCompile">
+                    <ItemGroup>
+                        <Analyzer Remove="@(Analyzer)" />
+                    </ItemGroup>
+                </Target>
+            """
+            : string.Empty;
 
         return $"""
             <Project Sdk="Microsoft.NET.Sdk">
@@ -400,7 +416,9 @@ public static class ProjectPacker
                 <PropertyGroup>
                     <OutputType>Exe</OutputType>
                     <TargetFramework>{Framework}</TargetFramework>
-                    <EnableDefaultItems>false</EnableDefaultItems>{quiet}
+                    <Nullable>annotations</Nullable>
+                    <NoWarn>$(NoWarn);{quiet}</NoWarn>
+                    <EnableDefaultItems>false</EnableDefaultItems>
                 </PropertyGroup>
 
                 <ItemGroup>
@@ -409,7 +427,7 @@ public static class ProjectPacker
 
                 <ItemGroup>
                     <Compile Include="**/*.cs" Exclude="bin/**;obj/**;resources/**;workspace/**;database/**" />{copy}
-                </ItemGroup>
+                </ItemGroup>{generators}
 
             </Project>
 

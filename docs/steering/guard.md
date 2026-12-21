@@ -44,8 +44,13 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   the account - as `LAMBDA0001` saying so and what to use instead; listed
   in the guide and `AGENTS.md`. A directive could move code out of what the
   account judges, which is what maps onto the author's files.
+- **Nor what a project takes and a lambda's files cannot hold**, refused
+  the same way: `global using` (every file is compiled inside the lambda's
+  namespace), a namespace in `lambda.cs`, one named after a namespace the
+  code compiles against (`System`, which it would hide) **(open)**.
 - **Nullable annotations are on in every lambda** (`Annotations`, without
-  nullable warnings), since `#nullable` is not **(open)**.
+  nullable warnings), since `#nullable` is not **(open)**; a clone builds
+  the same ([publishing.md](publishing.md)).
 
 ## What a lambda may use (owner)
 
@@ -71,13 +76,9 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   the type of any expression; of `Type` only what describes it; `object.GetType()`,
   `Activator`, `CryptoConfig`, `Create(string)` algorithms, `RuntimeHelpers`,
   `DynamicInvoke`; a delegate never becomes `object`.
-- **Direct serialization libraries**: `Newtonsoft.Json`, `YamlDotNet` and
-  `protobuf-net` are excluded from references (`ReferenceProvider`);
-  `System.Text.Json`, `System.Net.Http.Json`, `System.Xml`,
-  `System.Runtime.Serialization` and GenHTTP's direct serializer hooks (see
-  reference) are refused, pointing to `Serializer` (`ILambdaSerialization`),
-  which enforces hardened defaults and runtime type validation
-  (`SerializationTypeGuard`).
+- **Direct serialization libraries**, kept out of the references or refused
+  (which, in the reference), pointing to `Serializer` (`ILambdaSerialization`):
+  hardened defaults, types validated as it runs (`SerializationTypeGuard`).
 - **The host**: `Environment`, `AppContext`, `AppDomain`, `GC`, threads,
   named handles, `System.Diagnostics`, `Microsoft.VisualBasic`, native code
   and memory (`InteropServices`, `Unsafe`, pointers), the attributes that
@@ -86,8 +87,8 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
 - **Files of the host through any API that takes a path or an address**:
   `File` and its kind; `Path` but for its work on strings (`Assessed`, an
   allow-list within a refused type); the overloads whose first parameter is
-  a path, a file, a URI or a directory by its name (which, in the
-  reference). `DataSet`/`DataTable` XML methods are refused altogether.
+  a path, a file, a URI or a directory by its name, `DataSet`'s XML
+  methods among them (which, in the reference).
 - **What every lambda shares**: writing a static property or field, or
   subscribing to a static event, of a type not the lambda's (the default
   culture, `TaskScheduler.UnobservedTaskException`); `Console.SetOut` and the
@@ -137,13 +138,11 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
   wrong at once.
 - **Every entry of the guard's lists resolves** to what lambdas compile
   against, and every type of a namespace listed type by type is assessed
-  (`EveryEntryOfThePolicyResolves…`): one naming nothing refuses nothing. What no lambda is handed is `ReferenceProvider`'s to keep out;
-  interceptors need a feature of the compiler never switched on.
+  (`EveryEntryOfThePolicyResolves…`): one naming nothing refuses nothing. What no lambda is handed is `ReferenceProvider`'s to keep out.
 - **Before a guard that refuses more is released, the lambdas online are
-  judged by it**: `InstalledLambdasTests`, run by the operator with
-  `LAMBDA_JUDGE_URL` and `LAMBDA_JUDGE_TOKEN` (or `LAMBDA_JUDGE_DIRS` for
-  clones), compiles every version online with every capability granted and
-  writes what it refuses. False positives are fixed before the release.
+  judged by it**: `InstalledLambdasTests`, run by the operator (see
+  reference), compiles every version online with every capability granted
+  and writes what it refuses. False positives are fixed before the release.
 
 ## What stays reachable
 

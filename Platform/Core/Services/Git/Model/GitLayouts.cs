@@ -15,9 +15,10 @@ namespace GenHTTP.Lambda.Services.Git;
 /// A push is read in today's layout, so one that builds on a commit of
 /// before is refused, saying so.
 ///
-/// What the platform writes into <c>Platform/</c> is part of the layout: a
-/// clone builds with it, so files of the platform's that no longer match
-/// what it compiles lambdas with are laid out anew like a folder that moved.
+/// What the platform writes into <c>Platform/</c> and the project file are
+/// part of the layout: a clone builds with them, so files of the platform's
+/// that no longer match what it compiles lambdas with are laid out anew like
+/// a folder that moved.
 /// </remarks>
 public static class GitLayouts
 {
@@ -32,6 +33,9 @@ public static class GitLayouts
     public const int Capabilities = 3;
 
     /// <summary>As <see cref="Capabilities"/>, with the implicit <c>Serializer</c> capability in <c>Platform/Capabilities/LocalSerializer.cs</c> and updated imports.</summary>
-    public const int Current = 4;
+    public const int Serializer = 4;
+
+    /// <summary>As <see cref="Serializer"/>, with a project file that builds as the platform compiles: nullable annotations on, no source generator, the same warnings quiet.</summary>
+    public const int Current = 5;
 
 }

@@ -77,7 +77,10 @@ public static class ProjectSnippet
     /// <remarks>
     /// Most snippets do not, and a synchronous Project.Create() is the
     /// simpler thing to read. Waiting inside a lambda or a local function
-    /// does not count, because that one is asynchronous on its own.
+    /// does not count, because that one is asynchronous on its own. A
+    /// declaration at the top of a snippet read as a script is a field of the
+    /// script's (<c>var text = await ReadAsync();</c>), and counts as the
+    /// statement it becomes.
     /// </remarks>
     public static bool Awaits(string snippet) => Awaits(SourceBuilder.ParseSnippet(snippet));
 
@@ -85,7 +88,7 @@ public static class ProjectSnippet
     {
         var root = (CompilationUnitSyntax)snippet.GetRoot();
 
-        return root.Members.OfType<GlobalStatementSyntax>()
+        return root.Members.Where(m => m is GlobalStatementSyntax or FieldDeclarationSyntax)
                    .SelectMany(s => s.DescendantNodesAndSelf(n => n is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)))
                    .Any(n => n switch
                    {
@@ -289,6 +292,12 @@ public static class ProjectSnippet
         var root = (CompilationUnitSyntax)tree.GetRoot();
 
         var text = tree.GetText();
+
+        if (root.Members.OfType<BaseNamespaceDeclarationSyntax>().Any())
+        {
+            return SnippetUnwrapped.Refused($"Project.cs declares no namespace: the class {Class} is lambda.cs on the platform, the body of its BuildAsync() the code of the lambda. "
+                                          + "Declare the namespace in a file of its own, and import it with a using.");
+        }
 
         var classes = root.Members.OfType<ClassDeclarationSyntax>().Where(c => c.Identifier.Text == Class).ToList();
 

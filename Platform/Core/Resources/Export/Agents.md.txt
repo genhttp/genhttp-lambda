@@ -13,7 +13,7 @@ it is the same in every commit until the platform changes it.
 | Here | On the platform |
 |---|---|
 | `Project.cs` | `lambda.cs`: the body of `BuildAsync()` is the code that returns the app's handler, the types below the class are its own |
-| every other `*.cs`, in any folder | its other C# files: types, no statements - compiled with it, as in a C# project |
+| every other `*.cs`, in any folder | its other C# files: types, no statements, in a namespace of their own or none - compiled with it, as in a C# project |
 | `resources/` | what it reads and serves while it runs - the front end, its migrations, pictures |
 | `docs/` | its documentation: `product.md`, `decisions.md` and more pages |
 | `tests/` | how it is tested: `README.md`, the scripts and their data |
@@ -160,6 +160,24 @@ when a push is refused, the line says why.
   `Websocket.Functional()`. Routes cannot return anonymous types: declare a
   record. The GenHTTP modules are imported in every file already
   (`Platform/Usings.cs`), as on the platform.
+- The project compiles as the platform does, so a build here without a
+  warning is a push that compiles, but for what is refused below:
+  - Nullable annotations are on in both, without warnings about null:
+    `string?` needs no `#nullable`.
+  - No source generator runs in either: `[GeneratedRegex]` and its kind fail
+    with CS8795. Keep a `new Regex("...")` in a `static readonly` field.
+  - `BuildAsync()` is the lambda's code as written: `using var` and
+    `await using var` at its top are disposed of when it returns.
+  - Declare types `public` - a record a route takes or returns above all.
+    The platform makes those of `Project.cs` public, a build here does not,
+    and GenHTTP calls a route through code of its own that sees public types
+    only: here, a route with a type it cannot see fails as it is called.
+  - The other files may declare namespaces, file-scoped or in a block -
+    `namespace Shop.Models;` - imported with a `using` where they are used.
+    Not in `Project.cs`, and not named after what the code compiles against
+    (`System`, `Microsoft`, `GenHTTP`): the platform keeps the lambda's
+    namespaces below one of its own, and one of those names would hide the
+    real one there.
 - `Workspace`, `Resources`, `Serializer`, `Secret` and `Database` work in every file.
   `Resources.App("web")` serves `resources/web/`. `Assets`, the name
   `Resources` had before, still works in `Project.cs`. Use `Serializer.Json`,
@@ -183,12 +201,12 @@ when a push is refused, the line says why.
   `ReadTextAsync(...)`, `ReadAsync(...)`). Their plain forms are kept for older
   code, and hold a thread wherever the data is on another machine.
 - Not available on the platform, though a local build takes them:
-  preprocessor directives (`#region`, `#if`, `#nullable` - nullable
-  annotations such as `string?` are always on there), `dynamic`, unsafe code
-  and pointers, `stackalloc`, `fixed`, `extern`, `__arglist` and `__makeref`,
-  `using` aliases and `using static` (what `Platform/Usings.cs` imports is
-  imported there too), and `[assembly: ...]` or `[module: ...]` attributes.
-  A push with any of them is refused (`LAMBDA0001`).
+  preprocessor directives (`#region`, `#if`, `#nullable`), `dynamic`, unsafe
+  code and pointers, `stackalloc`, `fixed`, `extern`, `__arglist` and
+  `__makeref`, `using` aliases, `using static` and `global using` - write the
+  using in each file that needs it; what `Platform/Usings.cs` imports is
+  imported in every file there too - and `[assembly: ...]` or `[module: ...]`
+  attributes. A push with any of them is refused (`LAMBDA0001`).
 - Refused as well, by what the code reaches however it is written:
   reflection, processes, the environment, the file system outside
   `Workspace` (readers take a stream or string, never a path), direct
