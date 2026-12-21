@@ -1,6 +1,8 @@
 using GenHTTP.Lambda.Capabilities;
 
 using GenHTTP.Modules.Files.Multi;
+using GenHTTP.Modules.SinglePageApplications.Provider;
+using GenHTTP.Modules.StaticWebsites.Provider;
 
 namespace Platform;
 
@@ -35,4 +37,12 @@ public sealed class LocalResources : ILambdaResources
     public FileAssetsBuilder Files() => Assets.From(Root);
 
     public FileAssetsBuilder Files(string folder) => Assets.From(_folder.Resolve(folder));
+
+    public StaticWebsiteBuilder Website() => StaticWebsite.From(new DirectoryInfo(Root));
+
+    public StaticWebsiteBuilder Website(string folder) => StaticWebsite.From(new DirectoryInfo(_folder.Resolve(folder)));
+
+    public SinglePageBuilder App() => SinglePageApplication.From(new DirectoryInfo(Root)).ServerSideRouting();
+
+    public SinglePageBuilder App(string folder) => SinglePageApplication.From(new DirectoryInfo(_folder.Resolve(folder))).ServerSideRouting();
 }

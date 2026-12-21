@@ -28,6 +28,7 @@ public sealed class SurfaceTests
 
         using GenHTTP.Modules.Files.Multi;
         using GenHTTP.Modules.SinglePageApplications.Provider;
+        using GenHTTP.Modules.StaticWebsites.Provider;
 
         // the workspace, awaited
         bool exists = await Workspace.ExistsAsync("a.txt");
@@ -72,6 +73,8 @@ public sealed class SurfaceTests
         FileAssetsBuilder shippedFolderServed = Resources.Files("f");
         SinglePageBuilder shippedApp = Resources.App();
         SinglePageBuilder shippedFolderApp = Resources.App("f");
+        StaticWebsiteBuilder shippedSite = Resources.Website();
+        StaticWebsiteBuilder shippedFolderSite = Resources.Website("f");
         string old = Assets.ReadText("x.txt");
 
         // the secrets

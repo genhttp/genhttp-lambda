@@ -37,6 +37,16 @@ Read whole before changing how a version is laid out, named, kept or read (`Lamb
 - **One layout everywhere**: version, zip, clone, export and published source
   lay files out the same; `?layout=project` reads a zip as a clone's commit.
 - Nothing of the layout is in the simple view or on `/build`.
+- **A lambda serves its resources from their directory (owner)**:
+  `Resources.Website`, `Resources.App` and `Resources.Files` hand out
+  GenHTTP's directory handlers, the io_uring engine's native file serving,
+  on a folder checked to be in `resources/`. The guard refuses those
+  handlers on any other directory and names the three. Agents are taught
+  these, never `StaticWebsite` or `SinglePageApplication` over
+  `Resources.Tree()`, in every place they are told how to serve (guide, MCP,
+  `AGENTS.md`, the briefs, the API, the reference). What GenHTTP's directory
+  serving lacks (the refresh it cannot be told to skip, no `ETag` on
+  ioxide) is GenHTTP's to fix, not worked around here.
 
 ## How versions are kept
 

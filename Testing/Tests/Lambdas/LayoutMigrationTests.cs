@@ -257,6 +257,8 @@ public sealed class LayoutMigrationTests
         await APlatformFolderOfBeforeIsLaidOutAnewAsync(fixture, git);
 
         await AProjectFileOfBeforeIsLaidOutAnewAsync(fixture, git);
+
+        await AProjectOfBeforeIsLaidOutAnewAsync(fixture, git);
     }
 
     #region Scenarios
@@ -494,6 +496,59 @@ public sealed class LayoutMigrationTests
         Assert.Contains("Saved version 3", pushed.Said);
 
         Assert.AreEqual("<h1>two, and mine</h1>", (await fixture.VersionAsync(lambda, 3)).Files.Single(f => f.Name == "resources/web/index.html").Code);
+    }
+
+    /// <summary>
+    /// A history laid out before the resources were served from their
+    /// directory, with a project naming the GenHTTP of then: a clone builds
+    /// on a commit on top that serves them from their directory, on the
+    /// GenHTTP the platform compiles with, and a push built on the tip of
+    /// before is told to rebase.
+    /// </summary>
+    private static async Task AProjectOfBeforeIsLaidOutAnewAsync(LambdaFixture fixture, GitClient git)
+    {
+        var lambda = await fixture.CreateLambdaAsync("served");
+
+        await fixture.SaveAsync(lambda, "Adds a page", new LambdaFile("lambda.cs", "return Resources.Website(\"web\");"), new LambdaFile("resources/web/index.html", "<h1>two</h1>"));
+
+        var store = new GitStore(fixture.Options);
+
+        var id = (await fixture.Lambdas.GetIdAsync(lambda.PrivateKey))!.Value;
+
+        var first = await OldCommitAsync(store, id, [], 1, "Version 1", GitLayouts.ProjectFile, ("Project.cs", "public static class Project { }\n", "lambda.cs"));
+
+        var second = await OldCommitAsync(store, id, [first], 2, "Adds a page", GitLayouts.ProjectFile,
+                                          ("Project.cs", "public static class Project { }\n", "lambda.cs"),
+                                          ("resources/web/index.html", "<h1>two</h1>", "resources/web/index.html"),
+                                          ("served.csproj", "<Project><ItemGroup><PackageReference Include=\"GenHTTP.Full\" Version=\"11.3.0\" /></ItemGroup></Project>\n", null!),
+                                          ("Platform/Capabilities/LocalResources.cs", "// served through a tree, as it was\n", null!));
+
+        store.WriteIndex(id, new GitIndex(new Dictionary<int, string> { [1] = first.ToString(), [2] = second.ToString() }, [], []));
+
+        var clone = await git.CloneAsync(fixture.EditorUrl(lambda), "served");
+
+        Assert.Contains("Brings the platform's files up to date", await git.ReadAsync("served", "log", "-1", "--format=%s"), "a commit on top of the version");
+
+        var project = await File.ReadAllTextAsync(Directory.GetFiles(clone, "*.csproj").Single());
+
+        Assert.DoesNotContain("11.3.0", project, "names the GenHTTP of then no longer");
+        Assert.Contains($"Include=\"GenHTTP.Full\" Version=\"{typeof(GenHTTP.Api.Content.IHandler).Assembly.GetName().Version!.ToString(3)}\"", project,
+                        "but the one lambdas are compiled with");
+
+        Assert.Contains("Website(string folder)", git.Read("served", "Platform/Capabilities/LocalResources.cs"), "and serves the resources from their directory");
+
+        // a clone of before: main at the old tip, with a change of its own
+        await git.RunAsync("served", "update-ref", "refs/remotes/origin/main", second.ToString());
+        await git.RunAsync("served", "reset", "--hard", second.ToString());
+
+        git.Write("served", "resources/web/index.html", "<h1>two, and mine</h1>");
+
+        await git.CommitAsync("served", "Changes the page");
+
+        var refused = await git.TryAsync("served", "push", "--force", "origin", "HEAD:refs/heads/mine");
+
+        Assert.AreNotEqual(0, refused.ExitCode, "a branch built on the tip of before is refused");
+        Assert.Contains("what stands in for the platform in Platform/ is what lambdas compile with now", refused.Said, "saying what moved");
     }
 
     #endregion

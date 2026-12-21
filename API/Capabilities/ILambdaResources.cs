@@ -4,8 +4,8 @@ using System.Text;
 using GenHTTP.Api.Content.IO;
 
 using GenHTTP.Modules.Files.Multi;
-using GenHTTP.Modules.SinglePageApplications;
 using GenHTTP.Modules.SinglePageApplications.Provider;
+using GenHTTP.Modules.StaticWebsites.Provider;
 
 namespace GenHTTP.Lambda.Capabilities;
 
@@ -42,34 +42,74 @@ public interface ILambdaResources
     /// <summary>The folders resources were shipped in, relative to resources/.</summary>
     string[] Folders();
 
-    /// <summary>The resources as a resource tree, ready to be served.</summary>
+    /// <summary>
+    /// The resources as a resource tree, to read through GenHTTP's
+    /// resources - serving them goes through <see cref="Website()"/>,
+    /// <see cref="App()"/> or <see cref="Files()"/>.
+    /// </summary>
     IResourceTree Tree();
 
     /// <summary>One folder of the resources as a resource tree.</summary>
     IResourceTree Tree(string folder);
 
-    /// <summary>A handler that serves the resources as files.</summary>
+    /// <summary>
+    /// Serves the resources as files, from their directory: a request for a
+    /// file is answered with it, any other with nothing.
+    /// </summary>
+    /// <remarks>
+    /// What <see cref="Website()"/> and <see cref="App()"/> serve their files
+    /// with too. On the io_uring engine a directory is served natively: every
+    /// file opened once and written to the connection by the engine, never
+    /// read into memory by the code - which a tree cannot be.
+    /// </remarks>
     FileAssetsBuilder Files();
 
-    /// <summary>A handler that serves one folder of the resources as files.</summary>
+    /// <summary>
+    /// Serves one folder of the resources as files, from its directory -
+    /// <c>Resources.Files("media")</c> serves resources/media/.
+    /// </summary>
     FileAssetsBuilder Files(string folder);
 
     /// <summary>
-    /// A single page application over the resources: index.html is the
-    /// shell, and a path that matches no file is answered with it.
+    /// Serves the resources as a website, from their directory: a file is
+    /// answered with itself, and a folder with its index.html.
     /// </summary>
-    SinglePageBuilder App() => SinglePageApplication.From(Tree()).ServerSideRouting();
+    /// <remarks>
+    /// The whole of resources/, migrations included where the lambda ships
+    /// them - <see cref="Website(string)"/> serves only the folder the pages
+    /// are in.
+    /// </remarks>
+    StaticWebsiteBuilder Website();
 
     /// <summary>
-    /// A single page application over one folder of the resources -
-    /// <c>Resources.App("web")</c> serves resources/web/.
+    /// Serves one folder of the resources as a website, from its directory -
+    /// <c>Resources.Website("web")</c> serves resources/web/, its index.html
+    /// at the root.
+    /// </summary>
+    /// <remarks>
+    /// For pages that link to one another. Served the way
+    /// <see cref="Files(string)"/> serves a folder, the fastest way there is.
+    /// </remarks>
+    StaticWebsiteBuilder Website(string folder);
+
+    /// <summary>
+    /// Serves the resources as a single page application, from their
+    /// directory: index.html is the shell, and a path that matches no file is
+    /// answered with it.
+    /// </summary>
+    SinglePageBuilder App();
+
+    /// <summary>
+    /// Serves one folder of the resources as a single page application, from
+    /// its directory - <c>Resources.App("web")</c> serves resources/web/.
     /// </summary>
     /// <remarks>
     /// So that a front end can be a folder of files added the same way every
     /// other file is, and served by naming it, rather than having to be the
-    /// whole of what the lambda ships.
+    /// whole of what the lambda ships. Served the way <see cref="Files(string)"/>
+    /// serves a folder, the fastest way there is.
     /// </remarks>
-    SinglePageBuilder App(string folder) => SinglePageApplication.From(Tree(folder)).ServerSideRouting();
+    SinglePageBuilder App(string folder);
 
     /// <summary>
     /// UTF-8, a byte order mark honoured, as reading a text file does.

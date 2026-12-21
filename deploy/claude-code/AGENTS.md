@@ -189,7 +189,9 @@ that ran is never changed: a change to a table is the next file, and it only
 adds - a column with a default, a new table - so the data already there keeps
 working. The pages, scripts and styles are the program and ship with the code
 in its resources: `resources/web/index.html` and the rest, served with
-`Resources.App("web")`.
+`Resources.App("web")` - or `Resources.Website("web")` for pages that link to
+one another. Both serve the folder from disk, the fastest way: never
+`StaticWebsite` or `SinglePageApplication` over `Resources.Tree()`.
 
 Never wait for a task: `.Result`, `.Wait()`, `.GetAwaiter().GetResult()`,
 `Task.WaitAll`, `Task.WaitAny` and `SemaphoreSlim.Wait()` are refused.

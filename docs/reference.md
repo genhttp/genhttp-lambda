@@ -519,8 +519,9 @@ Its **resources**, in `resources/`, are what it reads and serves while it
 runs: pages, scripts, styles, pictures, the database's migrations. The
 snippet reaches them through `Resources`, which is the other half of
 `Workspace` - `Resources.App("web")` serves `resources/web/` as a single page
-application, `Resources.Root + "migrations"` is where Evolve finds the
-migrations. A version saved before resources were called that still compiles:
+application and `Resources.Website("web")` as pages that link to one another,
+both from the directory; `Resources.Root + "migrations"` is where Evolve finds
+the migrations. A version saved before resources were called that still compiles:
 `Assets` is the same thing under its old name.
 
 What a version may come to is one allowance of room, its code and its
@@ -2575,7 +2576,8 @@ attachments, `Socket.SendFile`, GenHTTP's file and assembly resources,
 `Assets.From(directory)`, and a single page application or static website
 served from a directory (`SinglePageApplication.From(directory)`,
 `StaticWebsite.From(directory)`, their builders' `Directory`; GenHTTP 11.4) -
-a lambda serves its own with `Resources.Tree(...)` or `Resources.App(...)`.
+a lambda serves its own directory with `Resources.Website(...)`,
+`Resources.App(...)` or `Resources.Files(...)`, which the refusal names.
 A websocket's `DisableWriteSynchronization()` is refused too: since GenHTTP
 11.4 the writes to a socket are taken one at a time, and its end waits for a
 write in flight under the same lock before the engine hands its sink to the
@@ -3436,14 +3438,31 @@ return Layout.Create()
 ```
 
 `Resources.App()` is a single page application over them: `index.html` is the
-shell and a path matching no file is answered with it. `Resources.Tree()` and
-`Resources.Files()` are there for anything less opinionated, and content types
-come from the extension; each takes a folder below `resources/`, as in
-`Resources.App("web")`, and a deploy that names one the version does not have
-is refused. `Resources.Files()` serves from the directory itself rather than
-through a tree, which on the ioxide engine is its native file handler -
-descriptors opened once, read off the ring, never walked again, since the
-resources of a build do not change while it is served. The workspace is
+shell and a path matching no file is answered with it. `Resources.Website()`
+serves pages that link to one another - a file as itself, a folder by its
+`index.html`, nothing else - and `Resources.Files()` plain files. Each takes a
+folder below `resources/`, as in `Resources.App("web")`, and a deploy that
+names one the version does not have is refused, naming those it has. Content
+types come from the extension.
+
+All three serve from the directory the resources are written to, never
+through a tree: on the ioxide engine that is its native file handler, every
+file opened once and written to the connection by the engine. Measured
+against the same files served through a tree on ioxide, it answers a small
+file two to two and a half times as often, a 64 KB one a quarter more; a
+1 MB one over HTTP/1.1 in the clear, where the engine writes it to the
+socket itself, about a seventh less often, and over HTTP/2 a fifth more.
+`Resources.Files()` keeps what it opened for as long as the build is served,
+since the resources of a build do not change; `Resources.Website()` and
+`Resources.App()` look at the directory again at most four times a second
+while they are asked for, which GenHTTP's builders do not let the platform
+turn off (a walk of 200 files takes under a millisecond). On ioxide, a
+file served from the directory carries no `ETag`, so a browser asking again
+gets it whole rather than a 304 - GenHTTP's directory handler on that engine
+sets none; the index page, and every file on the other engines, has one. `Resources.Tree()`
+is for reading through GenHTTP's resources; served, through
+`StaticWebsite`, `SinglePageApplication` or `Assets`, it takes the slower
+way, so the guide and the briefs teach the three above. The workspace is
 written while the lambda runs, and kept by the files integration, so
 `Workspace.Files()` stays a tree the integration hands over. `Assets`
 is the same as `Resources`, under the name it had before, so the code of a
