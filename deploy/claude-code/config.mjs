@@ -76,7 +76,7 @@ export const ATTACHMENTS = {
  * allowlist alone was measured not to be enough - with only the MCP tools
  * allowed, SendMessage and TaskCreate still ran, and a test agent used
  * SendMessage to talk to another Claude session on the same machine. Either
- * wall alone left only the platform's tools on 2.1.329; verify-tools.sh is
+ * wall alone left only the platform's tools on 2.1.354; verify-tools.sh is
  * how you find out whether a new version has more.
  */
 export const ALLOW = [

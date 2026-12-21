@@ -440,7 +440,7 @@ test('a platform of protocol 2 names the run and follows what happens in it as e
     assert.ok(!box.allowed.includes('mcp__genhttp__set_secret'), 'but never enter a key');
 
     // at Anthropic, as it always was: Opus, the one credential, the others empty
-    assert.equal(box.model, 'claude-opus-5-5');
+    assert.equal(box.model, 'claude-opus-5-6');
     const { NO_PROXY: _direct, HTTPS_PROXY: _tunnel, HTTP_PROXY: _plain, ...credentials } = box.env;
     assert.deepEqual(credentials, { CLAUDE_CODE_OAUTH_TOKEN: '', ANTHROPIC_API_KEY: 'not-a-real-key', ANTHROPIC_AUTH_TOKEN: '' });
     assert.equal(spent.currency, 'USD');

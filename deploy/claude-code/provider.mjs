@@ -68,8 +68,8 @@ const SLOTS = [
 
 /** What the models of Anthropic's run as, named by AGENT_MODEL and the like - AGENT_MODEL is Opus's. */
 const ANTHROPIC_MODELS = [
-  ['opus', 'AGENT_MODEL', 'claude-opus-5-5'],
-  ['sonnet', 'AGENT_SONNET_MODEL', 'claude-sonnet-5-5'],
+  ['opus', 'AGENT_MODEL', 'claude-opus-5-6'],
+  ['sonnet', 'AGENT_SONNET_MODEL', 'claude-sonnet-5-6'],
   ['haiku', 'AGENT_HAIKU_MODEL', 'claude-haiku-5-5'],
   ['fable', 'AGENT_FABLE_MODEL', 'claude-fable-5-2']
 ];

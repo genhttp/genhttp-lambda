@@ -6,6 +6,6 @@ namespace GenHTTP.Lambda.Services.Agents;
 public sealed record OfferedValue(
     [Summary("What it is called, as the agent integration names it - `opus`, `high`")]
     string Name,
-    [Summary("What to call it, with a version where it has one - `Opus 5.5`")]
+    [Summary("What to call it, with a version where it has one - `Opus 5.6`")]
     string Label
 );

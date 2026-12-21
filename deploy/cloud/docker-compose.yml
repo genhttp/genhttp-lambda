@@ -190,8 +190,8 @@ services:
       AGENT_BUILD_PIDS: ${LAMBDA_AGENT_BUILD_PIDS:-256}
       AGENT_MCP_URL: ${LAMBDA_AGENT_MCP_URL:-https://genhttp.dev/mcp}
       # what each model the panel offers runs as; AGENT_MODEL is Opus's
-      AGENT_MODEL: ${LAMBDA_AGENT_MODEL:-claude-opus-5-5}
-      AGENT_SONNET_MODEL: ${LAMBDA_AGENT_SONNET_MODEL:-claude-sonnet-5-5}
+      AGENT_MODEL: ${LAMBDA_AGENT_MODEL:-claude-opus-5-6}
+      AGENT_SONNET_MODEL: ${LAMBDA_AGENT_SONNET_MODEL:-claude-sonnet-5-6}
       AGENT_HAIKU_MODEL: ${LAMBDA_AGENT_HAIKU_MODEL:-claude-haiku-5-5}
       AGENT_FABLE_MODEL: ${LAMBDA_AGENT_FABLE_MODEL:-claude-fable-5-2}
       AGENT_MAX_TURNS: ${LAMBDA_AGENT_MAX_TURNS:-60}

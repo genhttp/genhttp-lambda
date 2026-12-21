@@ -71,8 +71,8 @@ public sealed class FakeAgent : IAsyncDisposable
     /// <summary>The models its health offers, by short name, each with the identifier it runs as.</summary>
     public JsonObject Models { get; set; } = new()
     {
-        ["opus"] = "claude-opus-5-5",
-        ["sonnet"] = "claude-sonnet-5-5",
+        ["opus"] = "claude-opus-5-6",
+        ["sonnet"] = "claude-sonnet-5-6",
         ["haiku"] = "claude-haiku-5-5",
         ["fable"] = "claude-fable-5-2"
     };
@@ -284,7 +284,7 @@ public sealed class FakeAgent : IAsyncDisposable
                 ["labels"] = Labels?.DeepClone(),
                 ["efforts"] = new JsonArray([.. Efforts.Select(e => (JsonNode)e)]),
                 ["fetch"] = ReadsPages,
-                ["cli"] = "2.1.329",
+                ["cli"] = "2.1.354",
                 ["quick"] = new JsonObject { ["running"] = !_jobs.IsEmpty, ["queued"] = 0 },
                 ["long"] = new JsonObject { ["running"] = false, ["queued"] = 0 },
                 ["concurrency"] = Concurrency,

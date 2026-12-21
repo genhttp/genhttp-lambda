@@ -4327,7 +4327,7 @@ to the next run asked for; a run under way goes on as it was asked for.
   They are kept in the rows they always were (`build-box`, `change-box`).
 - **Build & change runs** (`defaults`, `limits`): optional operator overrides
   for every option the agent exposes (leaving an entry empty uses the
-  integration default - Opus 5.5 at high effort on Claude Code, with Sonnet,
+  integration default - Opus 5.6 at high effort on Claude Code, with Sonnet,
   Haiku and Fable selectable) and what a run may take (time and steps; empty
   uses the integration default - ten minutes and sixty steps on Claude Code -
   and zero removes the limit). Another agent brings its own options, and the
@@ -4377,8 +4377,8 @@ option values it ran on (`options`), and they are logged with the prompt.
 
 **The runner** maps each model to an identifier of Anthropic's -
 `AGENT_MODEL` for Opus (named before there was a choice), `AGENT_SONNET_MODEL`,
-`AGENT_HAIKU_MODEL` and `AGENT_FABLE_MODEL`, `claude-opus-5-5`,
-`claude-sonnet-5-5`, `claude-haiku-5-5` and `claude-fable-5-2` by default,
+`AGENT_HAIKU_MODEL` and `AGENT_FABLE_MODEL`, `claude-opus-5-6`,
+`claude-sonnet-5-6`, `claude-haiku-5-5` and `claude-fable-5-2` by default,
 which the labels name - and hands the CLI the effort (`--effort`). It signs
 its builds in with one of two:
 
@@ -4433,7 +4433,7 @@ never the credential), the identifier each model runs as, the version of
 Claude Code its builds run, whose pages they read and, where other
 installations share the runner, how many there are. What the runner calls
 its models (`labels`) is what the pages offer them as; where it says
-nothing - Anthropic's - the platform's own names (Opus 5.5 and the like). The
+nothing - Anthropic's - the platform's own names (Opus 5.6 and the like). The
 privacy statement's destinations name the provider and its host, the web
 search as the provider's.
 
@@ -4441,7 +4441,12 @@ Offer only what the credential runs. A job on a model it cannot run - one a
 subscription does not include, or one a key has no access to - ends as the
 CLI ends it, with an error rather than a closing note: the build or the change
 fails with the CLI's words in `detail`, rather than being taken for an answer
-or a run that ran out of time. Where the API refuses the credential (401,
+or a run that ran out of time. The defaults are such models for some: an
+Enterprise plan has Opus 5.6 and Sonnet 5.6 off until an admin turns them on,
+and Opus 5.6 is refused to an organization with zero data retention, since
+Anthropic keeps what it is sent for 30 days. `AGENT_MODEL=claude-opus-5-5` and
+`AGENT_SONNET_MODEL=claude-sonnet-5-5` on the runner keep the releases before.
+Where the API refuses the credential (401,
 403) the CLI would try again for minutes; the runner ends the run at the
 first refusal instead, as `sign-in-failed` - at another API with a detail
 that says the token was refused or the model is unknown there, which some

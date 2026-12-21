@@ -20,7 +20,8 @@
 # written against. Upgrading means re-running verify-tools.sh and reading
 # what it prints before changing this number.
 #
-# 2.1.329 is the first pinned that knows Fable 5.2, Sonnet 5.5 and Haiku 5.5:
+# 2.1.354 is the first that knows Opus 5.6 and Sonnet 5.6, what builds and app
+# tasks run on by default:
 # a version that does not know a model may ask for it with settings the
 # model refuses.
 FROM node:26-trixie-slim
@@ -45,7 +46,7 @@ RUN apt-get update \
 # them with is left behind
 COPY --link --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
 
-ARG CLAUDE_VERSION=2.1.329
+ARG CLAUDE_VERSION=2.1.354
 
 # the CLI's install script puts its native binary in place, and npm runs only
 # the scripts it was told to - it warns today and refuses once it is strict -
