@@ -95,19 +95,20 @@ export interface AgentStep {
    * analytics reading who visits, or switching that on; source publishing the
    * code; web reading a page; search searching the web; attachment looking at
    * a file the person attached; showcase listing the app there; file handing a
-   * file back. Kinds a later platform adds are drawn as other.
+   * file back; operator a tool of the operator's, in a run of the panel's
+   * assistant alone. Kinds a later platform adds are drawn as other.
    */
   kind:
     | 'say' | 'guide' | 'demos' | 'read' | 'logs' | 'create' | 'write' | 'check' | 'deploy' | 'upload' | 'delete' | 'list'
     | 'feature' | 'update' | 'merge' | 'discard' | 'data' | 'records' | 'secrets' | 'connectivity' | 'capability' | 'analytics' | 'source'
-    | 'web' | 'search' | 'attachment' | 'showcase' | 'file' | 'other';
-  /** The capability switched on, for "data" - database, secrets, workspace or the installation's own - or asked for, for "capability", by its id. */
+    | 'web' | 'search' | 'attachment' | 'showcase' | 'file' | 'operator' | 'other';
+  /** The capability switched on, for "data" - database, secrets, workspace or the installation's own - or asked for, for "capability", by its id. What an "operator" step was about, where it was not a lambda. */
   data?: string | null;
   /** The site a page was read of, for "web": its host name only. */
   site?: string | null;
   /** What the agent said, for "say". */
   text?: string | null;
-  /** The tool, for "other". */
+  /** The tool, for "other" and "operator". */
   tool?: string | null;
   /** The files written, or the one read. */
   files?: string[] | null;
@@ -133,6 +134,8 @@ export interface AgentStep {
   problems?: number | null;
   /** Why the platform refused the step, in its words. */
   problem?: string | null;
+  /** The lambda it was about, by public key - in a run of the panel's assistant, which works on more than one. */
+  lambda?: string | null;
 }
 
 /** How a change ended, from what the tools answered. */

@@ -14,7 +14,9 @@ namespace GenHTTP.Lambda.Integrations.ClaudeCode.Provider;
 /// from before this protocol (<see cref="Protocol"/> one) takes no files,
 /// asks nothing back, hands nothing back and streams nothing - it is asked
 /// as it always was. One from before builds could run on an API other than
-/// Anthropic's names no provider, and builds at Anthropic.
+/// Anthropic's names no provider, and builds at Anthropic. One from before it
+/// worked for the operator says nothing of a lane for that
+/// (<see cref="Operates"/>), and is handed no such run.
 /// </remarks>
 internal sealed record RunnerHealth(
     bool Reachable,
@@ -43,7 +45,10 @@ internal sealed record RunnerHealth(
     int? TaskMaxTurns = null,
     AgentAttachmentPolicy? TaskAttachments = null,
     bool TaskReturnsFiles = true,
-    bool TaskStructuredOutput = true)
+    bool TaskStructuredOutput = true,
+    bool Operates = false,
+    int OperatorRunning = 0,
+    int OperatorQueued = 0)
 {
 
     public static readonly RunnerHealth Unreachable = new(false);
@@ -106,7 +111,10 @@ internal sealed record RunnerHealth(
             Number(tasks?["maxTurns"]) is { } taskTurns and > 0 ? (int)taskTurns : null,
             taskAttachments,
             Flag(tasks?["returnsFiles"]) ?? true,
-            Flag(tasks?["structuredOutput"]) ?? true);
+            Flag(tasks?["structuredOutput"]) ?? true,
+            body?["operator"] is JsonObject,
+            Count(body?["operator"], "running"),
+            Count(body?["operator"], "queued"));
     }
 
     private static AgentAttachmentPolicy? PolicyOf(JsonNode? node)

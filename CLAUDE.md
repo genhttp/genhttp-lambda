@@ -38,6 +38,11 @@ reading it.
   Above all: just another client; what only the owner does is refused to a run
   at every door; outcomes from the records, never the agent's word.
 
+- [**The assistant**](docs/steering/assistant.md) - the same agent for the
+  operator: the panel's Assistant, `operate.mjs`, a new operator tool.
+  Above all: never the admin token; its credential ends with the run; no
+  internet **(owner)**.
+
 - [**The editor**](docs/steering/editor.md) - its pages
   (`Frontend/Editing`), views and sections. Above all: Monaco
   only through `monacoLoader.ts`; on a phone the sections are a bar, never a
@@ -337,7 +342,8 @@ the log is behind the admin token. There are no accounts.
 API key auth): 401 without, 403 wrong, 404 on an installation without a
 token. The token is the platform's (`LambdaOptions.AdminToken`) **(owner)**;
 the REST API's operator routes and the operator's MCP endpoint answer to it,
-in that header - never as a tool argument. **The editor has no admin section
+in that header - never as a tool argument; the endpoint also to a run of
+the assistant's. **The editor has no admin section
 (owner)**: what only the operator decides about a lambda (block, tier) is on
 its page in the panel. Telemetry is seen only by owners (their lambda's) and
 the operator.
@@ -540,7 +546,6 @@ taken from every other request. So:
 - **The console's lock comes first**: whatever writes to the real console takes
   `Console.Out` first (`ProcessConsole`, what a log integration is handed);
   the other order deadlocked startup.
-- What is read off a version is read once (`VersionFactsCache`).
 
 ### Logging what was done
 
@@ -578,8 +583,8 @@ not the request. A new endpoint or tool gets its line in the same change
   description; fixed argument limits are
   attributes (`[Range]`, `[MaxLength]`, `[AllowedValues]`), not checks of our
   own - an optional argument's `[AllowedValues]` lists `null`, which the
-  module validates too. A `LambdaException` is turned into an error that says
-  why (`Refusing`), never a crash.
+  module validates too. A `LambdaException` becomes an error that says why
+  (`McpToolRunner`, `OperatorToolRunner`), never a crash.
 - **Do not write tests for the frameworks.**
 - The framework source is beside this repository (`../GenHTTP`); read it rather
   than decompiling packages.
@@ -608,14 +613,12 @@ not the request. A new endpoint or tool gets its line in the same change
   the build agent's runner, `YieldingIntegrations` for infrastructure on
   another machine (yielding before every call, so awaiting and the plain
   calls' bridge are tested on incomplete tasks).
-- A fixture fails where the platform asked for its records synchronously
-  (`SynchronousRecords`); tests that touch the records await them too.
+- Tests that touch the records await them too (`SynchronousRecords`).
 - Each test has its own data directory and runs in parallel. MSTest,
   `TreatWarningsAsErrors`.
 - The fixture composes the components like the cloud host, with stand-in
   bundles (`LambdaFixture.BundleOf`); path addressing via `Addressing =
-  LambdaAddressing.Paths`. PostgreSQL is tested against a real server where
-  `LAMBDA_TEST_POSTGRES` names one (CI starts one; inconclusive without).
+  LambdaAddressing.Paths`. PostgreSQL: [integrations.md](docs/steering/integrations.md).
 
 ```bash
 dotnet build GenHTTP.Lambda.slnx -c Release
@@ -633,9 +636,7 @@ named in the PR, never accepted. How CI runs it:
 (owner)** - by hand, for a page or a screenshot, every time
 ([usage-reports.md](docs/steering/usage-reports.md)).
 
-The server starts on GenHTTP's internal engine, which runs anywhere; Ioxide
-(`LAMBDA_ENGINE=ioxide`) needs Linux and io_uring, and is never fallen back to.
-Build the frontend before the server when checking a page by hand.
+Engines: [docker.md](docs/steering/docker.md). Build the frontend before the server when checking a page by hand.
 
 ## Translations
 

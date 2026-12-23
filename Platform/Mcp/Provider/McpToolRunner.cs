@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 
 using GenHTTP.Api.Protocol;
 
+using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Features;
@@ -56,7 +57,12 @@ internal sealed class McpToolRunner(IAgentJournal journal, ILambdaLookup meta, I
     /// what the call changes, so what the run did is recorded there whichever
     /// door it came through. A call of nobody known records nothing.
     /// </remarks>
-    public async ValueTask<object> RecordingAsync(IRequest request, string tool, AgentStep step, Func<VersionAuthor?, ValueTask<ToolOutcome>> work)
+    /// <param name="request">The call, which says whose it is</param>
+    /// <param name="tool">The tool, as an agent calls it</param>
+    /// <param name="privateKey">The lambda the call names, by its editor key - or a demo by its public one - for a run that works on many of them; nothing for a tool that takes none</param>
+    /// <param name="step">What the call is, as a step</param>
+    /// <param name="work">What it does</param>
+    public async ValueTask<object> RecordingAsync(IRequest request, string tool, string? privateKey, AgentStep step, Func<VersionAuthor?, ValueTask<ToolOutcome>> work)
     {
         var author = AgentCallerConcern.Of(request);
 
@@ -67,6 +73,12 @@ internal sealed class McpToolRunner(IAgentJournal journal, ILambdaLookup meta, I
                 ok = false,
                 error = "The installation's agent does not enter or delete keys and passwords. Name the ones the app needs; the owner enters them in the editor (Keys and passwords)."
             });
+        }
+
+        // a run about one lambda needs no telling which; the operator's does
+        if (author?.Writer == VersionWriter.Assistant && privateKey != null)
+        {
+            step = step with { Lambda = await meta.GetPublicKeyAsync(privateKey) ?? (LambdaKeys.IsDemo(privateKey) ? privateKey : null) };
         }
 
         var number = await journal.BeginAsync(author, step);

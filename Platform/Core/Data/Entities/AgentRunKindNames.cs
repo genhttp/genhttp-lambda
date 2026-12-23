@@ -9,6 +9,7 @@ public static class AgentRunKindNames
     public static string Name(AgentRunKind kind) => kind switch
     {
         AgentRunKind.Change => "change",
+        AgentRunKind.Operate => "operate",
         _ => "build"
     };
 

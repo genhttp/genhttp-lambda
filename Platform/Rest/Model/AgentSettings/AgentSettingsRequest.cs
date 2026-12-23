@@ -21,7 +21,11 @@ public sealed record AgentSettingsRequest(
     [Summary("Optional default provider options for app tasks (empty string clears an override back to the integration default)")]
     IReadOnlyDictionary<string, string?>? TaskOptions = null,
     [Summary("Optional maximum timeout (seconds) and turns for app tasks - replacing what was set")]
-    AgentLimitsModel? TaskLimits = null
+    AgentLimitsModel? TaskLimits = null,
+    [Summary("Optional provider options for the runs of the panel's assistant (empty string clears an override back to the integration default)")]
+    IReadOnlyDictionary<string, string?>? OperatorOptions = null,
+    [Summary("What a run of the panel's assistant may take - replacing what was set; zero of either is no limit")]
+    AgentLimitsModel? OperatorLimits = null
 )
 {
 
@@ -35,7 +39,9 @@ public sealed record AgentSettingsRequest(
             Defaults,
             Limits is { } limits ? new LimitSetting(limits.Seconds, limits.Steps) : null,
             TaskOptions,
-            TaskLimits is { } taskLimits ? new LimitSetting(taskLimits.Seconds, taskLimits.Steps) : null
+            TaskLimits is { } taskLimits ? new LimitSetting(taskLimits.Seconds, taskLimits.Steps) : null,
+            OperatorOptions,
+            OperatorLimits is { } own ? new LimitSetting(own.Seconds, own.Steps) : null
         );
 
 }

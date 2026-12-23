@@ -11,7 +11,6 @@ using GenHTTP.Lambda.Api.Agents;
 using GenHTTP.Lambda.Services.Meta;
 using GenHTTP.Lambda.Services.Meta.Model;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace GenHTTP.Lambda.Services.Agents;
@@ -37,8 +36,8 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// platform restarted, finds the run where it was. The units it orchestrates:
 /// <see cref="AgentGate"/> says who may have which values of the options,
 /// <see cref="BuildAllowance"/> counts the runs of each address,
-/// <see cref="AgentAttachments"/> keeps the files, <see cref="AgentContext"/>
-/// puts together what the agent is handed, <see cref="AgentFollower"/> takes
+/// <see cref="AgentAttachments"/> keeps the files, <see cref="AgentHandOver"/>
+/// starts it at the agent system, <see cref="AgentFollower"/> takes
 /// what it tells into the records and <see cref="AgentOutcome"/> reads what
 /// came of a run from them.
 /// </para>
@@ -47,10 +46,14 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// offered and every call here is answered with 404. With one, the operator
 /// can still take either box away in the panel.
 /// </para>
+/// <para>
+/// The operator's own runs do not go through it: <see cref="AssistantService"/>
+/// has them, and nothing here answers for one.
+/// </para>
 /// </remarks>
 public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, BuildAllowance allowance, UploadAllowance uploads, AgentCredentials credentials,
                                  AgentRunRecords records,
-                                 AgentAttachments attachments, AgentContext context, AgentFollower follower, AgentOutcome outcome,
+                                 AgentAttachments attachments, AgentHandOver handOver, AgentFollower follower, AgentOutcome outcome,
                                  AgentSignals signals, ILambdaCatalog meta, ILogger<AgentService> logger,
                                  IAgentProvider? provider = null) : IAgentService
 {
@@ -96,7 +99,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
 
     #region Who calls
 
-    public ValueTask<VersionAuthor?> AuthorOfAsync(string? credential, CancellationToken cancellation = default)
+    public ValueTask<AgentCaller> CallerOfAsync(string? credential, CancellationToken cancellation = default)
         => credentials.ResolveAsync(credential, cancellation);
 
     #endregion
@@ -131,19 +134,48 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
     {
         var since = DateTime.UtcNow.Date.AddDays(1 - Math.Max(1, days));
 
-        var runs = await records.SinceAsync(since, cancellation);
+        var all = await records.SinceAsync(since, cancellation);
 
+        // what people asked for, and what the operator did, are two questions
+        var runs = all.Where(r => r.Kind != AgentRunKind.Operate).ToList();
+        var own = all.Where(r => r.Kind == AgentRunKind.Operate).ToList();
+
+        var (options, seconds) = CountOf(runs);
+
+        var tasks = provider?.Tasks != null
+            ? await records.TaskUsageSinceAsync(since.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), cancellation)
+            : null;
+
+        return new AgentUsageSummary(days, runs.Count, runs.Count(r => r.Kind == AgentRunKind.Build), seconds, options, tasks,
+                                     own.Count > 0 ? UsageOf(own) : null);
+    }
+
+    private static OperatorRunUsage UsageOf(IReadOnlyList<CountedRun> own)
+    {
+        var (options, seconds) = CountOf(own);
+
+        return new OperatorRunUsage(own.Count, seconds, options, Sum(own.Select(r => r.InputTokens)), Sum(own.Select(r => r.OutputTokens)));
+
+        // nothing rather than zero, where the agent never said
+        static long? Sum(IEnumerable<long?> said) => said.OfType<long>().ToList() is { Count: > 0 } known ? known.Sum() : null;
+    }
+
+    /// <summary>
+    /// Runs and their time by each value of each option, and the time of all.
+    /// </summary>
+    private static (IReadOnlyList<OptionUsage> Options, long Seconds) CountOf(IReadOnlyList<CountedRun> runs)
+    {
         var counted = new Dictionary<string, Dictionary<string, (int Runs, long Seconds)>>(StringComparer.Ordinal);
 
         long total = 0;
 
-        foreach (var (stored, _, _, started, ended) in runs)
+        foreach (var run in runs)
         {
-            var seconds = started is { } from && ended is { } to ? (long)Math.Max(0, (to - from).TotalSeconds) : 0;
+            var seconds = run.Started is { } from && run.Ended is { } to ? (long)Math.Max(0, (to - from).TotalSeconds) : 0;
 
             total += seconds;
 
-            foreach (var (option, value) in StoredOptions.Read(stored))
+            foreach (var (option, value) in StoredOptions.Read(run.Options))
             {
                 if (!counted.TryGetValue(option, out var values))
                 {
@@ -156,15 +188,10 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
             }
         }
 
-        var tasks = provider?.Tasks != null
-            ? await records.TaskUsageSinceAsync(since.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), cancellation)
-            : null;
-
-        return new AgentUsageSummary(days, runs.Count, runs.Count(r => r.Kind == AgentRunKind.Build), total,
-                                     [.. counted.OrderBy(c => c.Key, StringComparer.Ordinal)
-                                                .Select(c => new OptionUsage(c.Key, [.. c.Value.OrderByDescending(v => v.Value.Runs)
-                                                                                                 .Select(v => new ValueUsage(v.Key, v.Value.Runs, v.Value.Seconds))]))],
-                                     tasks);
+        return ([.. counted.OrderBy(c => c.Key, StringComparer.Ordinal)
+                           .Select(c => new OptionUsage(c.Key, [.. c.Value.OrderByDescending(v => v.Value.Runs)
+                                                                            .Select(v => new ValueUsage(v.Key, v.Value.Runs, v.Value.Seconds))]))],
+                total);
     }
 
     public async ValueTask<IReadOnlyList<RunListing>> NewestAsync(int take, CancellationToken cancellation = default)
@@ -193,7 +220,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
         return listed;
     }
 
-    private static string StateNameOf(AgentRunState state) => state switch
+    public static string StateNameOf(AgentRunState state) => state switch
     {
         AgentRunState.Starting or AgentRunState.Queued => "queued",
         AgentRunState.Working => "running",
@@ -243,8 +270,20 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
         return AgentAttachments.Show(file);
     }
 
-    public async ValueTask<(RunFile File, byte[] Content)?> ReadFileAsync(string? id, CancellationToken cancellation = default)
-        => await attachments.ReadAsync(id, cancellation) is { } read ? (AgentAttachments.Show(read.File), read.Content) : null;
+    public async ValueTask<(RunFile File, byte[] Content)?> ReadFileAsync(string? id, VersionAuthor? author = null, CancellationToken cancellation = default)
+    {
+        if (await attachments.ReadAsync(id, cancellation) is not { } read)
+        {
+            return null;
+        }
+
+        if (author?.Writer != VersionWriter.Assistant && read.File.RunId is { } run && await records.GetAsync(run, cancellation) is { Kind: AgentRunKind.Operate })
+        {
+            return null;
+        }
+
+        return (AgentAttachments.Show(read.File), read.Content);
+    }
 
     public async ValueTask<(RunFile File, byte[] Content)?> ReadFileAsync(long lambda, string? id, CancellationToken cancellation = default)
         => await attachments.ReadAsync(id, cancellation) is { } read && read.File.LambdaId == lambda ? (AgentAttachments.Show(read.File), read.Content) : null;
@@ -280,7 +319,8 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
 
         var run = NewRun(AgentRunKind.Build, wanted, choice, ask, previous, lambda: null, before: null, view: ViewOf(ask.View, EditorView.Simple));
 
-        var position = await HandOverAsync(agent, run, ask, previous, null, caller);
+        var position = await handOver.StartAsync(agent, new AgentOrder(run.Entity, run.Credential, ask.Attachments, null, ask.History, previous),
+                                                 () => allowance.Refund(caller));
 
         // the door logs it, with what was asked
         choice.Options.TryGetValue(AgentModelNames.ModelOption, out var model);
@@ -440,7 +480,8 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
 
         var target = new AgentLambda(info.PublicKey, privateKey, before, run.Entity.Feature, run.Entity.Deploy);
 
-        await HandOverAsync(agent, run, ask, previous, target, caller);
+        await handOver.StartAsync(agent, new AgentOrder(run.Entity, run.Credential, ask.Attachments, target, ask.History, previous),
+                                  () => allowance.Refund(caller));
 
         // the key is never logged: it is the only thing standing between
         // somebody reading this log and the ability to change the lambda
@@ -535,82 +576,6 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
         };
 
         return new NewRunOf(entity, credential);
-    }
-
-    /// <summary>
-    /// Records the run, gives it its files and hands it to the agent system -
-    /// or, where the agent system did not take it, takes all of that back,
-    /// the allowance it cost included.
-    /// </summary>
-    /// <returns>Its place in the agent system's queue</returns>
-    private async ValueTask<int> HandOverAsync(IAgentProvider agent, NewRunOf run, AgentAsk ask, AgentRunEntity? previous, AgentLambda? target, IPAddress? caller)
-    {
-        try
-        {
-            await records.CreateAsync(run.Entity);
-        }
-        catch (DbUpdateException)
-        {
-            // another message about the lambda got there first - on another
-            // server, or the same one sent twice
-            allowance.Refund(caller);
-
-            throw new ProviderException(ResponseStatus.Conflict, "A change of this lambda is already under way. Wait for it, or stop it first.");
-        }
-
-        AgentAcceptance accepted;
-
-        try
-        {
-            await attachments.ClaimAsync(CapabilitiesOf(agent).Attachments, ask.Attachments, run.Entity.Id, run.Entity.LambdaId);
-
-            var handed = await context.MakeAsync(run.Entity, run.Credential, target, ask.History, previous);
-
-            accepted = await agent.StartAsync(handed);
-        }
-        catch (Exception e)
-        {
-            await records.ReleaseFilesAsync(run.Entity.Id);
-            await records.DeleteAsync(run.Entity.Id);
-
-            // what the agent did not take costs nothing
-            allowance.Refund(caller);
-
-            if (e is AgentRefusedException refused)
-            {
-                logger.LogWarning("The agent did not take run {Run}: {Reason}", run.Entity.Id, refused.Reason);
-
-                throw new ProviderException(refused.Reason == AgentRefusal.Invalid ? ResponseStatus.BadRequest : ResponseStatus.ServiceUnavailable,
-                                            refused.Message);
-            }
-
-            throw;
-        }
-
-        var taken = await records.UpdateAsync(run.Entity.Id, r =>
-        {
-            r.Reference = accepted.Reference;
-
-            if (r.State == AgentRunState.Starting)
-            {
-                r.State = accepted.Position > 0 ? AgentRunState.Queued : AgentRunState.Working;
-                r.Position = accepted.Position;
-                r.Started ??= accepted.Position > 0 ? null : DateTime.UtcNow;
-            }
-        });
-
-        // stopped while it was handed over: the agent system took it all the
-        // same, and is told now
-        if (taken?.State == AgentRunState.Ended)
-        {
-            await agent.CancelAsync(new AgentRunHandle(run.Entity.Id, accepted.Reference));
-
-            return accepted.Position;
-        }
-
-        follower.Follow(taken ?? run.Entity);
-
-        return accepted.Position;
     }
 
     /// <summary>

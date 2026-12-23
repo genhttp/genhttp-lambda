@@ -233,13 +233,22 @@ public sealed class OperatorMcpTests
             }
         }
 
+        // a conversation with the assistant is the panel's alone
+        Assert.AreEqual(9, routes.RemoveWhere(r => r.Contains(" /admin/assistant", StringComparison.Ordinal)), "the routes of the assistant, which have no tool");
+
         CollectionAssert.AreEquivalent(Tools.Keys.ToArray(), routes.ToArray(),
                                        "a route of the operator's API without a tool here - or the other way round - is added to this map with its tool");
 
         var offered = await ToolNamesAsync(fixture);
 
-        CollectionAssert.AreEquivalent(Tools.Values.Distinct().ToArray(), offered.ToArray(), "every tool is one of the panel's");
+        CollectionAssert.AreEquivalent(Tools.Values.Append(KeyTool).Distinct().ToArray(), offered.ToArray(), "every tool is one of the panel's");
     }
+
+    /// <summary>
+    /// The one tool without a route, for an agent that is about to change a
+    /// lambda: the panel links to the editor instead.
+    /// </summary>
+    private const string KeyTool = "read_editor_key";
 
     /// <summary>
     /// What of the operator's endpoint does what each route of the operator's
@@ -448,8 +457,22 @@ public sealed class OperatorMcpTests
             Assert.DoesNotContain(LambdaFixture.OperatorToken, answer, tool);
         }
 
-        Assert.IsFalse((await fixture.LogAsync(LogLevel.Trace)).Any(l => l.Text.Contains(LambdaFixture.OperatorToken, StringComparison.Ordinal)),
-                       "no line logs the token");
+        // but for the one tool that is asked for one, lambda by lambda
+        var key = await CallAsync(fixture, KeyTool, new JsonObject { ["publicKey"] = "private-things" });
+
+        Assert.AreEqual(lambda.PrivateKey, key["privateKey"]!.GetValue<string>());
+
+        var nobodys = await ToolAsync(fixture, KeyTool, new JsonObject { ["publicKey"] = "nobody-has-this" });
+
+        Assert.IsTrue(nobodys["result"]!["isError"]!.GetValue<bool>(), "there is no key of a lambda that is not there");
+
+        var log = await fixture.LogAsync(LogLevel.Trace);
+
+        Assert.IsTrue(log.Any(l => l.Text == "Read editor key of lambda private-things by operator"), "who was handed a key is logged by the lambda it is of");
+
+        Assert.IsFalse(log.Any(l => l.Text.Contains("Read editor key", StringComparison.Ordinal) && l.Text.Contains(lambda.PrivateKey, StringComparison.Ordinal)), "and never with it");
+
+        Assert.IsFalse(log.Any(l => l.Text.Contains(LambdaFixture.OperatorToken, StringComparison.Ordinal)), "no line logs the token");
     }
 
     private static async Task AVersionIsReadAFileAtATimeAsync(LambdaFixture fixture)

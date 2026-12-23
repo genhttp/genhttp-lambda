@@ -6,7 +6,7 @@ export const privacy: Messages['privacy'] = {
     <>Terjemahan ini hanya untuk informasi. Yang berlaku secara hukum adalah {english('versi bahasa Inggris')}.</>
   ),
   intro:
-    'Kebijakan ini menjelaskan data yang dikumpulkan situs ini, cara penggunaannya, berapa lama disimpan, dan siapa yang menerimanya. Singkatnya: tidak ada akun pengguna, tidak ada iklan, dan tidak ada pelacakan pihak ketiga. Server mencatat permintaan untuk menjaga layanan tetap berjalan dan mencegah penyalahgunaan, dan prompt yang dikirim ke agen pembuat bawaan diproses oleh Anthropic.',
+    'Kebijakan ini menjelaskan data yang dikumpulkan situs ini, cara penggunaannya, berapa lama disimpan, dan siapa yang menerimanya. Singkatnya: tidak ada akun pengguna, tidak ada iklan, dan tidak ada pelacakan pihak ketiga. Server mencatat permintaan untuk menjaga layanan tetap berjalan dan mencegah penyalahgunaan, dan Anthropic memproses apa yang ditanyakan kepada agen bawaan serta apa yang dibacanya untuk menjawab.',
   sections: {
     whoTitle: 'Pengendali data',
     who: 'Orang yang tercantum di bawah ini mengoperasikan situs ini dan bertanggung jawab atas pemrosesan data pribadi berdasarkan Peraturan Perlindungan Data Umum Uni Eropa (GDPR). Hubungi alamat ini untuk pertanyaan terkait privasi:',
@@ -49,6 +49,8 @@ export const privacy: Messages['privacy'] = {
     ),
     agentKept:
       'Server menyimpan setiap permintaan ke agen pembuat (termasuk file lampiran, respons, langkah yang diambil, dan file yang dihasilkan) selama 30 hari agar halaman build dan editor dapat menampilkan riwayat serta menjaga konteks. File yang diunggah tetapi tidak pernah dikirim akan dihapus setelah satu jam, dan seluruh data eksekusi ikut terhapus jika aplikasi dihapus. Administrator dapat memeriksa permintaan dan lampiran sebagaimana log server. Prompt juga dicatat secara utuh di log server, sedangkan cuplikan singkat beserta nama host situs web yang dikunjungi tercatat di log layanan build (keduanya berukuran tetap). Agen juga merangkum permintaan Anda dalam catatan versi. Selain itu, halaman build menyimpan daftar aplikasi, link editor, dan riwayat obrolan Anda di penyimpanan lokal browser, yang dapat diakses oleh siapa pun yang menggunakan profil browser tersebut. Jika Anda menghubungkan agen eksternal Anda sendiri (seperti Claude atau Claude Code), prompt Anda dikirim langsung ke penyedia tersebut dan kami hanya menerima kode serta metadata yang dikirimkan agen Anda.',
+    agentOperators:
+      'Administrator juga dapat menggunakan agen bawaan untuk mengoperasikan situs ini, misalnya untuk mencari penyebab kesalahan, meninjau penggunaan, atau menangani penyalahgunaan. Untuk tugas semacam itu, agen dapat membaca apa yang dapat dibaca administrator: log server termasuk alamat IP dan user agent, statistik, serta kode, catatan, dan file lambda. Apa yang dibacanya dikirim ke Anthropic PBC di Amerika Serikat seperti dijelaskan di atas. Agen tidak dapat membaca kunci dan kata sandi yang tersimpan atau mengakses web selama tugas-tugas ini. Server menyimpan percakapan ini, termasuk langkah yang diambil dan file apa pun, selama 30 hari, dan hanya administrator yang dapat melihatnya. Dasar hukumnya adalah kepentingan sah kami untuk menjaga layanan tetap berfungsi dan aman (Pasal 6(1)(f) GDPR).',
 
     lambdasTitle: 'Tanggung jawab atas lambda yang di-host',
     lambdas:
@@ -79,5 +81,5 @@ export const privacy: Messages['privacy'] = {
       'Anda juga berhak mengajukan keluhan kepada otoritas pengawas perlindungan data di tempat Anda tinggal atau di tempat kami beroperasi. Otoritas pengawas kami adalah Komisioner Negara Bagian untuk Perlindungan Data dan Kebebasan Informasi Baden-Württemberg (LfDI Baden-Württemberg).',
   },
   change: 'Kami memperbarui kebijakan ini setiap kali situs mengalami perubahan. Versi terkini di halaman ini selalu berlaku.',
-  updated: 'Terakhir diperbarui pada 30 September 2026.',
+  updated: 'Terakhir diperbarui pada 23 Desember 2026.',
 };

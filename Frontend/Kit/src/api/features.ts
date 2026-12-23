@@ -44,8 +44,8 @@ export interface Feature {
   previewPath: string;
   /** How many times its files were saved, counting the ones it began with. */
   revision: number;
-  /** Who wrote what it holds - its last save - where the platform knows it: the agent of this installation, on a job it was given. */
-  writer?: 'build-agent' | null;
+  /** Who wrote what it holds - its last save - where the platform knows it: the agent of this installation, on a job it was given by the owner - or by the operator, as the panel’s assistant. */
+  writer?: 'build-agent' | 'assistant' | null;
   /** The model the agent ran on, by the name it was offered by: opus, sonnet, haiku, fable. */
   model?: string | null;
   /** The effort it ran at: low, medium, high, xhigh, max. */

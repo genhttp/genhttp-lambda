@@ -74,3 +74,5 @@ Read whole before changing an integration or its contract (`GenHTTP.Lambda.Api`,
 
 - A new integration keeps to this, and `docs/reference.md` (Integrations) says
   how to add one.
+- PostgreSQL is tested against a real server where `LAMBDA_TEST_POSTGRES` names
+  one (CI starts one); without, those tests are inconclusive.

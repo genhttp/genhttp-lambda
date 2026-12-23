@@ -70,6 +70,7 @@ export function Privacy() {
           ))}
         </p>
         <p>{part.agentKept}</p>
+        <p>{part.agentOperators}</p>
       </LegalSection>
 
       <LegalSection title={part.lambdasTitle}>

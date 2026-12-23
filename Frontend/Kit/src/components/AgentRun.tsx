@@ -21,6 +21,7 @@ import {
   IconKey,
   IconLayers,
   IconList,
+  IconLock,
   IconPaperclip,
   IconPencil,
   IconPlay,
@@ -261,7 +262,7 @@ export function RunOutcome({
  * size, each to open or save. They are read from the platform's API, which
  * shows a picture and has every other file saved, never run.
  */
-export function RunFiles({ files, label, download }: { files: RunFile[]; label: string; download: string }) {
+export function RunFiles({ files, label, download, onOpen }: { files: RunFile[]; label: string; download: string; onOpen?: (file: RunFile) => void }) {
   if (files.length === 0) {
     return null;
   }
@@ -269,16 +270,24 @@ export function RunFiles({ files, label, download }: { files: RunFile[]; label: 
   return (
     <div className="border-t border-slate-200 px-4 py-3 dark:border-ink-800">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <FileList files={files} download={download} className="mt-2" />
+      <FileList files={files} download={download} className="mt-2" onOpen={onOpen} />
     </div>
   );
 }
 
-/** Files as a row of small cards: pictures as themselves, the rest by name. */
-export function FileList({ files, download, className = '', onRemove, remove }: {
+const FILE = 'flex max-w-[16rem] items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[13px] transition-colors hover:border-slate-300 dark:border-ink-800 dark:bg-ink-950 dark:hover:border-ink-700';
+
+/**
+ * Files as a row of small cards: pictures as themselves, the rest by name.
+ * Where they are not everybody's to read, the page fetches them itself
+ * (onOpen) - a picture by its name then, since no address shows it.
+ */
+export function FileList({ files, download, className = '', onRemove, remove, onOpen }: {
   files: RunFile[];
   download: string;
   className?: string;
+  /** Opens or saves one, where a link would be refused. */
+  onOpen?: (file: RunFile) => void;
   /** Takes one off a message not sent yet. */
   onRemove?: (file: RunFile) => void;
   remove?: string;
@@ -287,17 +296,31 @@ export function FileList({ files, download, className = '', onRemove, remove }: 
     <ul className={`flex flex-wrap gap-2 ${className}`}>
       {files.map((file) => {
         const url = api.attachments.url(file.id);
-        const picture = /^image\/(png|jpeg|gif|webp)$/.test(file.type);
+        const picture = !onOpen && /^image\/(png|jpeg|gif|webp)$/.test(file.type);
+
+        const described = (
+          <span className="min-w-0 text-left">
+            <span className="block truncate font-medium text-slate-700 dark:text-slate-300">{file.name}</span>
+            <span className="block truncate text-[11px] text-slate-500">{file.description ?? bytes(file.size)}</span>
+          </span>
+        );
 
         return (
           <li key={file.id} className="group relative max-w-full">
+            {onOpen ? (
+              <button type="button" onClick={() => onOpen(file)} title={file.description ?? file.name} className={FILE}>
+                <IconFile className="h-4 w-4 shrink-0 text-slate-400" />
+                {described}
+                {!onRemove && <IconDownload className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-label={download} />}
+              </button>
+            ) : (
             <a
               href={url}
               target="_blank"
               rel="noreferrer"
               download={picture ? undefined : file.name}
               title={file.description ?? file.name}
-              className="flex max-w-[16rem] items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[13px] transition-colors hover:border-slate-300 dark:border-ink-800 dark:bg-ink-950 dark:hover:border-ink-700"
+              className={FILE}
             >
               {picture ? (
                 <img
@@ -313,12 +336,10 @@ export function FileList({ files, download, className = '', onRemove, remove }: 
               ) : (
                 <IconFile className="h-4 w-4 shrink-0 text-slate-400" />
               )}
-              <span className="min-w-0">
-                <span className="block truncate font-medium text-slate-700 dark:text-slate-300">{file.name}</span>
-                <span className="block truncate text-[11px] text-slate-500">{file.description ?? bytes(file.size)}</span>
-              </span>
+              {described}
               {!onRemove && !picture && <IconDownload className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-label={download} />}
             </a>
+            )}
 
             {onRemove && (
               <button
@@ -518,6 +539,7 @@ const ICONS: Record<AgentStep['kind'], (props: { className?: string }) => ReactN
   attachment: IconPaperclip,
   showcase: IconStar,
   file: IconFile,
+  operator: IconLock,
   other: IconDots,
 };
 

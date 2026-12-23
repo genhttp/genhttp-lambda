@@ -57,25 +57,9 @@ public sealed class AttachmentResource(IAgentService agents)
                      ?? throw new ProviderException(ResponseStatus.NotFound, "The agent of this installation takes no files.");
 
         // what the offer says is capped by what the platform keeps of one already
-        var most = (int)policy.MaxBytes;
+        var content = await RunFiles.ReceiveAsync(body, policy.MaxBytes);
 
-        using var read = new MemoryStream();
-
-        var chunk = new byte[64 * 1024];
-
-        int got;
-
-        while ((got = await body.ReadAsync(chunk)) > 0)
-        {
-            if (read.Length + got > most)
-            {
-                throw new ProviderException(ResponseStatus.RequestEntityTooLarge, $"That file is larger than the {most / 1024 / 1024} MB the agent takes.");
-            }
-
-            read.Write(chunk, 0, got);
-        }
-
-        return new Result<RunFile>(await agents.AttachAsync(name, type, read.ToArray(), request.Client.Address)).Status(ResponseStatus.Created);
+        return new Result<RunFile>(await agents.AttachAsync(name, type, content, request.Client.Address)).Status(ResponseStatus.Created);
     }
 
     [ResourceMethod(":id")]
@@ -87,6 +71,6 @@ public sealed class AttachmentResource(IAgentService agents)
     [Response(ResponseStatus.Ok, "The file", ContentType = "*/*")]
     [Response(ResponseStatus.NotFound, "There is no file of this id, any more.", Type = typeof(ErrorResponse), ContentType = ApiDocumentation.Json)]
     public async ValueTask<IResponse> Get([Summary("The `id` of the file")] string id, IRequest request)
-        => RunFiles.Serve(request, await agents.ReadFileAsync(id) ?? throw new ProviderException(ResponseStatus.NotFound, "There is no such file any more."));
+        => RunFiles.Serve(request, await agents.ReadFileAsync(id, AgentCallerConcern.Of(request)) ?? throw new ProviderException(ResponseStatus.NotFound, "There is no such file any more."));
 
 }

@@ -22,7 +22,8 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// kept in: <c>agent.default.{option}</c> holds an operator override for
 /// build/change runs (absent for the integration's default), <c>agent.limit.*</c>
 /// what a build/change run may take, <c>agent.task.option.{option}</c> and
-/// <c>agent.task.limit.*</c> the same for app tasks. The two switches keep the
+/// <c>agent.task.limit.*</c> the same for app tasks, <c>agent.operator.option.{option}</c>
+/// and <c>agent.operator.limit.*</c> for the operator's runs. The two switches keep the
 /// rows they had since they moved from the site's settings (<c>build-box</c>,
 /// <c>change-box</c>).
 /// </para>
@@ -49,6 +50,12 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
     private const string TaskTimeKey = "agent.task.limit.time";
 
     private const string TaskStepsKey = "agent.task.limit.steps";
+
+    private const string OperatorOptionPrefix = "agent.operator.option.";
+
+    private const string OperatorTimeKey = "agent.operator.limit.time";
+
+    private const string OperatorStepsKey = "agent.operator.limit.steps";
 
     private const string LegacyDefaultModelKey = "agent.default-model";
 
@@ -89,6 +96,7 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
 
         var defaults = new Dictionary<string, string>(StringComparer.Ordinal);
         var taskOptions = new Dictionary<string, string>(StringComparer.Ordinal);
+        var operatorOptions = new Dictionary<string, string>(StringComparer.Ordinal);
 
         if (stored.TryGetValue(LegacyDefaultModelKey, out var model) && Named(model))
         {
@@ -111,13 +119,20 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
             {
                 taskOptions[key[TaskOptionPrefix.Length..]] = value;
             }
+
+            if (key.StartsWith(OperatorOptionPrefix, StringComparison.Ordinal) && Named(key[OperatorOptionPrefix.Length..]) && Named(value))
+            {
+                operatorOptions[key[OperatorOptionPrefix.Length..]] = value;
+            }
         }
 
         return new AgentSettings(Flag(stored, BuildsKey, fallback.Builds), Flag(stored, ChangesKey, fallback.Changes),
                                  defaults,
                                  new LimitSetting(Number(stored, TimeKey), Number(stored, StepsKey)),
                                  taskOptions,
-                                 new LimitSetting(Number(stored, TaskTimeKey), Number(stored, TaskStepsKey)));
+                                 new LimitSetting(Number(stored, TaskTimeKey), Number(stored, TaskStepsKey)),
+                                 operatorOptions,
+                                 new LimitSetting(Number(stored, OperatorTimeKey), Number(stored, OperatorStepsKey)));
     }
 
     private static bool Flag(Dictionary<string, string> stored, string key, bool fallback)
@@ -161,6 +176,15 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
             var staleTaskRows = await database.Settings.Where(s => s.Key.StartsWith(TaskOptionPrefix)).ToListAsync(cancellation);
 
             foreach (var stale in staleTaskRows.Where(s => !keptTaskKeys.Contains(s.Key)))
+            {
+                database.Settings.Remove(stale);
+            }
+
+            // and those of the operator's runs, the same way
+            var keptOperatorKeys = settings.EffectiveOperatorOptions.Keys.Select(k => OperatorOptionPrefix + k).ToHashSet(StringComparer.Ordinal);
+            var staleOperatorRows = await database.Settings.Where(s => s.Key.StartsWith(OperatorOptionPrefix)).ToListAsync(cancellation);
+
+            foreach (var stale in staleOperatorRows.Where(s => !keptOperatorKeys.Contains(s.Key)))
             {
                 database.Settings.Remove(stale);
             }
@@ -220,6 +244,14 @@ public sealed class AgentSettingsStore(IDbContextFactory<LambdaDbContext> databa
 
         yield return (TaskTimeKey, Text(settings.EffectiveTaskLimits.Seconds));
         yield return (TaskStepsKey, Text(settings.EffectiveTaskLimits.Steps));
+
+        foreach (var (option, value) in settings.EffectiveOperatorOptions)
+        {
+            yield return (OperatorOptionPrefix + option, value);
+        }
+
+        yield return (OperatorTimeKey, Text(settings.EffectiveOperatorLimits.Seconds));
+        yield return (OperatorStepsKey, Text(settings.EffectiveOperatorLimits.Steps));
     }
 
     private static string? Text(int? number) => number?.ToString(CultureInfo.InvariantCulture);

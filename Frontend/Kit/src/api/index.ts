@@ -11,6 +11,7 @@
 import { adminCalls } from './admin';
 import { agentCalls } from './agent';
 import { analyticsCalls } from './analytics';
+import { assistantCalls } from './assistant';
 import { capabilityCalls } from './capabilities';
 import { codeCalls } from './code';
 import { dataCalls } from './data';
@@ -30,6 +31,7 @@ export { isActive, isOver } from './agent';
 export type * from './admin';
 export type * from './agent';
 export type * from './analytics';
+export type * from './assistant';
 export type * from './branding';
 export type * from './capabilities';
 export type * from './code';
@@ -74,4 +76,5 @@ export const api = join(
   sourceCalls,
   telemetryCalls,
   adminCalls,
+  assistantCalls,
 );

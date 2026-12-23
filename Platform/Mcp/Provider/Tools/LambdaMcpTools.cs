@@ -38,14 +38,14 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
                                           [Summary("Requested address: lower case letters, digits and dashes. Generated if omitted.")] string? publicKey = null,
                                           [Summary("Left out, the lambda starts empty. The id of a demo from list_demos starts it as a copy of that demo, which is yours to change.")] string? template = null,
                                           [Summary(McpToolFields.ViewField), EnumDataType(typeof(EditorView))] EditorView? view = null)
-        => runner.RecordingAsync(request, "create_lambda", RunSteps.Of("create"), author => CreateAsync(acceptTerms, publicKey, template, view, RequestOrigin.Of(request), author));
+        => runner.RecordingAsync(request, "create_lambda", null, RunSteps.Of("create"), author => CreateAsync(acceptTerms, publicKey, template, view, RequestOrigin.Of(request), author));
 
     [Tool("update_lambda", Title = "Change a lambda's settings", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Change how a lambda's editor opens: view 'Simple' shows the app, how it is doing and a box to ask for a change - for an owner who does not write code - and 'Full' every section, the code, files, data, versions and logs included. Only the default: whoever opens the editor can switch for themselves, and that choice stays theirs. Only do this when the user asks for it.")]
     public ValueTask<object> UpdateLambda(IRequest request,
                                           [Summary(McpToolFields.PrivateKey)] string privateKey,
                                           [Summary(McpToolFields.ViewField), EnumDataType(typeof(EditorView))] EditorView view)
-        => runner.RecordingAsync(request, "update_lambda", RunSteps.Of("other", tool: "update_lambda"), author => UpdateAsync(privateKey, view, RequestOrigin.Of(request), author));
+        => runner.RecordingAsync(request, "update_lambda", privateKey, RunSteps.Of("other", tool: "update_lambda"), author => UpdateAsync(privateKey, view, RequestOrigin.Of(request), author));
 
     [Tool("write_code", Title = "Save all files", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Summary("Save every file, replacing the previous set: as a new version of the lambda, or - with feature - into that feature. A version is its code and its resources. The code is every file not in resources/: its .cs files are compiled, in any folder, as in a C# project - lambda.cs returns the handler, the others hold types - and every other file is kept with it and never compiled or served: docs/product.md, docs/decisions.md, tests/README.md and the tests' scripts and data are what is written about the program, and whatever else - what a front end is built from, a tool's configuration - is laid out as you like (platform_guide, code). resources/ is what the lambda reads and serves while it runs, as Resources: the whole front end (pages, scripts, styles, icons) goes there, as part of the program - resources/web/index.html is served by Resources.App(\"web\"). What the lambda keeps at runtime is data, never files here: records and accounts in the database (a DbContext of Entity Framework Core on await Database.GetConnectionAsync(), awaited; its schema as Evolve migrations in resources/migrations/), uploads in the workspace - and so is a large input file such as a model or a dataset (upload_file). Send the documentation and tests with the code: written with a new lambda, updated with every change, in proportion to the lambda - a few lines and one quick check for a small one. Say why with specification and change. deploy: true publishes in the same call - a version at the public address, a feature at its preview address. To send only what changes, use change_code. To change a lambda that is already in use, work in a feature.")]
@@ -57,7 +57,7 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
                                        [Summary("What this version changes, in one line written for the owner - 'Adds a leaderboard that keeps the ten best scores', not 'updated lambda.cs'. For a feature, it describes the whole feature, not the last fix. Optional, up to 500 characters.")] string? change = null,
                                        [Summary(McpToolFields.DeployField)] bool deploy = false,
                                        [Summary(McpToolFields.CheckField)] bool check = false)
-        => runner.RecordingAsync(request, "write_code", RunSteps.Of("write", feature, RunSteps.Names(files?.Select(f => f.Name)), whole: true),
+        => runner.RecordingAsync(request, "write_code", privateKey, RunSteps.Of("write", feature, RunSteps.Names(files?.Select(f => f.Name)), whole: true),
                                  author => WriteAsync(privateKey, files!, new SaveRequest(feature, specification, change, deploy, check, author), RequestOrigin.Of(request)));
 
     [Tool("change_code", Title = "Change some files", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
@@ -72,14 +72,14 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
                                         [Summary("Text replacements, applied after files and remove.")] List<CodeEdit>? edits = null,
                                         [Summary(McpToolFields.DeployField)] bool deploy = false,
                                         [Summary(McpToolFields.CheckField)] bool check = false)
-        => runner.RecordingAsync(request, "change_code", RunSteps.Of("write", feature, RunSteps.Names((files ?? []).Select(f => f.Name).Concat((edits ?? []).Select(e => e.File))), remove),
+        => runner.RecordingAsync(request, "change_code", privateKey, RunSteps.Of("write", feature, RunSteps.Names((files ?? []).Select(f => f.Name).Concat((edits ?? []).Select(e => e.File))), remove),
                                  author => ChangeAsync(privateKey, files, remove, edits, new SaveRequest(feature, specification, change, deploy, check, author), RequestOrigin.Of(request)));
 
     [Tool("check_code", Title = "Check that code compiles", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("Compile without saving or deploying; returns diagnostics with file and line. Does not build the handler, so deploy can still refuse a route whose return type cannot be served.")]
     public ValueTask<object> CheckCode(IRequest request, [Summary(McpToolFields.PrivateKey)] string privateKey,
                                        [Summary("lambda.cs first. The .cs files of the code are compiled, in any folder; nothing else is - send those, the rest may be left out.")] List<CodeFile> files)
-        => runner.RecordingAsync(request, "check_code", RunSteps.Of("check"), _ => CheckAsync(privateKey, files));
+        => runner.RecordingAsync(request, "check_code", privateKey, RunSteps.Of("check"), author => CheckAsync(privateKey, files, author));
 
     [Tool("deploy", Title = "Deploy a version or a feature", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Deploy (publish) a saved version so it goes live at its public address - the newest by default. With feature, deploy that feature's files to its own preview address instead, against its copy of the data, leaving the lambda alone. Returns diagnostics on failure, and whatever was online stays online.")]
@@ -87,7 +87,7 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
                                     [Summary(McpToolFields.PrivateKey)] string privateKey,
                                     [Summary("Defaults to the newest.")] int? version = null,
                                     [Summary("Deploy this feature to its preview address instead of a version to the lambda's.")] string? feature = null)
-        => runner.RecordingAsync(request, "deploy", feature != null ? RunSteps.Of("deploy", feature) : RunSteps.Of("deploy", version: version),
+        => runner.RecordingAsync(request, "deploy", privateKey, feature != null ? RunSteps.Of("deploy", feature) : RunSteps.Of("deploy", version: version),
                                  author => feature != null
                                                ? DeployFeatureAsync(privateKey, feature, RequestOrigin.Of(request))
                                                : DeployVersionAsync(privateKey, version, author: author));
@@ -122,8 +122,10 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
             view = lambda.View,
             capabilities = McpCapabilities.Describe(standings),
             next = "write_code with deploy: true, and fix what needs fixing with change_code and deploy: true - a new lambda needs no feature. Send docs/product.md, docs/decisions.md and tests/README.md with the code - short for a small app (platform_guide, documentationAndTests). Once people use it, make further changes in a feature (create_feature).",
-            warning = "The editor key cannot be recovered. Give it to the user."
-        });
+            warning = author?.Writer == VersionWriter.Assistant
+                ? "Never write the editor key into an answer: the operator opens the editor from the lambda's page in the panel."
+                : "The editor key cannot be recovered. Give it to the user."
+        }, step => RunSteps.Done(author?.Writer == VersionWriter.Assistant ? step with { Lambda = lambda.PublicKey } : step));
     }
 
     private async ValueTask<ToolOutcome> UpdateAsync(string privateKey, EditorView view, string origin, VersionAuthor? author)
@@ -144,7 +146,7 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
 
     private async ValueTask<ToolOutcome> WriteAsync(string privateKey, List<CodeFile> sent, SaveRequest save, string origin)
     {
-        var written = await FilesAsync(sent);
+        var written = await FilesAsync(sent, save.Author);
 
         if (LambdaSource.Validate(written) is { } invalid)
         {
@@ -166,7 +168,7 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
     private async ValueTask<ToolOutcome> ChangeAsync(string privateKey, List<CodeFile>? sent, List<string>? remove, List<CodeEdit>? replacements, SaveRequest save,
                                                      string origin)
     {
-        var changed = sent != null ? await FilesAsync(sent) : [];
+        var changed = sent != null ? await FilesAsync(sent, save.Author) : [];
 
         var edits = replacements?.Select(e => new FileEdit(e.File, e.Find, e.Replace)).ToList();
 
@@ -317,9 +319,9 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
         }, step => RunSteps.Saved(step, feature: saved.Name));
     }
 
-    private async ValueTask<ToolOutcome> CheckAsync(string privateKey, List<CodeFile> sent)
+    private async ValueTask<ToolOutcome> CheckAsync(string privateKey, List<CodeFile> sent, VersionAuthor? author)
     {
-        var files = await FilesAsync(sent);
+        var files = await FilesAsync(sent, author);
 
         if (LambdaSource.Validate(files) is { } invalid)
         {
@@ -459,7 +461,7 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
     /// The files as they were sent - an attachment named by its id read from
     /// the platform, so its bytes never pass through the agent.
     /// </summary>
-    private async ValueTask<List<LambdaFile>> FilesAsync(IEnumerable<CodeFile> files)
+    private async ValueTask<List<LambdaFile>> FilesAsync(IEnumerable<CodeFile> files, VersionAuthor? author)
     {
         var read = new List<LambdaFile>();
 
@@ -467,7 +469,7 @@ internal sealed class LambdaMcpTools(McpToolRunner runner, ILambdaCatalog catalo
         {
             if (file.Attachment is { Length: > 0 } attachment)
             {
-                var found = await agents.ReadFileAsync(attachment.Trim().ToLowerInvariant())
+                var found = await agents.ReadFileAsync(attachment.Trim().ToLowerInvariant(), author)
                          ?? throw LambdaException.NotFound($"There is no attachment '{attachment}' (any more) for {file.Name}.");
 
                 read.Add(new LambdaFile(file.Name, Convert.ToBase64String(found.Content), McpToolFields.Base64));

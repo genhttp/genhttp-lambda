@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { ApiError, api, refusedToken, type AdminProblem, type ProblemDiagnostic } from '@genhttp-lambda/kit/api';
-import { IconChevronLeft } from '@genhttp-lambda/kit/components/Icons';
+import { IconChevronLeft, IconSpark } from '@genhttp-lambda/kit/components/Icons';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Ago } from '@genhttp-lambda/kit/ui/ui';
+import { askAboutProblem } from './assistant/asking';
 import { lambdaPage, type Access } from './context';
 import { Action, Actions, Card, Fact, Facts, Reading, actionButton, count } from './parts';
 import { Decisions, ProblemDialog, Seen, StateChip, kindLabel, stateLabel, type Deciding } from './problems';
@@ -16,7 +17,7 @@ import { Decisions, ProblemDialog, Seen, StateChip, kindLabel, stateLabel, type 
  * another, apart, as a lambda's page has them.
  */
 export function ProblemDetail({ access, id }: Readonly<{ access: Access; id: number }>) {
-  const { token, deny, changed } = access;
+  const { token, deny, changed, overview } = access;
 
   const toast = useToast();
 
@@ -72,6 +73,12 @@ export function ProblemDetail({ access, id }: Readonly<{ access: Access; id: num
           <StateChip state={problem.state} />
         </div>
         <p className="mt-2 break-words text-sm text-ink-900 dark:text-slate-100">{problem.summary}</p>
+        {overview?.assistant && problem.state !== 'resolved' && (
+          <Link to={askAboutProblem(problem.id)} className="mt-2 inline-flex items-center gap-1 text-[13px] text-accent-600 hover:underline dark:text-accent-400">
+            <IconSpark className="h-3.5 w-3.5" />
+            Investigate with the assistant
+          </Link>
+        )}
       </header>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">

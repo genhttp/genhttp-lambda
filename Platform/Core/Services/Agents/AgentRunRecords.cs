@@ -184,13 +184,15 @@ public sealed class AgentRunRecords(IDbContextFactory<LambdaDbContext> databases
     }
 
     /// <summary>
-    /// The newest runs of the installation, the newest first, for the operator.
+    /// The newest runs people asked for, the newest first, for the operator -
+    /// whose own are conversations (<see cref="ConversationsAsync"/>).
     /// </summary>
     public async ValueTask<IReadOnlyList<AgentRunEntity>> NewestAsync(int take, CancellationToken cancellation = default)
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
         return await database.AgentRuns.AsNoTracking()
+                             .Where(r => r.Kind != AgentRunKind.Operate)
                              .OrderByDescending(r => r.Created)
                              .Take(take)
                              .ToListAsync(cancellation);
@@ -200,17 +202,14 @@ public sealed class AgentRunRecords(IDbContextFactory<LambdaDbContext> databases
     /// The options, the lengths and the endings of the runs since a moment,
     /// to count them by - no prompt, nothing anybody wrote.
     /// </summary>
-    public async ValueTask<IReadOnlyList<(string Options, AgentRunKind Kind, AgentRunState State, DateTime? Started, DateTime? Ended)>> SinceAsync(DateTime since,
-        CancellationToken cancellation = default)
+    public async ValueTask<IReadOnlyList<CountedRun>> SinceAsync(DateTime since, CancellationToken cancellation = default)
     {
         await using var database = await databases.CreateDbContextAsync(cancellation);
 
-        var rows = await database.AgentRuns.AsNoTracking()
-                                 .Where(r => r.Created >= since)
-                                 .Select(r => new { r.Options, r.Kind, r.State, r.Started, r.Ended })
-                                 .ToListAsync(cancellation);
-
-        return [.. rows.Select(r => (r.Options, r.Kind, r.State, r.Started, r.Ended))];
+        return await database.AgentRuns.AsNoTracking()
+                             .Where(r => r.Created >= since)
+                             .Select(r => new CountedRun(r.Options, r.Kind, r.Started, r.Ended, r.InputTokens, r.OutputTokens))
+                             .ToListAsync(cancellation);
     }
 
     /// <summary>
@@ -263,6 +262,45 @@ public sealed class AgentRunRecords(IDbContextFactory<LambdaDbContext> databases
         await expired.ExecuteDeleteAsync(cancellation);
 
         return files;
+    }
+
+    #endregion
+
+    #region Conversations
+
+    /// <summary>
+    /// The runs of the operator's conversations that were asked for last, the
+    /// newest first, to list the conversations by.
+    /// </summary>
+    public async ValueTask<IReadOnlyList<AgentRunEntity>> ConversationsAsync(int take, CancellationToken cancellation = default)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        // the conversations first, so one of many runs does not push the others out
+        var newest = database.AgentRuns.Where(r => r.Conversation != null)
+                             .GroupBy(r => r.Conversation)
+                             .Select(c => new { Conversation = c.Key, Last = c.Max(r => r.Created) })
+                             .OrderByDescending(c => c.Last)
+                             .Take(take)
+                             .Select(c => c.Conversation);
+
+        return await database.AgentRuns.AsNoTracking()
+                             .Where(r => newest.Contains(r.Conversation))
+                             .OrderByDescending(r => r.Created)
+                             .ToListAsync(cancellation);
+    }
+
+    /// <summary>
+    /// The runs of a conversation of the operator's, the oldest first.
+    /// </summary>
+    public async ValueTask<IReadOnlyList<AgentRunEntity>> OfConversationAsync(string conversation, CancellationToken cancellation = default)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        return await database.AgentRuns.AsNoTracking()
+                             .Where(r => r.Conversation == conversation)
+                             .OrderBy(r => r.Created)
+                             .ToListAsync(cancellation);
     }
 
     #endregion
@@ -344,6 +382,16 @@ public sealed class AgentRunRecords(IDbContextFactory<LambdaDbContext> databases
                              .Where(e => e.RunId == run)
                              .OrderBy(e => e.Number)
                              .ToListAsync(cancellation);
+    }
+
+    /// <summary>
+    /// Whether an event is recorded for a run under the given key.
+    /// </summary>
+    public async ValueTask<bool> HasEventAsync(string run, string key, CancellationToken cancellation = default)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        return await database.AgentRunEvents.AnyAsync(e => e.RunId == run && e.Key == key, cancellation);
     }
 
     /// <summary>
@@ -528,6 +576,23 @@ public sealed class AgentRunRecords(IDbContextFactory<LambdaDbContext> databases
                                  .FirstOrDefaultAsync(cancellation);
 
         return keys == null ? null : (keys.PublicKey, keys.PrivateKey);
+    }
+
+    /// <summary>
+    /// What several lambdas are called, by their ids - those that are (still) there.
+    /// </summary>
+    public async ValueTask<IReadOnlyDictionary<long, string>> NamesOfAsync(IReadOnlyCollection<long> lambdas, CancellationToken cancellation = default)
+    {
+        if (lambdas.Count == 0)
+        {
+            return new Dictionary<long, string>();
+        }
+
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        return await database.Lambdas.AsNoTracking()
+                             .Where(l => lambdas.Contains(l.Id))
+                             .ToDictionaryAsync(l => l.Id, l => l.PublicKey, cancellation);
     }
 
     #endregion

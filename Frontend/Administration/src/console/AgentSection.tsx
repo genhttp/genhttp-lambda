@@ -93,12 +93,12 @@ export function AgentSection({ access }: { access: Access }) {
   }
 
   const options = agent?.options ?? [];
-  const hasBuildSettings = options.length > 0 || Boolean(agent?.limitSupport && (agent.limitSupport.time || agent.limitSupport.steps));
+  const hasRunSettings = options.length > 0 || Boolean(agent?.limitSupport && (agent.limitSupport.time || agent.limitSupport.steps));
 
   return (
     <Section
       title="Build agent"
-      hint="Controls whether the built-in agent can build and edit apps, its default options and per-run limits, and app-task settings. Changes apply to new requests without interrupting running jobs."
+      hint="Controls whether the built-in agent can build and edit apps, the options and limits of its runs and of the Assistant's, and app-task settings. Changes apply to new requests without interrupting running jobs."
     >
       {agent === null ? (
         <Reading what="build agent settings" failure={error} />
@@ -134,12 +134,33 @@ export function AgentSection({ access }: { access: Access }) {
             </Setting>
           </div>
 
-          {hasBuildSettings && (
-            <BuildSettingsCard
+          {hasRunSettings && (
+            <RunSettingsCard
+              title="Build & change runs"
+              hint="Controls the default options and per-run limits for building and editing apps."
+              name="Build agent"
+              button="Save build settings"
               agent={agent}
               options={options}
+              chosen={agent.defaults}
+              limits={agent.limits}
               saving={saving === 'build'}
               onSave={(defaults, limits) => save('build', { defaults, limits }, 'Build & change settings saved.')}
+            />
+          )}
+
+          {hasRunSettings && agent.assistant && (
+            <RunSettingsCard
+              title="Assistant runs"
+              hint="Controls the options and per-run limits of the Assistant of this panel, apart from those of visitors and owners."
+              name="Assistant"
+              button="Save assistant settings"
+              agent={agent}
+              options={options}
+              chosen={agent.operatorOptions}
+              limits={agent.operatorLimits}
+              saving={saving === 'operator'}
+              onSave={(operatorOptions, operatorLimits) => save('operator', { operatorOptions, operatorLimits }, 'Assistant settings saved.')}
             />
           )}
 
@@ -207,7 +228,7 @@ function Status({ agent, runner }: { agent: AdminAgentSettings; runner: AgentRun
   );
 }
 
-/* ------------------------------------------------------------ build & change runs */
+/* ------------------------------------------------------------ runs, and what they may take */
 
 /** A limit as the form holds it: minutes or steps as typed, empty for the agent's default. */
 const shown = (value: number | null | undefined, unit: 'minutes' | 'steps') =>
@@ -221,15 +242,23 @@ const read = (text: string, unit: 'minutes' | 'steps'): number | null | undefine
 };
 
 /**
- * Default provider options and per-run limits for building and editing apps.
- * Leaving an entry empty uses the integration's own default; entering 0 for a
- * limit removes it.
+ * Default provider options and per-run limits of one kind of run: building
+ * and editing apps, or the operator's own. Leaving an entry empty uses the
+ * integration's own default; entering 0 for a limit removes it.
  */
-function BuildSettingsCard({ agent, options, saving, onSave }: {
+function RunSettingsCard({ title, hint, name, button, agent, options, chosen, limits, saving, onSave }: {
+  title: string;
+  hint: string;
+  /** Whose options these are, for whoever hears the fields rather than sees the card. */
+  name: string;
+  button: string;
   agent: AdminAgentSettings;
   options: AdminAgentOption[];
+  /** What the operator chose: an option left out is the integration's default. */
+  chosen?: Record<string, string> | null;
+  limits?: AgentLimits | null;
   saving: boolean;
-  onSave: (defaults: Record<string, string | null>, limits?: AgentLimits) => void;
+  onSave: (chosen: Record<string, string | null>, limits?: AgentLimits) => void;
 }) {
   const support = agent.limitSupport;
   const hasLimits = Boolean(support && (support.time || support.steps));
@@ -237,21 +266,21 @@ function BuildSettingsCard({ agent, options, saving, onSave }: {
   const initialOptions = () => {
     const result: Record<string, string> = {};
     for (const option of options) {
-      result[option.name] = agent.defaults?.[option.name] ?? '';
+      result[option.name] = chosen?.[option.name] ?? '';
     }
     return result;
   };
 
   const initialLimits = () => ({
-    time: shown(agent.limits?.seconds, 'minutes'),
-    steps: shown(agent.limits?.steps, 'steps'),
+    time: shown(limits?.seconds, 'minutes'),
+    steps: shown(limits?.steps, 'steps'),
   });
 
   const [optDraft, setOptDraft] = useState<Record<string, string>>(initialOptions);
   const [limDraft, setLimDraft] = useState(initialLimits);
 
-  // read again when build settings change - not when another card saves
-  const savedKey = JSON.stringify([agent.defaults, agent.limits, options.map((o) => o.name)]);
+  // read again when these settings change - not when another card saves
+  const savedKey = JSON.stringify([chosen, limits, options.map((o) => o.name)]);
   useEffect(() => {
     setOptDraft(initialOptions());
     setLimDraft(initialLimits());
@@ -259,7 +288,7 @@ function BuildSettingsCard({ agent, options, saving, onSave }: {
 
   // a field left as it was keeps what was saved to the second, which minutes would round
   const kept = initialLimits();
-  const parsedTime = limDraft.time === kept.time ? (agent.limits?.seconds ?? null) : read(limDraft.time, 'minutes');
+  const parsedTime = limDraft.time === kept.time ? (limits?.seconds ?? null) : read(limDraft.time, 'minutes');
   const parsedSteps = read(limDraft.steps, 'steps');
 
   const valid = !hasLimits || (parsedTime !== undefined && parsedSteps !== undefined);
@@ -279,8 +308,8 @@ function BuildSettingsCard({ agent, options, saving, onSave }: {
 
   return (
     <Card
-      title="Build & change runs"
-      hint={`Controls the default options and per-run limits for building and editing apps. Leave entries empty to use the integration default.${defaultsHint}`}
+      title={title}
+      hint={`${hint} Leave entries empty to use the integration default.${defaultsHint}`}
     >
       <form
         onSubmit={(event) => {
@@ -301,7 +330,7 @@ function BuildSettingsCard({ agent, options, saving, onSave }: {
               <label key={option.name} className="block text-[13px]">
                 <span className="text-slate-500">{option.label}</span>
                 <select
-                  aria-label={`Build agent ${option.label}`}
+                  aria-label={`${name} ${option.label}`}
                   value={optDraft[option.name] ?? ''}
                   disabled={saving}
                   onChange={(event) => setOptDraft((was) => ({ ...was, [option.name]: event.target.value }))}
@@ -361,7 +390,7 @@ function BuildSettingsCard({ agent, options, saving, onSave }: {
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={!dirty || !valid || saving} className="btn-primary !px-4 !py-1.5 text-[13px]">
             {saving && <IconSpinner className="h-3.5 w-3.5" />}
-            Save build settings
+            {button}
           </button>
           {!valid && <span className="text-xs text-red-600 dark:text-red-400">Enter a whole number (0 or higher), or leave empty for the default.</span>}
         </div>
@@ -547,6 +576,19 @@ function UsageCard({ usage, options }: { usage: AgentUsage | null; options: Admi
           <Fact label="Total time">{took(usage.seconds)}</Fact>
         </Facts>
       </div>
+
+      {usage.operator && (
+        <div className="border-t border-grey-300 p-4 dark:border-ink-800">
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Assistant (your own runs, not counted above)</p>
+          <Facts>
+            <Fact label="Runs">{count(usage.operator.runs)}</Fact>
+            <Fact label="Total time">{took(usage.operator.seconds)}</Fact>
+            {usage.operator.inputTokens != null && (
+              <Fact label="Tokens">{count(usage.operator.inputTokens)} in · {count(usage.operator.outputTokens ?? 0)} out</Fact>
+            )}
+          </Facts>
+        </div>
+      )}
 
       {usage.tasks && (
         <div className="border-t border-grey-300 p-4 dark:border-ink-800">

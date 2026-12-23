@@ -59,6 +59,12 @@ namespace GenHTTP.Lambda.Api.Agents;
 /// so, in those words - the platform's guide says which is which.</item>
 /// <item>It holds a run to the limits it says it can hold one to
 /// (<see cref="AgentCapabilities.Limits"/>, <see cref="AgentRun.Limits"/>).</item>
+/// <item>A run of the operator's (<see cref="AgentTask.Operate"/>) reaches the
+/// platform and whoever runs the model, and nothing else: no page, no search,
+/// no other host - what it reads was written by strangers, and must have no way
+/// out. It says what it will do and asks before anything that cannot be undone
+/// or cuts somebody off, unless the operator asked for exactly that; it never
+/// writes an editor key or a credential into what it says.</item>
 /// </list>
 /// <para>
 /// An installation without one has no agent: the pages explain how to connect

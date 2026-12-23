@@ -1,6 +1,6 @@
 # Blocking, problems and the operator's doors
 
-Read whole before changing blocking (`LambdaGuard.EnsureUnblocked`, address blocks), problems (`Services/Problems`, `IProblemReporter`), the operator's panel (`Platform/Administration`, `Frontend/Administration`) or the operator's MCP endpoint (`/admin/mcp`) - and before adding a door, an operator route or a section to the editor. Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
+Read whole before changing blocking (`LambdaGuard.EnsureUnblocked`, address blocks), problems (`Services/Problems`, `IProblemReporter`), the operator's panel (`Platform/Administration`, `Frontend/Administration`) or the operator's MCP endpoint (`/admin/mcp`) - and before adding a door, an operator route or a section to the editor. The panel's Assistant and its access to the endpoint: [assistant.md](assistant.md). Part of the steering: the rules of [CLAUDE.md](../../CLAUDE.md) hold here too, and so do its marks - **(owner)** decided by the owner, not changed without asking; **(open)** chosen with the owner, open to change.
 
 ## Blocking
 
@@ -89,7 +89,7 @@ operator works towards an empty inbox (`Services/Problems`).
 ## The operator's panel
 
 **(owner)** Sections in groups like the editor's (the kit's `Navigation`):
-Dashboard; Lambdas; Security; Operations; Platform. A new section joins the
+Dashboard and Assistant; Lambdas; Security; Operations; Platform. A new section joins the
 group it belongs to; an empty group is hidden. A mark beside a section says what
 waits there (`GET /admin/overview`, read as the operator moves, never on a
 timer).
@@ -148,11 +148,18 @@ left it after 0.8.0).
   services, refusals and log lines (the operator's region of `OperationLog`) as
   the API's operator routes. A rule both doors need moves into the services.
   `EveryRouteOfTheOperatorsApiHasATool` maps every operator route to its tool:
-  a new route gets its tool in the same change.
-- **No editor key in an answer** (lambdas by public key; keys masked in log
-  lines' paths), bounded answers (pages, the newest twenty, one file, a cursor,
-  readings summed up), what strangers wrote said to be data in the
-  instructions. A change takes what it names and leaves the rest.
+  a new route gets its tool in the same change. Without one, and named there:
+  the assistant's routes (an agent with these tools needs no other to use
+  them).
+- **No editor key in an answer but `read_editor_key`'s (owner)**: one lambda's,
+  asked for by name, logged, to change its code with the tools that take it.
+  Everywhere else lambdas are named by public key and keys are masked in log
+  lines' paths.
+- **Taken by a run of the assistant as well**, by the credential of the run
+  (`OperatorAccess`), which every tool records as a step.
+- **Bounded answers** (pages, the newest twenty, one file, a cursor, readings
+  summed up), what strangers wrote said to be data in the instructions. A
+  change takes what it names and leaves the rest.
 - **Annotations**: reads `ReadOnly`; `Destructive` exactly what cannot be
   undone (deleting a lambda or a shared file, removing the guide section, a
   logo taken away).

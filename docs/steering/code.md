@@ -99,3 +99,4 @@ is tested), and beside them more pages, pictures, scripts and test data.
 - Editor: **Documentation** second after the overview in both views (**About**
   in the simple view, the product page only, corrected by telling the agent);
   **Tests** in the full view only.
+- What is read off a version is read once (`VersionFactsCache`).

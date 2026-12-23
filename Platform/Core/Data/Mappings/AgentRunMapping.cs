@@ -30,6 +30,7 @@ internal sealed class AgentRunMapping : IEntityTypeConfiguration<AgentRunEntity>
         runs.Property(r => r.Deploy).HasColumnName("deploy");
         runs.Property(r => r.Feature).HasColumnName("feature");
         runs.Property(r => r.Before).HasColumnName("before_version");
+        runs.Property(r => r.Conversation).HasColumnName("conversation");
         runs.Property(r => r.Continues).HasColumnName("continues");
         runs.Property(r => r.Continuation).HasColumnName("continuation").HasConversion<short>();
         runs.Property(r => r.Reference).HasColumnName("reference");
@@ -55,6 +56,7 @@ internal sealed class AgentRunMapping : IEntityTypeConfiguration<AgentRunEntity>
         runs.HasIndex(r => r.Ticket).IsUnique();
         runs.HasIndex(r => new { r.LambdaId, r.Created });
         runs.HasIndex(r => r.State);
+        runs.HasIndex(r => new { r.Conversation, r.Created });
     }
 
 }

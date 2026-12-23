@@ -3,9 +3,13 @@ import type { ReactNode, RefObject } from 'react';
 import { IconAlert, IconArrowUp, IconPaperclip, IconSpinner, IconStop } from '../components/Icons';
 import type { Attachments } from '../components/useAttachments';
 import { useT } from '../i18n';
+import type { KitMessages } from '../locales/en';
 import { bytes } from '../ui/format';
 import { AttachedFiles } from './AttachedFiles';
 import { usePromptComposer } from './usePromptComposer';
+
+/** What the box says of itself: its buttons, and the files a message goes with. */
+export type ComposerWords = Pick<KitMessages['workspace'], 'send' | 'stop' | 'stopping' | 'files'>;
 
 /**
  * The box the agent is asked in - on /build, for a new app and at the foot of
@@ -26,8 +30,8 @@ import { usePromptComposer } from './usePromptComposer';
  * for the agent does (usePromptComposer).
  *
  * The frame is the page's: a lifted object on the sites (`.studio-object`,
- * which the /build composer is one of), a square surface in the editor,
- * whose panes are all square.
+ * which the /build composer is one of), a square surface in the editor and the
+ * panel, whose panes are all square.
  */
 export function Composer({
   value,
@@ -50,6 +54,8 @@ export function Composer({
   footer,
   label,
   attachments,
+  words,
+  longest,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -84,8 +90,13 @@ export function Composer({
   label: string;
   /** The files the message goes with, where the agent takes any. */
   attachments?: Attachments | null;
+  /** What it says, for a page that is not in the visitor's language: the panel is in English. */
+  words?: ComposerWords;
+  /** The longest message it takes, in characters; what the platform's agent is asked with unless the page says. */
+  longest?: number;
 }) {
-  const said = useT().workspace;
+  const visitors = useT().workspace;
+  const said = words ?? visitors;
 
   const composer = usePromptComposer({
     value,
@@ -97,6 +108,7 @@ export function Composer({
     },
     disabled,
     tallest: large ? 320 : 280,
+    longest,
     field,
   });
 
@@ -114,7 +126,7 @@ export function Composer({
           disabled ? 'opacity-60' : ''
         } ${dragging ? '!border-accent-500 dark:!border-accent-400' : ''}`}
       >
-        <AttachedFiles attachments={attachments} className={large ? 'px-4 pt-4' : 'px-3 pt-3'} />
+        <AttachedFiles attachments={attachments} words={said.files} className={large ? 'px-4 pt-4' : 'px-3 pt-3'} />
 
         <textarea
           {...composer.textarea}

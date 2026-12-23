@@ -6,7 +6,7 @@ export const privacy: Messages['privacy'] = {
     <>Diese Übersetzung dient nur zur Information. Verbindlich ist die {english('englische Fassung')}.</>
   ),
   intro:
-    'Diese Datenschutzerklärung erläutert, welche Daten diese Website erhebt, wie sie verwendet werden, wie lange sie gespeichert bleiben und wer sie erhält. Kurz gesagt: Es gibt keine Benutzerkonten, keine Werbung und kein Tracking durch Dritte. Der Server protokolliert Anfragen, um den Betrieb sicherzustellen und Missbrauch zu verhindern; Eingaben an den integrierten Build-Agenten werden von Anthropic verarbeitet.',
+    'Diese Datenschutzerklärung erläutert, welche Daten diese Website erhebt, wie sie verwendet werden, wie lange sie gespeichert bleiben und wer sie erhält. Kurz gesagt: Es gibt keine Benutzerkonten, keine Werbung und kein Tracking durch Dritte. Der Server protokolliert Anfragen, um den Betrieb sicherzustellen und Missbrauch zu verhindern, und Anthropic verarbeitet, was der integrierte Agent gefragt wird und was er liest, um zu antworten.',
   sections: {
     whoTitle: 'Verantwortliche Stelle',
     who: 'Die unten genannte Person betreibt diese Website und ist nach der Datenschutz-Grundverordnung der EU (DSGVO) für die Verarbeitung personenbezogener Daten verantwortlich. Bei Fragen zum Datenschutz wenden Sie sich bitte an diese Adresse:',
@@ -49,6 +49,8 @@ export const privacy: Messages['privacy'] = {
     ),
     agentKept:
       'Der Server speichert jede Anfrage an den Build-Agenten (einschließlich angehängter Dateien, Antworten, durchgeführter Schritte und erzeugter Dateien) 30 Tage lang, damit die Build-Seite und der Editor den Verlauf anzeigen und den Kontext beibehalten können. Hochgeladene, aber nie abgesendete Dateien werden nach einer Stunde gelöscht; beim Löschen der App werden sämtliche zugehörigen Ausführungsdaten mitgelöscht. Administratoren können Anfragen und Anhänge ebenso einsehen wie Server-Logs. Eingaben werden zudem vollständig im Server-Log protokolliert; gekürzte Auszüge sowie die Hostnamen abgerufener Websites erscheinen im Log des Build-Dienstes (beide mit fester Größe). Der Agent fasst Ihre Anfrage außerdem in den Versionsnotizen zusammen. Darüber hinaus speichert die Build-Seite Ihre App-Liste, Editor-Links und den Chatverlauf im lokalen Speicher Ihres Browsers, auf den alle Personen mit Zugriff auf dieses Browserprofil zugreifen können. Wenn Sie Ihren eigenen externen Agenten verbinden (z. B. Claude oder Claude Code), gehen Ihre Eingaben direkt an dessen Anbieter; wir erhalten lediglich den Code und die Metadaten, die Ihr Agent übermittelt.',
+    agentOperators:
+      'Administratoren können den integrierten Agenten auch nutzen, um diese Website zu betreiben, etwa um die Ursache eines Fehlers zu finden, die Nutzung zu prüfen oder gegen Missbrauch vorzugehen. Für eine solche Aufgabe kann der Agent lesen, was Administratoren lesen können: Serverprotokolle einschließlich IP-Adressen und User-Agents, Statistiken sowie den Code, die Einträge und die Dateien von Lambdas. Was er liest, wird wie oben beschrieben an Anthropic PBC in den Vereinigten Staaten übermittelt. Gespeicherte Schlüssel und Passwörter kann er bei diesen Aufgaben nicht lesen, und er hat dabei keinen Zugriff auf das Web. Der Server speichert diese Unterhaltungen, einschließlich der ausgeführten Schritte und etwaiger Dateien, 30 Tage lang; nur Administratoren können sie einsehen. Rechtsgrundlage ist unser berechtigtes Interesse daran, den Dienst funktionsfähig und sicher zu halten (Art. 6 Abs. 1 lit. f DSGVO).',
 
     lambdasTitle: 'Verantwortlichkeit für gehostete Lambdas',
     lambdas:
@@ -80,5 +82,5 @@ export const privacy: Messages['privacy'] = {
       'Zudem haben Sie das Recht, sich bei einer Datenschutz-Aufsichtsbehörde an Ihrem Wohnort oder an unserem Sitz zu beschweren. Die für uns zuständige Aufsichtsbehörde ist der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Baden-Württemberg (LfDI Baden-Württemberg).',
   },
   change: 'Wir aktualisieren diese Datenschutzerklärung, sobald sich die Website ändert. Es gilt stets die aktuelle Fassung auf dieser Seite.',
-  updated: 'Zuletzt aktualisiert am 30. September 2026.',
+  updated: 'Zuletzt aktualisiert am 23. Dezember 2026.',
 };

@@ -3,6 +3,7 @@ using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Rest.Infrastructure;
 using GenHTTP.Lambda.Rest.Model;
+using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Census;
 using GenHTTP.Lambda.Services.Operator;
 
@@ -16,7 +17,7 @@ namespace GenHTTP.Lambda.Rest;
 /// dashboards.
 /// </summary>
 [Tag(ApiDocumentation.Administration)]
-public sealed class AdminOverviewResource(IOperatorOverview overview, ICensusService census)
+public sealed class AdminOverviewResource(IOperatorOverview overview, ICensusService census, IAssistantService assistant)
 {
 
     [ResourceMethod("overview")]
@@ -45,7 +46,8 @@ public sealed class AdminOverviewResource(IOperatorOverview overview, ICensusSer
             ),
             read.Disk is { } disk ? new AdminDiskResponse(disk.Size, disk.Free) : null,
             [.. read.Newest.Select(AdminLambda.Of)],
-            read.Failing
+            read.Failing,
+            assistant.Available
         );
     }
 

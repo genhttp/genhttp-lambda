@@ -28,6 +28,8 @@ export const shared: EditorMessages['shared'] = {
   byAgent: 'ajan tarafından',
   writtenByAgent: 'Bir ajan yazdı',
   writtenByBuildAgent: (ranOn) => (ranOn ? `Yerleşik ajan tarafından yazıldı (${ranOn})` : 'Yerleşik ajan tarafından yazıldı'),
+  writtenByAssistant: (ranOn) => (ranOn ? `Operatörün asistanı tarafından yazıldı (${ranOn})` : 'Operatörün asistanı tarafından yazıldı'),
+  byOperator: 'Operatör',
   byGit: 'Git ile',
   pushedWithGit: 'Git ile push edildi',
   more: 'Daha fazla',

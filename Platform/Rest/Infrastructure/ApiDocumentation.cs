@@ -74,6 +74,8 @@ public static class ApiDocumentation
 
     public const string BuildAgent = "Build agent";
 
+    public const string Assistant = "Assistant";
+
     public const string Branding = "Branding";
 
     public const string SharedFiles = "Shared files";
@@ -93,7 +95,7 @@ public static class ApiDocumentation
         ("How it is doing", [Monitoring, Analytics]),
         ("Sharing it", [Domain, Showcase, OpenSource]),
         ("The build agent", [Builds, Changes]),
-        ("Operating the installation", [Administration, Guide, BuildAgent, Branding, SharedFiles, Telemetry, ServerLog])
+        ("Operating the installation", [Administration, Assistant, Guide, BuildAgent, Branding, SharedFiles, Telemetry, ServerLog])
     ];
 
     #endregion

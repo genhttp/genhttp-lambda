@@ -6,7 +6,7 @@ export const privacy: Messages['privacy'] = {
     <>To tłumaczenie ma charakter wyłącznie informacyjny. Wiążąca jest {english('wersja angielska')}.</>
   ),
   intro:
-    'Ta polityka wyjaśnia, jakie dane zbiera ta strona, jak je wykorzystuje, jak długo je przechowuje i kto je otrzymuje. W skrócie: nie ma tu kont użytkowników, reklam ani śledzenia przez podmioty trzecie. Serwer zapisuje żądania w logach, aby utrzymać działanie usługi i zapobiegać nadużyciom, a polecenia wysyłane do wbudowanego agenta budującego przetwarza firma Anthropic.',
+    'Ta polityka wyjaśnia, jakie dane zbiera ta strona, jak je wykorzystuje, jak długo je przechowuje i kto je otrzymuje. W skrócie: nie ma tu kont użytkowników, reklam ani śledzenia przez podmioty trzecie. Serwer zapisuje żądania w logach, aby utrzymać działanie usługi i zapobiegać nadużyciom, a to, o co proszony jest wbudowany agent, oraz to, co czyta, aby odpowiedzieć, przetwarza firma Anthropic.',
   sections: {
     whoTitle: 'Administrator danych',
     who: 'Wskazana poniżej osoba prowadzi tę stronę i jest administratorem danych osobowych w rozumieniu unijnego ogólnego rozporządzenia o ochronie danych (RODO / GDPR). Wszelkie pytania dotyczące prywatności kieruj na ten adres:',
@@ -49,6 +49,8 @@ export const privacy: Messages['privacy'] = {
     ),
     agentKept:
       'Serwer przechowuje każde zlecenie dla agenta budującego (w tym załączone pliki, odpowiedzi, wykonane kroki i wygenerowane pliki) przez 30 dni, aby strona budowania i edytor mogły wyświetlać historię i zachować kontekst. Wgrane pliki, które nie zostaną wysłane, są usuwane po godzinie, a po usunięciu aplikacji usuwane są wszystkie dane przebiegów. Administratorzy mają wgląd w zlecenia i załączniki, podobnie jak w logi serwera. Treść poleceń trafia również w całości do logu serwera, a ich skrócone fragmenty oraz nazwy hostów odwiedzonych stron internetowych pojawiają się w logu usługi budowania (oba mają stały rozmiar). Agent podsumowuje też twoją prośbę w notatkach do wersji. Dodatkowo strona budowania zapisuje w lokalnej pamięci przeglądarki listę twoich aplikacji, linki do edytora oraz historię czatu, dostępną dla każdego, kto korzysta z tego profilu przeglądarki. Jeśli podłączysz własnego zewnętrznego agenta (takiego jak Claude czy Claude Code), twoje polecenia trafiają bezpośrednio do jego dostawcy, a my otrzymujemy wyłącznie kod i metadane przesyłane przez twojego agenta.',
+    agentOperators:
+      'Administratorzy mogą również używać wbudowanego agenta do obsługi tej strony, na przykład aby znaleźć przyczynę błędu, przejrzeć wykorzystanie lub zająć się nadużyciami. Na potrzeby takiego zadania agent może czytać to, co mogą czytać administratorzy: logi serwera wraz z adresami IP i ciągami user-agent, statystyki oraz kod, wpisy i pliki lambd. To, co czyta, jest wysyłane do Anthropic PBC w Stanach Zjednoczonych, jak opisano powyżej. Podczas tych zadań nie może czytać przechowywanych kluczy i haseł ani korzystać z internetu. Serwer przechowuje te rozmowy, w tym wykonane kroki i wszelkie pliki, przez 30 dni, a zobaczyć je mogą tylko administratorzy. Podstawą prawną jest nasz prawnie uzasadniony interes w utrzymaniu działania i bezpieczeństwa usługi (art. 6 ust. 1 lit. f RODO).',
 
     lambdasTitle: 'Odpowiedzialność za hostowane lambdy',
     lambdas:
@@ -80,5 +82,5 @@ export const privacy: Messages['privacy'] = {
       'Masz również prawo wnieść skargę do organu nadzorczego ds. ochrony danych właściwego dla miejsca twojego zamieszkania lub naszej siedziby. Naszym organem nadzorczym jest Pełnomocnik Krajowy ds. Ochrony Danych i Wolności Informacji Badenii-Wirtembergii (LfDI Baden-Württemberg).',
   },
   change: 'Aktualizujemy niniejszą politykę za każdym razem, gdy zmienia się serwis. Zawsze obowiązuje bieżąca wersja opublikowana na tej stronie.',
-  updated: 'Ostatnia aktualizacja: 30 września 2026 r.',
+  updated: 'Ostatnia aktualizacja: 23 grudnia 2026 r.',
 };

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { ApiError, api, isDemo, type AdminLambdaDetail, type LambdaFile, type TypicalDay } from '@genhttp-lambda/kit/api';
 import { Chart } from '@genhttp-lambda/kit/components/Chart';
-import { IconChevronLeft, IconExternal, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
+import { IconChevronLeft, IconExternal, IconSpark, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { LambdaLink } from '@genhttp-lambda/kit/components/LambdaLink';
 import { useToast } from '@genhttp-lambda/kit/components/Toast';
 import { Entrances } from '@genhttp-lambda/kit/ui/Entrances';
@@ -12,6 +12,7 @@ import { clock, ending, millis, origin, percent, span } from '@genhttp-lambda/ki
 import { CHART_COLORS } from '@genhttp-lambda/kit/ui/palette';
 import { BlockAction } from './BlockControl';
 import { AgentAllowanceAction, CapabilitiesCard, DataAllowanceAction } from './LambdaCapabilities';
+import { askAboutLambda } from './assistant/asking';
 import type { Access } from './context';
 import { Action, Actions, Card, Fact, Facts, Notice, Reading, Tile, Tiles, actionButton, bytes, count, plural, share } from './parts';
 import { DayChart, counted, describe, total, zone } from './day';
@@ -31,7 +32,7 @@ import { FEATURES } from './uses';
  * domain, its capabilities and the room of its data, a block, and removing it.
  */
 export function LambdaDetail({ access, publicKey }: { access: Access; publicKey: string }) {
-  const { token, deny, dark, changed } = access;
+  const { token, deny, dark, changed, overview } = access;
 
   const toast = useToast();
   const navigate = useNavigate();
@@ -237,6 +238,11 @@ export function LambdaDetail({ access, publicKey }: { access: Access; publicKey:
             <a href={detail.source.path} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent-600 hover:underline dark:text-accent-400">
               Published source <IconExternal className="h-3 w-3" />
             </a>
+          )}
+          {overview?.assistant && (
+            <Link to={askAboutLambda(lambda.publicKey)} className="inline-flex items-center gap-1 text-accent-600 hover:underline dark:text-accent-400">
+              <IconSpark className="h-3.5 w-3.5" /> Ask the assistant
+            </Link>
           )}
           <a href="#manage" className="text-accent-600 hover:underline dark:text-accent-400 lg:hidden">Manage</a>
         </nav>

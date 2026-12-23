@@ -9,7 +9,7 @@ export const privacy: Messages['privacy'] = {
     </>
   ),
   intro:
-    'Esta política explica qué datos recopila este sitio, cómo se utilizan, cuánto tiempo se conservan y quién los recibe. En resumen: no hay cuentas de usuario, ni publicidad, ni seguimiento de terceros. El servidor registra las peticiones para mantener el servicio en funcionamiento y prevenir abusos, y las instrucciones enviadas al agente de creación integrado son procesadas por Anthropic.',
+    'Esta política explica qué datos recopila este sitio, cómo se utilizan, cuánto tiempo se conservan y quién los recibe. En resumen: no hay cuentas de usuario, ni publicidad, ni seguimiento de terceros. El servidor registra las peticiones para mantener el servicio en funcionamiento y prevenir abusos, y Anthropic procesa lo que se le pide al agente integrado y lo que este lee para responder.',
   sections: {
     whoTitle: 'Responsable del tratamiento',
     who: 'La persona que figura a continuación gestiona este sitio y es la responsable del tratamiento de los datos personales conforme al Reglamento General de Protección de Datos de la UE (GDPR). Si tienes alguna pregunta sobre privacidad, escribe a esta dirección:',
@@ -52,6 +52,8 @@ export const privacy: Messages['privacy'] = {
     ),
     agentKept:
       'El servidor almacena cada petición al agente de creación (incluidos los archivos adjuntos, las respuestas, los pasos realizados y los archivos generados) durante 30 días para que la página de creación y el editor puedan mostrar el historial y mantener el contexto. Los archivos subidos que no llegan a enviarse se eliminan tras una hora, y todos los datos de ejecución se borran si se elimina la app. Los administradores pueden inspeccionar las peticiones y los archivos adjuntos igual que los logs del servidor. Las instrucciones también se registran completas en el log del servidor, y extractos truncados junto con los nombres de host de los sitios web visitados aparecen en el log del servicio de creación (ambos de tamaño fijo). El agente también resume tu petición en las notas de la versión. Además, la página de creación guarda tu lista de apps, los enlaces de edición y el historial del chat en el almacenamiento local de tu navegador, accesible para cualquiera que use ese perfil del navegador. Si conectas tu propio agente externo (como Claude o Claude Code), tus instrucciones van directamente a ese proveedor y nosotros solo recibimos el código y los metadatos que envía tu agente.',
+    agentOperators:
+      'Los administradores también pueden usar el agente integrado para operar este sitio, por ejemplo para encontrar la causa de un error, revisar el uso o gestionar abusos. Para una tarea así, el agente puede leer lo que pueden leer los administradores: los registros del servidor, incluidas las direcciones IP y los agentes de usuario, las estadísticas y el código, los registros y los archivos de las lambdas. Lo que lee se envía a Anthropic PBC en Estados Unidos, como se ha descrito más arriba. Durante estas tareas no puede leer las claves y contraseñas almacenadas ni acceder a la web. El servidor almacena estas conversaciones, incluidos los pasos realizados y los archivos que haya, durante 30 días, y solo los administradores pueden verlas. La base jurídica es nuestro interés legítimo en mantener el servicio en funcionamiento y seguro (art. 6.1.f del RGPD).',
 
     lambdasTitle: 'Responsabilidad sobre las lambdas alojadas',
     lambdas:
@@ -82,5 +84,5 @@ export const privacy: Messages['privacy'] = {
       'También tienes derecho a presentar una reclamación ante una autoridad de control de protección de datos donde residas o donde operemos. Nuestra autoridad de control es el Comisionado Estatal para la Protección de Datos y la Libertad de Información de Baden-Wurtemberg (LfDI Baden-Württemberg).',
   },
   change: 'Actualizamos esta política cada vez que el sitio cambia. Siempre se aplica la versión vigente en esta página.',
-  updated: 'Última actualización: 30 de septiembre de 2026.',
+  updated: 'Última actualización: 23 de diciembre de 2026.',
 };

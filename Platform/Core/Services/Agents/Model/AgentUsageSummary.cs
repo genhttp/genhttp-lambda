@@ -15,5 +15,7 @@ public sealed record AgentUsageSummary(
     [Summary("The runs and their time by each value of each option they ran on")]
     IReadOnlyList<OptionUsage> Options,
     [Summary("Aggregate usage of the built-in agent capability by deployed lambdas, where supported")]
-    AgentTaskUsageSummary? Tasks = null
+    AgentTaskUsageSummary? Tasks = null,
+    [Summary("The operator's own runs, in none of the figures above; absent where there were none")]
+    OperatorRunUsage? Operator = null
 );

@@ -6,7 +6,7 @@ export const privacy: Messages['privacy'] = {
     <>Deze vertaling is alleen ter informatie. Juridisch geldt de {english('Engelse versie')}.</>
   ),
   intro:
-    'Dit privacybeleid legt uit welke gegevens deze site verzamelt, hoe ze worden gebruikt, hoe lang ze worden bewaard en wie ze ontvangt. Kort gezegd: er zijn geen gebruikersaccounts, geen advertenties en geen tracking door derden. De server logt verzoeken om de dienst draaiende te houden en misbruik te voorkomen, en opdrachten aan de ingebouwde bouwagent worden verwerkt door Anthropic.',
+    'Dit privacybeleid legt uit welke gegevens deze site verzamelt, hoe ze worden gebruikt, hoe lang ze worden bewaard en wie ze ontvangt. Kort gezegd: er zijn geen gebruikersaccounts, geen advertenties en geen tracking door derden. De server logt verzoeken om de dienst draaiende te houden en misbruik te voorkomen, en Anthropic verwerkt wat aan de ingebouwde agent wordt gevraagd en wat hij leest om te antwoorden.',
   sections: {
     whoTitle: 'Verwerkingsverantwoordelijke',
     who: 'De onderstaande persoon beheert deze site en is verwerkingsverantwoordelijke voor de verwerking van persoonsgegevens onder de Algemene verordening gegevensbescherming (AVG/GDPR). Neem voor vragen over privacy contact op via dit adres:',
@@ -49,6 +49,8 @@ export const privacy: Messages['privacy'] = {
     ),
     agentKept:
       'De server bewaart elk verzoek aan de bouwagent (inclusief bijgevoegde bestanden, antwoorden, gezette stappen en gegenereerde bestanden) 30 dagen lang, zodat de bouwpagina en de editor de geschiedenis kunnen tonen en context kunnen behouden. Geüploade bestanden die nooit worden verstuurd, worden na één uur verwijderd, en alle uitvoeringsgegevens verdwijnen als de app wordt verwijderd. Beheerders kunnen verzoeken en bijlagen inzien, net als serverlogs. Opdrachten worden ook volledig vastgelegd in het serverlog, en ingekorte fragmenten plus bezochte hostnamen van websites verschijnen in het log van de bouwdienst (beide met een vaste grootte). De agent vat je verzoek ook samen in de versienotities. Daarnaast slaat de bouwpagina je lijst met apps, editorlinks en chatgeschiedenis op in de lokale opslag van je browser, die toegankelijk is voor iedereen die dat browserprofiel gebruikt. Als je je eigen externe agent aansluit (zoals Claude of Claude Code), gaan je opdrachten rechtstreeks naar die aanbieder en ontvangen wij alleen de code en metadata die je agent stuurt.',
+    agentOperators:
+      'Beheerders kunnen de ingebouwde agent ook gebruiken om deze site te beheren, bijvoorbeeld om de oorzaak van een fout te vinden, het gebruik te bekijken of misbruik af te handelen. Voor zo’n taak kan de agent lezen wat beheerders kunnen lezen: serverlogs inclusief IP-adressen en user agents, statistieken, en de code, items en bestanden van lambda’s. Wat hij leest, wordt naar Anthropic PBC in de Verenigde Staten gestuurd, zoals hierboven beschreven. Tijdens deze taken kan hij geen opgeslagen sleutels en wachtwoorden lezen en niet op het web. De server bewaart deze gesprekken, inclusief de uitgevoerde stappen en eventuele bestanden, 30 dagen lang, en alleen beheerders kunnen ze zien. De rechtsgrond is ons gerechtvaardigd belang om de dienst werkend en veilig te houden (art. 6 lid 1 onder f AVG).',
 
     lambdasTitle: 'Verantwoordelijkheid voor gehoste lambda’s',
     lambdas:
@@ -80,5 +82,5 @@ export const privacy: Messages['privacy'] = {
       'Je hebt ook het recht om een klacht in te dienen bij een toezichthoudende autoriteit voor gegevensbescherming waar je woont of waar wij actief zijn. Onze toezichthouder is de toezichthouder voor gegevensbescherming en informatievrijheid van de deelstaat Baden-Württemberg (LfDI Baden-Württemberg).',
   },
   change: 'We werken dit beleid bij zodra de site verandert. De huidige versie op deze pagina is altijd van toepassing.',
-  updated: 'Laatst bijgewerkt op 30 september 2026.',
+  updated: 'Laatst bijgewerkt op 23 december 2026.',
 };

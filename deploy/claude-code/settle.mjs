@@ -7,7 +7,8 @@
  * code, change question/setting/feature/merge) can be tested directly.
  */
 
-import { clip, LONGEST_ANSWER, unbounded, v2 } from './config.mjs';
+import { clip, LONGEST_ANSWER, operates, unbounded, v2 } from './config.mjs';
+import { settleOperate } from './operate.mjs';
 import { asked, declined } from './prompts.mjs';
 
 /**
@@ -62,6 +63,11 @@ export function settleRun(job, outcome) {
   // answer about how an app's visitors log in is no failed sign-in
   const unauthorised = refusedWith !== null || ((!concluded || Boolean(failure))
     && /authenticat|oauth|401|revoked|invalid api key|credit balance/i.test(`${failure} ${stderr}`));
+
+  if (operates(job)) {
+    settleOperate(job, { closing, stderr, failure, concluded, ending, expired, unauthorised });
+    return;
+  }
 
   // said in the closing note, which only a run that concluded has
   const refusal = declined(closing);

@@ -19,7 +19,7 @@ namespace GenHTTP.Lambda.Services.Features;
 /// <param name="Current">Whether its preview is online and serves what the feature holds now, rather than an earlier save</param>
 /// <param name="Previewed">When its preview was last put online, while it is</param>
 /// <param name="Revision">How many times its files were saved, counting the ones it began with</param>
-/// <param name="Writer">Who wrote what it holds - its last save - where the platform knows it: build-agent</param>
+/// <param name="Writer">Who wrote what it holds - its last save - where the platform knows it: build-agent, or the assistant of the operator</param>
 /// <param name="Model">The value of the agent's option <c>model</c> it ran on, where it had one</param>
 /// <param name="Effort">The value of its option <c>effort</c></param>
 /// <param name="Options">The value of every option the agent ran on, by option</param>

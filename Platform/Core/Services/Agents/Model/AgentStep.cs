@@ -19,11 +19,11 @@ namespace GenHTTP.Lambda.Services.Agents;
 public sealed record AgentStep(
     [Summary("Seconds into the run")]
     int At,
-    [Summary("What it did: `say`, `guide`, `demos`, `read`, `logs`, `create`, `write`, `check`, `deploy`, `upload`, `delete`, `list`, `feature` (started one), `update` (changed a feature's notes or base), `merge`, `discard` (deleted a feature), `data` (switched a kind of data on), `records` (read the database), `secrets` (listed the secrets), `capability` (asked the operator for a capability, named in `data`), `analytics` (read who visits, or switched counting on), `source` (published the source code, or read whether it is), `showcase` (listed the app in the showcase, or took it out), `attachment` (read a file the person attached), `file` (handed the person a file), `web` (read a page of a site), `search` (searched the web) or `other`")]
+    [Summary("What it did: `say`, `guide`, `demos`, `read`, `logs`, `create`, `write`, `check`, `deploy`, `upload`, `delete`, `list`, `feature` (started one), `update` (changed a feature's notes or base), `merge`, `discard` (deleted a feature), `data` (switched a kind of data on), `records` (read the database), `secrets` (listed the secrets), `capability` (asked the operator for a capability, named in `data`), `analytics` (read who visits, or switched counting on), `source` (published the source code, or read whether it is), `showcase` (listed the app in the showcase, or took it out), `attachment` (read a file the person attached), `file` (handed the person a file), `web` (read a page of a site), `search` (searched the web), `operator` (used a tool of the operator's, named in `tool` - in a run of the operator's alone) or `other`")]
     string Kind,
     [Summary("What the agent said, for a step of kind `say`")]
     string? Text = null,
-    [Summary("The tool, for a step of kind `other`, as the agent names it")]
+    [Summary("The tool, for a step of kind `other` or `operator`, as the agent names it")]
     string? Tool = null,
     [Summary("The files written or read - or, for `attachment` and `file`, the file by its name")]
     IReadOnlyList<string>? Files = null,
@@ -49,10 +49,12 @@ public sealed record AgentStep(
     string? Feature = null,
     [Summary("Whether the step was about a feature rather than the lambda itself")]
     bool? Preview = null,
-    [Summary("The capability a step of kind `data` switched on or one of kind `capability` asked for, by its id: `database`, `secrets`, `workspace`, `connectivity` or one of the installation's own")]
+    [Summary("The capability a step of kind `data` switched on or one of kind `capability` asked for, by its id: `database`, `secrets`, `workspace`, `connectivity` or one of the installation's own - for one of kind `operator`, what it was about besides a lambda: `#12` for a problem, a tier, a file's name")]
     string? Data = null,
     [Summary("The site a step of kind `web` read a page of, by its host name without `www.` - never the rest of the address")]
-    string? Site = null
+    string? Site = null,
+    [Summary("In a run of the operator's: the public key of the lambda the step was about, as the platform resolved it from what the call named")]
+    string? Lambda = null
 )
 {
 

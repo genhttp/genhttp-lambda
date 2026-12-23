@@ -250,10 +250,12 @@ internal static class PlatformServices
         services.AddSingleton<AgentRunRecords>();
         services.AddSingleton<AgentAttachments>();
         services.AddSingleton<AgentContext>();
+        services.AddSingleton<AgentHandOver>();
         services.AddSingleton<AgentFollower>();
         services.AddSingleton<AgentOutcome>();
         services.AddSingleton<IAgentJournal, AgentJournal>();
         services.AddSingleton<IAgentService, AgentService>();
+        services.AddSingleton<IAssistantService, AssistantService>();
 
         return services;
     }

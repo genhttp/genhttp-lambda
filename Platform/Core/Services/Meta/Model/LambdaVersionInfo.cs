@@ -6,7 +6,7 @@ namespace GenHTTP.Lambda.Services.Meta.Model;
 /// <param name="Specification">What the user wanted and why, where whoever saved it said</param>
 /// <param name="Change">What it changed, in a line</param>
 /// <param name="Origin">Where it came from: template, api or agent</param>
-/// <param name="Writer">Who wrote it, where the platform knows it: build-agent</param>
+/// <param name="Writer">Who wrote it, where the platform knows it: build-agent, or the assistant of the operator</param>
 /// <param name="Model">The value of the agent's option <c>model</c> it ran on, where it had one</param>
 /// <param name="Effort">The value of its option <c>effort</c></param>
 /// <param name="Options">The value of every option the agent ran on, by option</param>

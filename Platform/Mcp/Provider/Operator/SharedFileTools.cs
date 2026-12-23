@@ -20,7 +20,7 @@ namespace GenHTTP.Lambda.Mcp;
 /// manages them: what the panel's Shared files section does, through the same
 /// service and the same refusals.
 /// </summary>
-public sealed class SharedFileTools(ISharedFileService files, ISharedFiles library, LambdaOptions options, ILogger<SharedFileTools> logger)
+internal sealed class SharedFileTools(OperatorToolRunner runner, ISharedFileService files, ISharedFiles library, LambdaOptions options, ILogger<SharedFileTools> logger)
 {
 
     [Tool("list_shared_files", Title = "List the shared files", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -29,7 +29,7 @@ public sealed class SharedFileTools(ISharedFileService files, ISharedFiles libra
     {
         var home = Home(request);
 
-        return Refusing.Async(async () =>
+        return runner.RunAsync(request, OperatorSteps.Of("list_shared_files"), async () =>
         {
             var listed = await files.ListAsync();
 
@@ -52,8 +52,9 @@ public sealed class SharedFileTools(ISharedFileService files, ISharedFiles libra
 
     [Tool("read_shared_file", Title = "Read a shared file", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("What a shared text, style sheet or SVG says, up to 32 KB. Anything else is fetched by its address.")]
-    public ValueTask<object> ReadSharedFile([Summary("What the file is called, from list_shared_files."), MaxLength(SharedFileChecks.MaxName)] string name)
-        => Refusing.Async(async () =>
+    public ValueTask<object> ReadSharedFile(IRequest request,
+                                            [Summary("What the file is called, from list_shared_files."), MaxLength(SharedFileChecks.MaxName)] string name)
+        => runner.RunAsync(request, OperatorSteps.Of("read_shared_file", about: name), async () =>
         {
             var text = await library.ReadTextAsync(name);
 
@@ -71,7 +72,7 @@ public sealed class SharedFileTools(ISharedFileService files, ISharedFiles libra
     {
         var home = Home(request);
 
-        return Refusing.Async(async () =>
+        return runner.RunAsync(request, OperatorSteps.Of("write_shared_file", about: name), async () =>
         {
             var (file, replaced) = await files.WriteAsync(name, Content(text, base64));
 
@@ -83,8 +84,9 @@ public sealed class SharedFileTools(ISharedFileService files, ISharedFiles libra
 
     [Tool("delete_shared_file", Title = "Delete a shared file", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Deletes a shared file for good: an app that links to it goes without. Refused while the branding or the guide uses it. Ask the operator first.")]
-    public ValueTask<object> DeleteSharedFile([Summary("What the file is called, from list_shared_files."), MaxLength(SharedFileChecks.MaxName)] string name)
-        => Refusing.Async(async () =>
+    public ValueTask<object> DeleteSharedFile(IRequest request,
+                                              [Summary("What the file is called, from list_shared_files."), MaxLength(SharedFileChecks.MaxName)] string name)
+        => runner.RunAsync(request, OperatorSteps.Of("delete_shared_file", about: name), async () =>
         {
             var deleted = await files.DeleteAsync(name);
 
