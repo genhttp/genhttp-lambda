@@ -573,7 +573,10 @@ public sealed class FeatureTests
 
         await PutFilesAsync(fixture, lambda.PrivateKey, feature.Key, Says("later").Files!);
 
-        using var merged = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{lambda.PrivateKey}/features/{feature.Key}/merge", new MergeFeatureRequest());
+        // all that a body could say is optional, and so is the body (#213)
+        using var merged = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{lambda.PrivateKey}/features/{feature.Key}/merge");
+
+        Assert.AreEqual(HttpStatusCode.Created, merged.StatusCode, await merged.Content.ReadAsStringAsync());
 
         var result = await merged.GetContentAsync<FeatureMergeResponse>();
 
@@ -582,6 +585,11 @@ public sealed class FeatureTests
         Assert.AreEqual("Merges the feature 'Later'", result.Version.Change, "and says where it came from when nobody said more");
 
         Assert.AreEqual("live", await ServedAsync(fixture, $"http://{lambda.PublicKey}.localhost/"));
+
+        using var started = await fixture.SendAsync(HttpMethod.Post, $"/api/v1/lambdas/{lambda.PrivateKey}/deployment/start");
+
+        Assert.AreEqual(HttpStatusCode.OK, started.StatusCode, await started.Content.ReadAsStringAsync());
+        Assert.AreEqual("later", await ServedAsync(fixture, $"http://{lambda.PublicKey}.localhost/"), "the newest version, where none is named");
     }
 
     private static async Task OnlyAFeatureBasedOnTheNewestVersionIsMergedAsync(LambdaFixture fixture)

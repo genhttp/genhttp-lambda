@@ -117,7 +117,8 @@ public interface ILambdaWorkspace
 
     /// <summary>
     /// A single page application over the workspace: index.html is the
-    /// shell, and a path that matches no file is answered with it.
+    /// shell, and a path that matches no file is answered with it - but for one
+    /// that names a file, which is missing.
     /// </summary>
     /// <remarks>
     /// The same as <see cref="ILambdaResources.App()"/>, over the other files.

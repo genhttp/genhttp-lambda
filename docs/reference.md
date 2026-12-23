@@ -3438,7 +3438,11 @@ return Layout.Create()
 ```
 
 `Resources.App()` is a single page application over them: `index.html` is the
-shell and a path matching no file is answered with it. `Resources.Website()`
+shell and a path matching no file is answered with it, for GET and HEAD. A
+path whose last segment has a file extension asks for a file, and one below
+`/.well-known/` for a resource of the host: missing, both are a 404 rather than
+the page, unless the lambda says `.ServerSideRouting(ignoreFiles: false)` - for
+routes such as `/users/john.doe`. `Resources.Website()`
 serves pages that link to one another - a file as itself, a folder by its
 `index.html`, nothing else - and `Resources.Files()` plain files. Each takes a
 folder below `resources/`, as in `Resources.App("web")`, and a deploy that

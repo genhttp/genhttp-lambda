@@ -97,6 +97,12 @@ public interface ILambdaResources
     /// directory: index.html is the shell, and a path that matches no file is
     /// answered with it.
     /// </summary>
+    /// <remarks>
+    /// A path that names a file (<c>/logo.png</c>) or is below
+    /// <c>/.well-known/</c> is not found where there is none, rather than
+    /// answered with the page. An app whose routes may end so
+    /// (<c>/users/john.doe</c>) adds <c>ServerSideRouting(ignoreFiles: false)</c>.
+    /// </remarks>
     SinglePageBuilder App();
 
     /// <summary>

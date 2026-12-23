@@ -328,6 +328,7 @@ public sealed class GuardTests
         ("return StaticWebsite.From(Resources.Tree(\"web\"));", "a static website of what the lambda ships"),
         ("return Resources.Website(\"web\");", "a static website of what the lambda ships, served from its directory"),
         ("return Resources.App(\"web\").Add(CorsPolicy.Permissive());", "a single page application of what the lambda ships, served from its directory"),
+        ("return Resources.App(\"web\").ServerSideRouting(false);", "a single page application whose routes may look like files"),
         ("return Layout.Create().Add(\"media\", Resources.Files(\"media\")).Add(Resources.Website());", "files and a website of what the lambda ships"),
         ("return Inline.Create().Query((Item filter) => new[] { filter });\n\nrecord Item(string Name);", "a route answering QUERY"),
         ("""
