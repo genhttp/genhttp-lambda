@@ -5,7 +5,7 @@ import type { Attachments } from '../components/useAttachments';
 /** Measured before it is drawn in a browser; a page rendered on the server has nothing to measure. */
 const useMeasure = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-/** The longest message the agent is asked with, in characters. */
+/** The longest message the agent is asked with, in characters, where the page does not say otherwise. */
 const LONGEST = 2000;
 
 /**
@@ -32,6 +32,7 @@ export function usePromptComposer({
   sendsWith = 'enter',
   disabled = false,
   tallest,
+  longest = LONGEST,
   field,
 }: {
   value: string;
@@ -43,6 +44,8 @@ export function usePromptComposer({
   disabled?: boolean;
   /** How tall the box grows, in pixels, before what is in it scrolls. */
   tallest: number;
+  /** The longest message it takes, in characters. */
+  longest?: number;
   /** The page's own handle on the box, to put the cursor in it; one of its own otherwise. */
   field?: RefObject<HTMLTextAreaElement>;
 }) {
@@ -74,7 +77,7 @@ export function usePromptComposer({
 
   const textarea = {
     ref: box,
-    maxLength: LONGEST,
+    maxLength: longest,
     onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => {
       if (policy && event.clipboardData.files.length > 0 && !event.clipboardData.types.includes('text/plain')) {
         event.preventDefault();

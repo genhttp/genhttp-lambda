@@ -63,7 +63,9 @@ on next.
   above;
 - how its runs went in the last 30 days (`runs`): how many, how many of them
   built a new app, how long they worked together, and the same by each value
-  of each option - never what anybody asked, attached or got back;
+  of each option - never what anybody asked, attached or got back. What the
+  operator had the panel's assistant do is not among them, nor counted as
+  written by the build agent;
 - aggregate usage of the built-in `agent` capability by deployed apps over the
   last 30 days (`agentTasks`, where supported): total spent queries,
   completed, failed, aggregate execution seconds, and distinct active lambdas -

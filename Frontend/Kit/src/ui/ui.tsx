@@ -246,7 +246,7 @@ export function AgentMark({ origin, git = false, written, detail = false }: {
   // integration gives them - opus · high - the same in every language; a
   // version saved before the options were the integration's has a model and
   // an effort, which are two of them
-  if (written?.writer === 'build-agent') {
+  if (written?.writer === 'build-agent' || written?.writer === 'assistant') {
     const values = written.options ?? { model: written.model ?? '', effort: written.effort ?? '' };
     const place = (name: string) => (order?.includes(name) ? order.indexOf(name) : Number.MAX_SAFE_INTEGER);
     const ranOn = Object.keys(values)
@@ -254,6 +254,18 @@ export function AgentMark({ origin, git = false, written, detail = false }: {
       .map((name) => values[name])
       .filter(Boolean)
       .join(' · ');
+
+    // the operator's own assistant is somebody else than the agent its owner
+    // asked: that is said, not only shown to whoever points at the mark
+    if (written.writer === 'assistant') {
+      return (
+        <span title={words.writtenByAssistant(ranOn)} className="inline-flex items-center gap-1 text-logo-700 dark:text-logo-400">
+          <IconSpark className="h-3.5 w-3.5" />
+          <span className="whitespace-nowrap text-[11px]">{detail && ranOn ? `${words.byOperator} · ${ranOn}` : words.byOperator}</span>
+        </span>
+      );
+    }
+
     const title = words.writtenByBuildAgent(ranOn);
 
     return (

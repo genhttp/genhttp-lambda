@@ -74,13 +74,20 @@ function pickable(policy: AttachmentPolicy): string {
   return [...policy.types, ...extensions].join(',');
 }
 
+/** Where the files of a message are kept, for a page whose files are not everybody's to read. */
+export interface AttachmentStore {
+  upload: (file: File, type: string) => Promise<RunFile>;
+  /** Opens or saves one that was kept. */
+  open: (file: RunFile) => void;
+}
+
 /**
  * The files the next message goes with: uploaded as they are picked, so the
  * message names them by id - checked here first against what the agent
  * takes, so nobody waits for an upload that is refused. A file picked and
  * not sent is removed by the platform after an hour.
  */
-export function useAttachments(policy: AttachmentPolicy | null | undefined, words: AttachWords) {
+export function useAttachments(policy: AttachmentPolicy | null | undefined, words: AttachWords, store?: AttachmentStore) {
   const [files, setFiles] = useState<RunFile[]>([]);
   const [uploading, setUploading] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
@@ -120,7 +127,7 @@ export function useAttachments(policy: AttachmentPolicy | null | undefined, word
       inFlight.current++;
 
       try {
-        const kept = await api.attachments.upload(file, kind);
+        const kept = await (store ?? api.attachments).upload(file, kind);
 
         setFiles((was) => [...was, kept]);
       } catch (error) {
@@ -143,6 +150,8 @@ export function useAttachments(policy: AttachmentPolicy | null | undefined, word
       setFiles([]);
       setProblem(null);
     },
+    /** Opens one, where a link to it would be refused. */
+    open: store?.open,
     /** What a message names them by. */
     ids: files.map((file) => file.id),
     /** What the file picker offers. */

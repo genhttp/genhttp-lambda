@@ -68,6 +68,8 @@ ENV CLAUDE_CONFIG_DIR=/home/builder/.claude \
 # module to being named). Owned by root: the runner reads them and never
 # writes them, and a build, which runs as the same user, cannot change them.
 COPY builder.mjs config.mjs prompts.mjs stream.mjs settle.mjs docker.mjs server.mjs \
+# the runs for the operator of an installation (POST /operate)
+     operate.mjs \
 # isolated app task execution for deployed lambdas (POST /task)
      tasks.mjs task-entry.mjs task-mcp.mjs \
 # what the builds run on: Anthropic's API or another, its credential, its

@@ -64,9 +64,9 @@ public interface IAgentService
 
     /// <summary>
     /// Who a call carrying the given credential is: a run of the agent, on
-    /// its options - or nobody known.
+    /// its options - or nobody known, or one of the operator's that is over.
     /// </summary>
-    ValueTask<VersionAuthor?> AuthorOfAsync(string? credential, CancellationToken cancellation = default);
+    ValueTask<AgentCaller> CallerOfAsync(string? credential, CancellationToken cancellation = default);
 
     #endregion
 
@@ -95,12 +95,14 @@ public interface IAgentService
 
     /// <summary>
     /// How many runs ran on each value of each option, and for how long, over
-    /// the given days - never what they were about.
+    /// the given days - never what they were about. The operator's own are
+    /// counted apart from everybody's.
     /// </summary>
     ValueTask<AgentUsageSummary> UsageAsync(int days, CancellationToken cancellation = default);
 
     /// <summary>
-    /// The newest runs of the installation, for the operator.
+    /// The newest builds and changes people asked for, for the operator - whose
+    /// own runs are conversations of the assistant (<see cref="IAssistantService"/>).
     /// </summary>
     ValueTask<IReadOnlyList<RunListing>> NewestAsync(int take, CancellationToken cancellation = default);
 
@@ -116,7 +118,13 @@ public interface IAgentService
     /// <summary>
     /// A file that travelled with a run, and what it holds - or nothing.
     /// </summary>
-    ValueTask<(RunFile File, byte[] Content)?> ReadFileAsync(string? id, CancellationToken cancellation = default);
+    /// <param name="id">The id of the file, which holding is what reading it takes</param>
+    /// <param name="author">
+    /// The run that asks, where one does: what travelled with a run of the
+    /// operator's is there for those runs alone - a report over every lambda is
+    /// nothing an address may answer with - and for anybody else is not there
+    /// </param>
+    ValueTask<(RunFile File, byte[] Content)?> ReadFileAsync(string? id, VersionAuthor? author = null, CancellationToken cancellation = default);
 
     /// <summary>
     /// A file that travelled with a run of a lambda, and what it holds - or

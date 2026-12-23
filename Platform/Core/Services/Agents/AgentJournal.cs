@@ -44,7 +44,10 @@ public sealed class AgentJournal(AgentRunRecords records, IFileProvider files, I
 
         try
         {
-            if (effect.Kind == AgentEffectKind.Created)
+            // a run of the operator's works on many lambdas, so none of them is its own
+            var operates = author.Writer == VersionWriter.Assistant;
+
+            if (effect.Kind == AgentEffectKind.Created && !operates)
             {
                 // a build learns its lambda from what it created, and the files
                 // it was asked with belong to that lambda from now on
@@ -58,6 +61,11 @@ public sealed class AgentJournal(AgentRunRecords records, IFileProvider files, I
             // told by what it did: whatever door an agent takes, the pages show it
             if (!Stepping.Value && StepOf(effect) is { } step)
             {
+                if (operates)
+                {
+                    step = step with { Lambda = (await records.KeysOfAsync(effect.LambdaId, cancellation))?.PublicKey };
+                }
+
                 await records.AppendAsync(run, effect.LambdaId, AgentRunEventKind.Step, step, cancellation: cancellation);
             }
         }
@@ -93,7 +101,7 @@ public sealed class AgentJournal(AgentRunRecords records, IFileProvider files, I
                 }, cancellation);
             }
 
-            return await records.AppendAsync(run, current?.LambdaId, AgentRunEventKind.Step, step, cancellation: cancellation);
+            return await records.AppendAsync(run, current?.LambdaId, AgentRunEventKind.Step, Tidy(author, step), cancellation: cancellation);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -113,13 +121,22 @@ public sealed class AgentJournal(AgentRunRecords records, IFileProvider files, I
         {
             var lambda = (await records.GetAsync(run, cancellation))?.LambdaId;
 
-            await records.CompleteAsync(run, lambda, number, null, step, cancellation);
+            await records.CompleteAsync(run, lambda, number, null, Tidy(author, step), cancellation);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "Failed to complete a step of run {Run}", run);
         }
     }
+
+    /// <summary>
+    /// A step as it is kept: in a run of the operator's, without a key the
+    /// call named or was refused with.
+    /// </summary>
+    private static AgentStep Tidy(VersionAuthor author, AgentStep step)
+        => author.Writer != VersionWriter.Assistant
+            ? step
+            : step with { Path = KeyMask.Apply(step.Path), Problem = KeyMask.Apply(step.Problem), Data = KeyMask.Apply(step.Data), Lambda = KeyMask.Apply(step.Lambda) };
 
     /// <summary>
     /// What an effect of a call through another door is as a step - the same

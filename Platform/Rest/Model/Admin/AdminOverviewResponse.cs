@@ -20,5 +20,7 @@ public sealed record AdminOverviewResponse(
     [Summary("The newest lambdas, the newest first")]
     IReadOnlyList<AdminLambda> Newest,
     [Summary("The lambdas that answered with a server error in the last hour, the most first, with what they did in that hour")]
-    IReadOnlyList<LambdaActivity> Failing
+    IReadOnlyList<LambdaActivity> Failing,
+    [Summary("Whether the panel has an assistant: the agent of the installation takes runs for the operator")]
+    bool Assistant = false
 );

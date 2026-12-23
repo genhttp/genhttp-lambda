@@ -17,10 +17,12 @@ import {
   LONGEST_BODY,
   LONGEST_QUEUE,
   clip,
+  operates,
   timeoutOf,
   unbounded
 } from './config.mjs';
 import { Lane } from './lanes.mjs';
+import { LONGEST_OPERATOR_PROMPT, OPERATOR_RUNS, operatorContinuesOf, operatorHistoryOf } from './operate.mjs';
 import { createStreamState } from './stream.mjs';
 import { settleRun } from './settle.mjs';
 import { killContainer, runContainer } from './docker.mjs';
@@ -86,6 +88,12 @@ export function continuesOf(continues) {
     done: typeof continues.done === 'string' ? clip(continues.done, 1000) : undefined
   };
 }
+
+/** What a job may take: 0 is no limit at all; left out, what this runner gives a job. */
+const limitsOf = body => ({
+  timeout: Number.isInteger(body.timeout) && body.timeout >= 0 ? Math.min(body.timeout, 7 * 24 * 3600) : undefined,
+  maxTurns: Number.isInteger(body.maxTurns) && body.maxTurns >= 0 ? Math.min(body.maxTurns, 100000) : undefined
+});
 
 /**
  * The body of a request, as JSON, or nothing if it was too large, not JSON,
@@ -188,9 +196,10 @@ export function createRunner(config, options = {}) {
   const lambdaTag = (host, lambda) => `${host.name}/${lambda}`;
 
   /*
-   * Two lanes (lanes.mjs): the jobs on the clock, AGENT_CONCURRENCY at once,
-   * and the unbounded ones, one per installation at once. Builds and changes
-   * share both.
+   * Three lanes (lanes.mjs): the jobs on the clock, AGENT_CONCURRENCY at once,
+   * and the unbounded ones, one per installation at once - builds and changes
+   * share both - and those of the operators, two per installation at once,
+   * with or without a clock: no build and no app task is ever ahead of them.
    *
    * Which job is unbounded, the server says (unbounded, or no time of protocol
    * 2): it is where the operator set the limits. A job that does not say so
@@ -198,10 +207,16 @@ export function createRunner(config, options = {}) {
    */
   const lanes = {
     quick: new Lane(config.concurrency),
-    long: new Lane(Infinity, 1)
+    long: new Lane(Infinity, 1),
+    operator: new Lane(Infinity, OPERATOR_RUNS)
   };
 
-  const laneOf = job => (unbounded(job) ? lanes.long : lanes.quick);
+  const laneOf = job => {
+    if (operates(job)) return lanes.operator;
+
+    return unbounded(job) ? lanes.long : lanes.quick;
+  };
+
   const active = job => job.state === 'queued' || job.state === 'running';
 
   /** Takes over what AGENT_HOSTS_FILE says now, and says what that changed. */
@@ -274,6 +289,15 @@ export function createRunner(config, options = {}) {
       message: job.message ?? undefined,
       detail: job.detail || job.result?.detail || job.result?.error || undefined
     });
+
+    // an hour is long enough for somebody to come back to a tab - from now on,
+    // since a run without a clock may itself take longer than that
+    setTimeout(() => {
+      const tag = job.lambda ? lambdaTag(job.host, job.lambda) : null;
+
+      jobs.delete(job.id);
+      if (tag && latest.get(tag) === job.id) latest.delete(tag);
+    }, retentionMs).unref?.();
   }
 
   /**
@@ -536,7 +560,7 @@ export function createRunner(config, options = {}) {
       listeners: new Set(),
       sequence: 0,
       spent: { input: 0, output: 0, said: false },
-      kind: order.key ? 'change' : 'build',
+      kind: order.kind ?? (order.key ? 'change' : 'build'),
       state: 'queued',
       prompt: order.prompt,
       model: order.model,
@@ -568,12 +592,6 @@ export function createRunner(config, options = {}) {
     emit(job, 'queued', { position: Math.max(1, lane.placeOf(job)) });
 
     setImmediate(() => pump(lane));
-
-    // an hour is long enough for somebody to come back to a tab
-    setTimeout(() => {
-      jobs.delete(id);
-      if (tag && latest.get(tag) === id) latest.delete(tag);
-    }, retentionMs).unref?.();
 
     return job;
   }
@@ -671,6 +689,8 @@ export function createRunner(config, options = {}) {
       asks: true,
       quick: { running: lanes.quick.runningOf(host), queued: lanes.quick.waitingOf(host) },
       long: { running: lanes.long.runningOf(host), queued: lanes.long.waitingOf(host) },
+      // that it is here at all says the runner works for an operator (/operate)
+      operator: { running: lanes.operator.runningOf(host), queued: lanes.operator.waitingOf(host) },
       tasks: {
         running: lanes.quick.runningTasksOf(host),
         queued: lanes.quick.waitingTasksOf(host),
@@ -812,15 +832,70 @@ export function createRunnerServer(runner, options = {}) {
         installationName: typeof body.installationName === 'string' ? clip(body.installationName.trim(), 80) : undefined,
         attachments: attachmentsOf(body.attachments),
         continues: continuesOf(body.continues),
-        // 0 is none at all; left out, what this runner gives a job
-        timeout: Number.isInteger(body.timeout) && body.timeout >= 0 ? Math.min(body.timeout, 7 * 24 * 3600) : undefined,
-        maxTurns: Number.isInteger(body.maxTurns) && body.maxTurns >= 0 ? Math.min(body.maxTurns, 100000) : undefined,
+        ...limitsOf(body),
         // the server's own, random: anything else is left out rather than
         // written into the agent's configuration
         ticket: /^[0-9a-f]{32}$/.test(String(body.ticket ?? '')) ? body.ticket : undefined
       });
 
       return send(res, 202, { id: job.id, queued: laneOf(job).placeOf(job), ...(key ? runner.progress(job) : {}) });
+    }
+
+    /*
+     * A run for the operator of the installation that asks. A route of its own
+     * rather than a kind of build: a runner from before answers that there is
+     * no such thing, where it would have started building something for them.
+     */
+    if (req.method === 'POST' && url.pathname === '/operate') {
+      const body = await readBody(req) ?? {};
+
+      if (res.writableEnded || res.destroyed) return;
+
+      const prompt = String(body.prompt ?? '').trim();
+
+      if (!prompt || prompt.length > LONGEST_OPERATOR_PROMPT) {
+        return send(res, 400, { error: `A message is 1 to ${LONGEST_OPERATOR_PROMPT} characters long.` });
+      }
+
+      // without it neither endpoint lets the run in, which is better said now
+      if (!/^[0-9a-f]{32}$/.test(String(body.ticket ?? ''))) {
+        return send(res, 400, { error: 'A run for the operator needs a credential.' });
+      }
+
+      if (lanes.operator.waitingOf(host) >= LONGEST_QUEUE) {
+        return send(res, 503, { error: 'Too many runs waiting. Try again shortly.' });
+      }
+
+      const model = String(body.model ?? '').trim();
+
+      if (model && !Object.hasOwn(config.models, model)) {
+        return send(res, 400, { error: 'There is no such model here.' });
+      }
+
+      const effort = String(body.effort ?? '').trim();
+
+      if (effort && !config.efforts.includes(effort)) {
+        return send(res, 400, { error: 'There is no such effort here.' });
+      }
+
+      const job = runner.enqueue({
+        kind: 'operate',
+        host,
+        prompt,
+        model,
+        effort: effort || undefined,
+        language: Object.hasOwn(LANGUAGES, body.language) ? body.language : undefined,
+        history: operatorHistoryOf(body.history),
+        protocol: 2,
+        run: typeof body.run === 'string' ? body.run : undefined,
+        installationName: typeof body.installationName === 'string' ? clip(body.installationName.replace(/\s+/g, ' ').trim(), 80) : undefined,
+        attachments: attachmentsOf(body.attachments),
+        continues: operatorContinuesOf(body.continues),
+        ...limitsOf(body),
+        ticket: body.ticket
+      });
+
+      return send(res, 202, { id: job.id, queued: laneOf(job).placeOf(job) });
     }
 
     // the newest job of a lambda, which is how the control center finds a

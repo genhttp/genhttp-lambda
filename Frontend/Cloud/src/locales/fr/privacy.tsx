@@ -9,7 +9,7 @@ export const privacy: Messages['privacy'] = {
     </>
   ),
   intro:
-    'Cette politique explique quelles données ce site collecte, comment elles sont utilisées, combien de temps elles sont conservées et à qui elles sont transmises. En bref : aucun compte utilisateur, aucune publicité et aucun suivi par des tiers. Le serveur journalise les requêtes pour assurer le fonctionnement du service et prévenir les abus, et les demandes envoyées à l’agent de création intégré sont traitées par Anthropic.',
+    'Cette politique explique quelles données ce site collecte, comment elles sont utilisées, combien de temps elles sont conservées et à qui elles sont transmises. En bref : aucun compte utilisateur, aucune publicité et aucun suivi par des tiers. Le serveur journalise les requêtes pour assurer le fonctionnement du service et prévenir les abus, et Anthropic traite ce qui est demandé à l’agent intégré et ce qu’il lit pour répondre.',
   sections: {
     whoTitle: 'Responsable du traitement',
     who: 'La personne indiquée ci-dessous exploite ce site et est responsable du traitement des données personnelles au sens du règlement général sur la protection des données (RGPD) de l’UE. Pour toute question relative à la protection des données, contactez cette adresse :',
@@ -53,6 +53,8 @@ export const privacy: Messages['privacy'] = {
     ),
     agentKept:
       'Le serveur conserve chaque demande adressée à l’agent de création (fichiers joints, réponses, étapes effectuées et fichiers générés compris) pendant 30 jours, afin que la page de création et l’éditeur puissent afficher l’historique et conserver le contexte. Les fichiers téléversés qui ne sont jamais envoyés sont supprimés au bout d’une heure, et toutes les données d’exécution sont supprimées si l’application est supprimée. Les administrateurs peuvent consulter les demandes et les pièces jointes au même titre que les journaux du serveur. Les instructions sont aussi enregistrées intégralement dans le journal du serveur, et des extraits tronqués ainsi que les noms d’hôte des sites web consultés figurent dans le journal du service de création (tous deux de taille fixe). L’agent résume également votre demande dans les notes de version. Par ailleurs, la page de création enregistre la liste de vos applications, vos liens d’édition et l’historique des échanges dans le stockage local de votre navigateur, accessible à toute personne utilisant ce profil de navigateur. Si vous connectez votre propre agent externe (comme Claude ou Claude Code), vos instructions sont envoyées directement à son fournisseur et nous recevons uniquement le code et les métadonnées transmis par votre agent.',
+    agentOperators:
+      'Les administrateurs peuvent aussi utiliser l’agent intégré pour exploiter ce site, par exemple pour trouver la cause d’une erreur, examiner l’utilisation ou traiter des abus. Pour une telle tâche, l’agent peut lire ce que les administrateurs peuvent lire : les journaux du serveur, y compris les adresses IP et les agents utilisateurs, les statistiques, ainsi que le code, les entrées et les fichiers des lambdas. Ce qu’il lit est envoyé à Anthropic PBC aux États-Unis, comme décrit ci-dessus. Lors de ces tâches, il ne peut ni lire les clés et mots de passe stockés ni accéder au web. Le serveur conserve ces conversations pendant 30 jours, y compris les étapes effectuées et les éventuels fichiers, et seuls les administrateurs peuvent les consulter. La base juridique est notre intérêt légitime à maintenir le service fonctionnel et sécurisé (art. 6, paragraphe 1, point f), du RGPD).',
 
     lambdasTitle: 'Responsabilité relative aux lambdas hébergées',
     lambdas:
@@ -84,5 +86,5 @@ export const privacy: Messages['privacy'] = {
       'Vous avez également le droit d’introduire une réclamation auprès d’une autorité de contrôle chargée de la protection des données, dans votre lieu de résidence ou là où nous sommes établis. Notre autorité de contrôle est le commissaire à la protection des données et à la liberté d’information du Land de Bade-Wurtemberg (LfDI Baden-Württemberg).',
   },
   change: 'Nous mettons à jour cette politique dès que le site évolue. La version publiée sur cette page est celle qui s’applique.',
-  updated: 'Dernière mise à jour le 30 septembre 2026.',
+  updated: 'Dernière mise à jour le 23 décembre 2026.',
 };

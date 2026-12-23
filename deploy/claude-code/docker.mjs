@@ -23,6 +23,7 @@ import {
   directFor,
   mcpConfigOf,
   modelOf,
+  operates,
   searchesFor,
   sitesOf,
   timeoutOf,
@@ -30,6 +31,7 @@ import {
   unbounded,
   v2
 } from './config.mjs';
+import { OPERATOR_GUIDE, OPERATOR_PURPOSE, operatorBriefOf } from './operate.mjs';
 import { PURPOSE, briefOf } from './prompts.mjs';
 import { buildEnvOf } from './provider.mjs';
 
@@ -126,8 +128,8 @@ export function dockerCommandOf(config, job, { box, sites, brief, guide }) {
     ...vars,
     AGENT_BRIEF: brief,
     AGENT_JOB: job.id,
-    AGENT_PURPOSE: PURPOSE,
-    AGENT_GUIDE: guide,
+    AGENT_PURPOSE: operates(job) ? OPERATOR_PURPOSE : PURPOSE,
+    AGENT_GUIDE: operates(job) ? OPERATOR_GUIDE : guide,
     AGENT_MCP_CONFIG: mcpConfigOf(config, job, sites),
     NO_PROXY: directFor(config)
   };
@@ -148,7 +150,7 @@ export function killContainer(box, spawnFn = spawn) {
  */
 export async function runContainer(config, job, { guide, stream, spawnFn = spawn }) {
   const sites = sitesOf(config, job);
-  const brief = briefOf(config, job, sites);
+  const brief = operates(job) ? operatorBriefOf(config, job) : briefOf(config, job, sites);
   const free = unbounded(job);
 
   // named by the runner, not by an id a platform chose: installations that

@@ -54,6 +54,9 @@ public sealed class FakeAgentProvider : IAgentProvider, IAgentTaskProvider, IInt
     /// <summary>When set, a run is refused for this reason.</summary>
     public AgentRefusal? Refuse { get; set; }
 
+    /// <summary>Whether it cannot be reached to stop a run, which goes on there.</summary>
+    public bool Deaf { get; set; }
+
     /// <summary>Whether it answers for the panel.</summary>
     public bool Reachable { get; set; } = true;
 
@@ -80,6 +83,11 @@ public sealed class FakeAgentProvider : IAgentProvider, IAgentTaskProvider, IInt
         Cancels: true,
         Asks: true,
         new AgentLimitSupport(true, true, new AgentLimits(TimeSpan.FromMinutes(5), 40)));
+
+    /// <summary>
+    /// The same of one that works for the operator as well.
+    /// </summary>
+    public static readonly AgentCapabilities Operating = Everything with { Operates = true };
 
     #region Integration
 
@@ -149,6 +157,11 @@ public sealed class FakeAgentProvider : IAgentProvider, IAgentTaskProvider, IInt
 
     public ValueTask<bool> CancelAsync(AgentRunHandle run, CancellationToken cancellation = default)
     {
+        if (Deaf)
+        {
+            throw new HttpRequestException("Nobody answers.");
+        }
+
         if (!_runs.TryGetValue(run.Id, out var fake))
         {
             return ValueTask.FromResult(false);

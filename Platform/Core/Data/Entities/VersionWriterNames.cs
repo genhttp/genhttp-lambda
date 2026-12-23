@@ -9,6 +9,7 @@ public static class VersionWriterNames
     public static string? Name(VersionWriter? writer) => writer switch
     {
         VersionWriter.BuildAgent => "build-agent",
+        VersionWriter.Assistant => "assistant",
         _ => null
     };
 

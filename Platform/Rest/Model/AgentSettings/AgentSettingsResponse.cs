@@ -32,11 +32,17 @@ public sealed record AgentSettingsResponse(
     [Summary("Operator-selected default options for app tasks; empty entries use the integration's task defaults")]
     IReadOnlyDictionary<string, string>? TaskOptions = null,
     [Summary("Operator-selected maximum timeout (seconds) and turns for app tasks; absent entries use the integration's task defaults")]
-    AgentLimitsModel? TaskLimits = null
+    AgentLimitsModel? TaskLimits = null,
+    [Summary("Whether the panel has an assistant: the agent takes runs for the operator. Nothing switches it on or off")]
+    bool Assistant = false,
+    [Summary("Operator-selected options for the runs of the assistant; omitted entries use the integration's defaults, not those of builds")]
+    IReadOnlyDictionary<string, string>? OperatorOptions = null,
+    [Summary("What a run of the assistant may take, as the operator set it")]
+    AgentLimitsModel? OperatorLimits = null
 )
 {
 
-    public static AgentSettingsResponse Of(IAgentService agents, string? url, AgentSystem? runner)
+    public static AgentSettingsResponse Of(IAgentService agents, IAssistantService assistant, string? url, AgentSystem? runner)
     {
         var settings = agents.GetSettings();
         var capabilities = agents.Capabilities;
@@ -66,7 +72,10 @@ public sealed record AgentSettingsResponse(
                 ? new AgentTaskSupportResponse(true, new AgentLimitSupportResponse(taskCaps.Limits.Time, taskCaps.Limits.Steps, Seconds(taskCaps.Limits.Default.Time), taskCaps.Limits.Default.Steps), taskCaps.DefaultOptions)
                 : null,
             taskCaps != null ? settings.EffectiveTaskOptions : null,
-            taskCaps != null ? new AgentLimitsModel(settings.EffectiveTaskLimits.Seconds, settings.EffectiveTaskLimits.Steps) : null
+            taskCaps != null ? new AgentLimitsModel(settings.EffectiveTaskLimits.Seconds, settings.EffectiveTaskLimits.Steps) : null,
+            assistant.Available,
+            settings.EffectiveOperatorOptions,
+            new AgentLimitsModel(settings.EffectiveOperatorLimits.Seconds, settings.EffectiveOperatorLimits.Steps)
         );
     }
 

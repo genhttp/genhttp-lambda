@@ -30,6 +30,35 @@ public static partial class AgentInput
         return wanted.Length > LongestPrompt ? wanted[..LongestPrompt] : wanted;
     }
 
+    /// <summary>
+    /// The longest message the operator's assistant takes. Longer than a
+    /// visitor's: an operator pastes a log line or a rule to apply.
+    /// </summary>
+    public const int LongestOperatorPrompt = 8000;
+
+    /// <summary>
+    /// What the operator asked, whole: a message that is too long is refused
+    /// rather than cut, since the part left out might be the one that says
+    /// what not to touch.
+    /// </summary>
+    public static string OperatorPrompt(string? prompt)
+    {
+        var wanted = (prompt ?? "").Trim();
+
+        if (wanted.Length == 0)
+        {
+            throw new ProviderException(ResponseStatus.BadRequest, "Say what the assistant should do.");
+        }
+
+        if (wanted.Length > LongestOperatorPrompt)
+        {
+            throw new ProviderException(ResponseStatus.BadRequest,
+                                        $"That message has {wanted.Length} characters; the assistant takes {LongestOperatorPrompt}. Attach the rest as a file.");
+        }
+
+        return wanted;
+    }
+
     /// <summary>How many turns of a conversation the agent is handed, the newest ones.</summary>
     public const int MostTurns = 8;
 
@@ -63,20 +92,48 @@ public static partial class AgentInput
     /// and fit - each clipped - with what each was made of.
     /// </summary>
     public static IReadOnlyList<(T Turn, string Prompt, string? Reply)> Cut<T>(IReadOnlyList<T> oldestFirst, Func<T, string?> prompt, Func<T, string?> reply)
+        => Cut(oldestFirst, prompt, reply, LongestTurnPrompt, LongestReply, LongestConversation);
+
+    /// <summary>
+    /// The same for a conversation of the operator's, in which the last
+    /// exchange is handed on whole.
+    /// </summary>
+    /// <remarks>
+    /// The agent keeps nothing between runs. One that said what it will delete
+    /// and asked is told "yes" in another run, which has to know exactly what
+    /// was agreed to - so the last answer is never cut, and neither is what it
+    /// was the answer to.
+    /// </remarks>
+    public static IReadOnlyList<(T Turn, string Prompt, string? Reply)> CutForOperator<T>(IReadOnlyList<T> oldestFirst, Func<T, string?> prompt, Func<T, string?> reply)
+    {
+        if (oldestFirst.Count == 0)
+        {
+            return [];
+        }
+
+        var last = oldestFirst[^1];
+
+        var earlier = Cut([.. oldestFirst.Take(oldestFirst.Count - 1)], prompt, reply, 1500, 3000, 16000);
+
+        return [.. earlier.TakeLast(MostTurns - 1), (last, (prompt(last) ?? "").Trim(), reply(last)?.Trim())];
+    }
+
+    private static List<(T Turn, string Prompt, string? Reply)> Cut<T>(IReadOnlyList<T> oldestFirst, Func<T, string?> prompt, Func<T, string?> reply,
+                                                                      int longestPrompt, int longestReply, int longest)
     {
         var kept = new List<(T, string, string?)>();
-        var room = LongestConversation;
+        var room = longest;
 
         foreach (var turn in oldestFirst.Reverse())
         {
-            var asked = Clip(prompt(turn), LongestTurnPrompt);
+            var asked = Clip(prompt(turn), longestPrompt);
 
             if (asked == null)
             {
                 continue;
             }
 
-            var answered = Clip(reply(turn), LongestReply);
+            var answered = Clip(reply(turn), longestReply);
 
             room -= asked.Length + (answered?.Length ?? 0);
 

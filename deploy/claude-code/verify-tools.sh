@@ -13,6 +13,11 @@
 # asks the model anything, so this stops it there: nothing is spent, and it
 # works before the credentials are set.
 #
+# A run for the operator (operate.mjs) loads no built-in tool either, and is
+# let into the operator's tools by the name of their server alone,
+# mcp__operator - checked with 2.1.354, and to be checked again with another:
+# its first call of one is refused where the CLI no longer takes such a rule.
+#
 # Run on genhttp.dev, against the runner deploy/cloud started. A build
 # searches the web unless AGENT_SEARCH=false, which loads the CLI's own
 # WebSearch as well; --no-search checks a runner that has it off.

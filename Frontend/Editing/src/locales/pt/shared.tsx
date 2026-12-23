@@ -28,6 +28,8 @@ export const shared: EditorMessages['shared'] = {
   byAgent: 'por agente',
   writtenByAgent: 'Escrito por um agente',
   writtenByBuildAgent: (ranOn) => (ranOn ? `Escrito pelo agente integrado (${ranOn})` : 'Escrito pelo agente integrado'),
+  writtenByAssistant: (ranOn) => (ranOn ? `Escrito pelo assistente do operador (${ranOn})` : 'Escrito pelo assistente do operador'),
+  byOperator: 'Operador',
   byGit: 'via Git',
   pushedWithGit: 'Enviado via Git',
   more: 'Mais',

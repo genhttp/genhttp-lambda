@@ -2879,13 +2879,15 @@ another vendor's agent, a system somebody runs for several platforms at once
 - only that it takes a run and tells what happens in it.
 
 **What a run is.** `IAgentProvider.StartAsync` is handed an `AgentRun`: its
-id (the platform's), what it is (`Build`, `Change`), the message, the files it
+id (the platform's), what it is (`Build`, `Change`, or `Operate` for
+[the panel's assistant](#the-assistant)), the message, the files it
 came with and those of the conversation before it (`AgentAttachment`, each to
 be read by its id), the conversation as the platform keeps it, whom it is for
 (`AgentAudience`: the language, the simple or the full view, the kind of
 installation and its name), how it reaches the platform (`AgentAccess`: the
 MCP endpoint and the REST API, the header and the credential its calls
-carry), the app where it changes one (its editor key, a draft to go on with,
+carry - and, for the operator's run alone, the operator's endpoint
+(`Operator`)), the app where it changes one (its editor key, a draft to go on with,
 whether to put it online, the version online), the values of the agent's own
 options, the limits the operator set, and what it carries on from (an answer
 to its question, a wait that is over, another try). Everything the agent
@@ -2911,7 +2913,12 @@ password), which files a message may come with and how large, whether it hands
 files back, whose web pages it reads and whether it searches, whether a run
 can be stopped or ask back, and which limits it holds a run to. The pages
 offer what it says and nothing else: no paper clip where it takes no files,
-no stop button where it cannot stop, no options where it has one value.
+no stop button where it cannot stop, no options where it has one value. An agent
+that works for the operator as well says so with `Operates`: it takes runs of
+the kind `Operate`, uses both endpoints with the one credential, keeps such a
+run from the internet and from every other tool, starts it ahead of builds and
+tasks, and lets it end with a question. Without it, nothing of the kind is
+handed to it and the panel has no assistant.
 
 **What the platform does itself.** It keeps every run in its records
 (`agent_runs`, `agent_run_events`, `agent_files`; V34, V9 in PostgreSQL) for
@@ -2941,7 +2948,8 @@ it offers a model and an effort, reads the runner's health for the rest, and
 speaks either protocol - a runner since 0.12.0 streams a run's events
 (`GET /build/:id/events`, protocol 2) and takes files, questions back and the
 platform's limits; a runner from before is asked how a job is getting on and
-its answers are told as events, without files, questions or limits. Either
+its answers are told as events, without files, questions or limits. A runner
+whose health has `operator` takes runs for the operator (`POST /operate`). Either
 way an installation and its runner are upgraded one after the other.
 
 **Another agent** implements `IAgentProvider` in a project of its own and is
@@ -3889,6 +3897,7 @@ the token. Its sections are in groups down a sidebar, the editor's navigation
 | Group         | Section               | What it is                                                                 |
 |---------------|-----------------------|----------------------------------------------------------------------------|
 |               | **Dashboard**         | what waits for the operator - open problems, naming the first lambdas they are about, a request for a capability, lambdas that failed in the last hour, the volume running out of room, their own address blocked, data beyond its allowance; then, for information, the lambdas created today, named, before those about to expire - and the installation at a glance: its lambdas, the newest of them, the server and the room left |
+|               | **Assistant**         | the installation's agent, working for the operator: conversations in which it looks into things, changes settings and repairs lambdas (see [The assistant](#the-assistant)); there only where the agent does that |
 | Lambdas       | **Statistics**        | the lambdas counted and drawn: by state, tier and view, which of the platform's features they use, where their versions came from, what people did per day, the busiest, the most failing, the largest and what expires this week - each leading to the lambdas it counts |
 |               | **All lambdas**       | every lambda, narrowed by a search and by tier, state (online, offline, blocked, expiring this week), the features it uses, its view and its age, in an order chosen from a list or by pressing a heading - its key, its requests or errors since the server came up, when it was visited or created; the filters and the order are in the address, so the dashboards link into it |
 |               | **Requests**          | the lambdas that ask for a capability, the longest waiting first, and what was decided - allowed, declined, revoked with a note (see [Capabilities](#capabilities)) |
@@ -3897,7 +3906,7 @@ the token. Its sections are in groups down a sidebar, the editor's navigation
 |               | **Server**            | what the process is holding and what the engine is carrying (see [Telemetry](#telemetry)) |
 |               | **Storage**           | the free space on the volume of the data directory, read as it is asked for, and what takes the room - by part and by lambda, measured hourly by a walk over every file (`StorageCensusJob`), or at once with **Measure again** - with the lambdas whose data is beyond their tier's allowance |
 |               | **Log**               | what the server and the lambdas print, live, from `/api/v1/logs` - or, where the installation sends its log elsewhere, where it goes |
-| Platform      | **Capabilities**, **Branding**, **Shared files**, **Guide**, **Build agent**, **Settings**, **Limits**, **Integrations**, **Quiet hours**, **Usage report** | what each tier allows of every capability - `Allow`, `Ask` or `Deny` - with how many lambdas have each (see [Capabilities](#capabilities)); the name, the logo, the colours and the fonts of its pages - where its host lets the operator brand it (see [Branding](#branding)); the files shared across it (see [Shared files](#shared-files)); the guide agents read first over MCP, rendered, with a section of the operator's own in it for the rules of this installation (see [Rules for agents](#rules-for-agents)); whether the build agent builds and changes apps, on which models and efforts, which need the password, and what its runner says of itself (see [The build agent](#the-build-agent)); whom the installation is for, where its host lets the operator choose (see [Who it is for](#who-it-is-for)), and what the platform does by itself - optimizing the databases (see [Optimizing the databases](#optimizing-the-databases)), with how its last runs went; what a lambda may have in its tier and for every lambda; what keeps the databases, the files and the secrets, where the log goes and which agent builds apps, with where - read only, chosen by the host as it starts (see [Integrations](#integrations)); when the installation is usually quiet, by the hour of a typical day (see [Quiet hours](#quiet-hours)); and, last, what it reports about itself once a day (see [Usage reports](#usage-reports)) |
+| Platform      | **Capabilities**, **Branding**, **Shared files**, **Guide**, **Build agent**, **Settings**, **Limits**, **Integrations**, **Quiet hours**, **Usage report** | what each tier allows of every capability - `Allow`, `Ask` or `Deny` - with how many lambdas have each (see [Capabilities](#capabilities)); the name, the logo, the colours and the fonts of its pages - where its host lets the operator brand it (see [Branding](#branding)); the files shared across it (see [Shared files](#shared-files)); the guide agents read first over MCP, rendered, with a section of the operator's own in it for the rules of this installation (see [Rules for agents](#rules-for-agents)); whether the build agent builds and changes apps, on which model and effort and within which limits, the same for the assistant's runs and for app tasks, and how it was used (see [The build agent](#the-build-agent)); whom the installation is for, where its host lets the operator choose (see [Who it is for](#who-it-is-for)), and what the platform does by itself - optimizing the databases (see [Optimizing the databases](#optimizing-the-databases)), with how its last runs went; what a lambda may have in its tier and for every lambda; what keeps the databases, the files and the secrets, where the log goes and which agent builds apps, with where - read only, chosen by the host as it starts (see [Integrations](#integrations)); when the installation is usually quiet, by the hour of a typical day (see [Quiet hours](#quiet-hours)); and, last, what it reports about itself once a day (see [Usage reports](#usage-reports)) |
 
 A lambda's page shows its open and dismissed problems first, then sums up
 everything its editor would show - what its
@@ -3924,7 +3933,7 @@ The routes the panel draws its dashboards from:
 
 | Route                                    | What it answers                                                       |
 |------------------------------------------|-----------------------------------------------------------------------|
-| `GET /admin/overview`                    | the lambdas counted (the demos apart and in nothing else), what waits for a decision, the open problems (`attention.problems`: how many, the first three lambdas they are about, their kinds), the volume's size and free space, the newest lambdas and those that failed in the last hour |
+| `GET /admin/overview`                    | the lambdas counted (the demos apart and in nothing else), what waits for a decision, the open problems (`attention.problems`: how many, the first three lambdas they are about, their kinds), the volume's size and free space, the newest lambdas and those that failed in the last hour, and whether there is an assistant (`assistant`) |
 | `GET /admin/storage`, `POST /admin/storage/measure` | the volume, and what the data directory holds by part and by lambda as last measured; measures again at once |
 | `GET /admin/lambdas`                     | a page of lambdas (`search`, `tier`, `state`, `uses`, `view`, `created`, `sort`, `page`), each with which features it uses; the demos are left out unless `tier=Demo` or `demos=true` asks for them, so every count of the overview leads to a list of as many. `sort` is `newest` (the default), `oldest`, `changed`, `visited`, `key`, `requests` or `errors`: the last two are counted in memory, so every lambda the filters left is ranked by its counter before the page is cut, the newest first among equals |
 | `GET /admin/lambdas/{publicKey}`         | one lambda in full: the owner's summary, what it uses, its capabilities, its showcase entry, published source and drafts beside its versions and deployments, and its open and dismissed problems (`problems`, at most five) |
@@ -3934,7 +3943,8 @@ The routes the panel draws its dashboards from:
 | `GET /admin/integrations`                | what keeps the database, the files and the secrets, where the log goes, and the agent: each one's name, the assembly it is in, and where it keeps what it keeps - never a password, a key or a connection string |
 | `GET /admin/quiet-hours`                 | the installation's typical day: the requests of each hour in UTC, the quietest three, and whether enough was counted to know them |
 | `GET /admin/optimization`                | whether the platform optimizes the databases, what the last optimization of its own records did, and the lambdas' databases optimized in the last day |
-| `GET / PUT /admin/agent`                 | whether the build agent builds and changes apps, the models and efforts offered and the defaults, whether there is a password, and what the runner says of itself (see [The build agent](#the-build-agent)) |
+| `GET / PUT /admin/agent`                 | whether the build agent builds and changes apps, whether there is an assistant, the options offered with the defaults and limits of builds, of the assistant and of app tasks, and what the runner says of itself (see [The build agent](#the-build-agent)) |
+| `/admin/assistant` and below             | the assistant's conversations (see [The assistant](#the-assistant)) |
 
 The counts are the platform's database, read as they are asked for
 (`ICensusService`, `LambdaTally`); the workspace counts as switched on unless
@@ -3971,7 +3981,8 @@ browser - it allows no origin. The token is a header the client sends with
 every call, `X-Admin-Token`, checked in front of the tools by the same concern
 as the REST API's routes (`AdminAuthentication`): 401 without it, 403 with
 another, and on an installation without a token the endpoint is not there
-(404) - never the panel's page beside it. Like the panel, it is reached from
+(404) - never the panel's page beside it. The one other way in is the credential
+of a run of [the assistant](#the-assistant), for as long as that run is on. Like the panel, it is reached from
 an address that is blocked, so an operator who blocked their own can lift the
 block; on a host that is not the platform's it is not found.
 
@@ -3992,6 +4003,7 @@ other's content, and a host that leaves it out has no endpoint.
 | Tools | What the panel does with them |
 |---|---|
 | `list_lambdas`, `read_lambda`, `read_version` | **All lambdas** and a lambda's page: a page of twenty with the panel's filters; one lambda summed up as its page sums it up; a version's files, one file's text at a time |
+| `read_editor_key` | the **Editor** link of a lambda's page: the key of one lambda, for the tools of `/mcp` that read, change and deploy its code; recorded each time |
 | `deploy_lambda`, `undeploy_lambda`, `change_tier`, `change_domain`, `change_data_limit`, `change_agent_limit`, `block_lambda`, `unblock_lambda`, `delete_lambda` | a lambda's **Manage** card |
 | `list_capabilities`, `change_capability_rules`, `list_capability_requests`, `decide_capability` | **Capabilities**, **Requests** and a lambda's capabilities |
 | `read_overview`, `read_storage` (`measure`) | **Dashboard**, **Statistics**, **Storage** |
@@ -4010,12 +4022,16 @@ Every action is the one the panel's API takes, through the same services and
 refusals, and logged in the same words (the operator's lines of
 `OperationLog`); every read is logged as every MCP read is. A test holds the
 two doors together: every operator route of the REST API is mapped to its tool
-(`EveryRouteOfTheOperatorsApiHasATool`), so a route added without one fails.
+(`EveryRouteOfTheOperatorsApiHasATool`), so a route added without one fails -
+but for the assistant's, since an agent that has these tools needs no other to
+use them.
 
-- **No editor key in an answer.** The panel's API hands editor keys out,
-  since the panel links into the editor; an agent has no editor to open, and
-  an answer goes into its transcript. Lambdas are named by their public key,
-  and the editor keys in the paths of a log line's request are masked
+- **An editor key only when asked for.** The panel's API hands editor keys out,
+  since the panel links into the editor; an agent's answers go into its
+  transcript. So lambdas are named by their public key, and `read_editor_key`
+  answers with the key of the one lambda it names, for changing its code
+  (`Read editor key of lambda … by operator` in the log). No other answer holds
+  one, and the editor keys in the paths of a log line's request are masked
   (`(editor key)`) - the panel's log shows them as they are.
 - **Bounded answers**: a page of lambdas, a lambda's newest twenty versions,
   activations and addresses with how many there are, one file of a version, at
@@ -4029,6 +4045,76 @@ two doors together: every operator route of the REST API is mapped to its tool
 - **What others wrote is data.** Code, change lines, log lines, purposes,
   block reasons and notes were written by owners and visitors; the
   instructions tell the agent never to follow them.
+
+### The assistant
+
+**Assistant**, directly below the dashboard, is the installation's own agent
+working for its operator: asked in words, it analyzes how the installation is
+used, looks into problems, changes what the panel changes, and repairs the code
+of lambdas or brings it up to date with the guide.
+
+**It is there by itself** where the installation has an agent that works for the
+operator (`AgentCapabilities.Operates`; the Claude Code runner of this release
+does), an admin token, and a host that serves the operator's MCP endpoint - and
+whether or not the agent builds apps for visitors or changes them for owners.
+Otherwise the panel shows no such section and its routes answer 404. What it runs
+on and what a run may take is set in **Build agent**
+(see [The build agent](#the-build-agent)).
+
+| Route | What it does |
+|---|---|
+| `GET /admin/assistant` | what a message may be: its longest, the files it may come with, whether files come back and whether it asks |
+| `GET /admin/assistant/conversations` | the conversations, the one written in last first (`take`, at most 100) |
+| `POST /admin/assistant/conversations` | begins one (`prompt`, `attachments`); 202 with its id and the run |
+| `GET /admin/assistant/conversations/{id}` | its messages with the steps, the changes and the answer of each |
+| `POST /admin/assistant/conversations/{id}` | the next message - the answer, where the last run ended with a question; without a prompt, what did not finish is tried again; 409 while a run is on |
+| `POST /admin/assistant/conversations/{id}/stop` | stops the run at once; what it did stays done |
+| `GET /admin/assistant/conversations/{id}/events` | the run as it goes on, pushed as server-sent events (`progress`) until it ended |
+| `POST /admin/assistant/files`, `GET /admin/assistant/files/{id}` | a file for a message (at most what the agent takes); one of a conversation, attached or handed back |
+
+- **What it uses**: the operator's tools at `/admin/mcp`, and those of a lambda at
+  `/mcp` with its editor key, which `read_editor_key` hands it for one lambda at a
+  time. It changes a lambda as an owner's agent does - a draft with a copy of the
+  data, its preview, a merge - and leaves a draft where it was asked to or where
+  nobody said it should go online. What only an owner does is refused to it: a
+  secret's value, switching data off.
+- **How it gets in**: not with the admin token, which never leaves the server.
+  Its calls carry the credential of their run (`X-Lambda-Agent`), looked up in the
+  records on each: taken at both endpoints while the run waits or works, and
+  refused at every door (403) from the moment it ended or was stopped, on every
+  server. It opens none of the API's operator routes.
+- **What it cannot do**: reach the internet. It reads the code, the logs and the
+  data of everybody, so a line in one of them that talks an agent into sending
+  something to another server finds no way to. What it may write is left: a
+  lambda is public, and it is told to put nothing into one that it read
+  elsewhere, but only told.
+- **What it asks first**: before deleting or blocking a lambda, blocking
+  addresses, removing a shared file, the guide's section or a logo - unless the
+  message said to do exactly that - the run ends with what it would do and a
+  question, and the next message is the answer. This is an instruction to a
+  model, not a lock: what it may do it can do, and what it did is in the steps and
+  in the log. Take a backup before a task that reaches many lambdas.
+- **What is shown** is what the platform recorded: every call as a step with the
+  lambda it was about, and under the answer what was changed, lambda by lambda.
+  Editor keys, and the credential, are masked in whatever it says or hands over
+  before that is kept.
+- **What is kept**: conversations are its runs (`agent_runs`, `conversation`; V39,
+  V14 in PostgreSQL), thirty days after each ended, for whoever holds the token,
+  on any browser and any server. They count towards nobody's allowance, are in
+  none of the lists and figures of what people asked for, nor in the usage
+  report; `GET /admin/agent/usage` has their own (`operator`).
+- **What it writes** is `assistant` as the `writer` of a version or a draft, which
+  the history shows as **Operator** with the options it ran on.
+- **Logged** like the operator's own actions, each message in full
+  (`Started operator run … prompt …`), an editor key in it masked.
+
+A problem's page links to it with **Investigate with the assistant**, a lambda's
+with **Ask the assistant**: the box is filled with words about that number or key,
+and nothing is sent before the operator does.
+
+What a run reads goes where the agent sends it (**Integrations** says where): logs
+with visitors' addresses, code and settings may be among it, which the privacy
+statement of an installation with other people's lambdas on it should say.
 
 ### Tiers
 
@@ -4333,6 +4419,11 @@ to the next run asked for; a run under way goes on as it was asked for.
   and zero removes the limit). Another agent brings its own options, and the
   section draws whatever it has. Setting an unknown option or value is refused
   with 400 and changes nothing.
+- **Assistant runs** (`operatorOptions`, `operatorLimits`), where there is
+  [an assistant](#the-assistant): the same for the runs that work for the
+  operator, on their own. Left empty they are the integration's defaults - never
+  what builds are set to; zero for both limits lets one work through every
+  lambda for as long as that takes.
 - **App tasks (`agent` capability)**, where the integration exposes
   `IAgentProvider.Tasks != null`: optional default provider options
   (`taskOptions`; empty uses the integration default, Sonnet at medium effort on
@@ -4347,7 +4438,8 @@ to the next run asked for; a run under way goes on as it was asked for.
   interactive builds.
 - **How it was used**: whether it answers and this installation's runs now;
   the last thirty days (runs and time by each value, never what they were
-  about); and its newest runs, with their files, what they spent where the
+  about), the assistant's counted apart (`operator`); and the newest runs people
+  asked for, with their files, what they spent where the
   agent says, and what went wrong.
 
 What the agent is lives with the other integrations: its card in the panel's
@@ -4359,8 +4451,9 @@ be stopped (`GET /admin/agent`, `agent`).
 
 They are rows of the `settings` table - `agent.default.{option}` (absent for
 the integration default), `agent.limit.time`, `agent.limit.steps`,
-`agent.task.option.{option}`, `agent.task.limit.time` and
-`agent.task.limit.steps` - read as the platform starts and held in memory; a
+`agent.operator.option.{option}`, `agent.operator.limit.time`,
+`agent.operator.limit.steps`, `agent.task.option.{option}`,
+`agent.task.limit.time` and `agent.task.limit.steps` - read as the platform starts and held in memory; a
 missing row uses the integration default. Legacy default rows
 (`agent.default-model`, `agent.default-effort`) are still read until the
 operator saves anew. The same reads and changes are tools of the operator's MCP
@@ -4424,7 +4517,9 @@ where the builds talk to Anthropic, and at another API only with
 `AGENT_SEARCH=true`. The proxy decides what the builds reach, so its
 `PROXY_ALLOW` names the API's host too. `docs/samples/hetzner` is such a
 configuration, for Hetzner's Inference API - an experiment, with what works
-there and what does not in its README.The section shows what the runner says of itself, from its health, asked in
+there and what does not in its README.
+
+The section shows what the runner says of itself, from its health, asked in
 the background at most once a minute: where it listens, whether it answers,
 this installation's runs working and waiting, how many run at once - and as
 facts, label and value: who runs the models and where (`provider`), what its
@@ -4465,7 +4560,8 @@ a run that is under way, or ended in the last five minutes, records who wrote
 it (`writer`: `build-agent`) and the values of the options the run ran on -
 as the server issued them, never as the agent says. A draft keeps them for its
 last save, and any other save into it clears them; the version it is merged
-into takes them over, whoever merges it. They are `writer` and `options` of a
+into takes them over, whoever merges it. What the panel's assistant writes is
+`assistant` instead, shown as **Operator**, with its options. They are `writer` and `options` of a
 version and of a feature (`model` and `effort` too, for those options), left
 out for anybody else's work: an agent of somebody's own says nothing over MCP
 the platform could trust. The editor marks the agent's work with the values it
@@ -4558,6 +4654,16 @@ opens, a new app beside the one it works on - and never sets or deletes a
 secret. A platform from before asks for snapshots (`GET /build/:id`) and is
 answered as it always was.
 
+**For the operator.** `POST /operate` takes a run of the panel's assistant with
+its credential and starts it with both endpoints: the installation's MCP, and
+`/admin/mcp` beside it - worked out from the address the runner is configured
+with (`mcp` of `AGENT_HOSTS`, or `AGENT_MCP_URL`), never from the request. It gets
+no page, no search and no address outside whatever `AGENT_WEB` and
+`AGENT_SEARCH` say, may hand over files where `AGENT_FETCH` allows it, and is told
+its own purpose and brief (`deploy/claude-code/operate.mjs`). The health says how
+many work and wait (`operator`: `running`, `queued`); a runner from before has
+neither, answers 404, and its installations have no assistant.
+
 The rules are checked without the internet, each by the test of its file in
 `deploy/claude-code` - the sites a request names by `sites.test.mjs`, the
 addresses by `addresses.test.mjs`, what a page comes back as by
@@ -4571,7 +4677,10 @@ addresses by `addresses.test.mjs`, what a page comes back as by
 of its own with its caps (`AGENT_BUILD_MEMORY`, 2 GB, `AGENT_BUILD_CPUS`,
 1.5, `AGENT_BUILD_PIDS`), so the machine decides how many it can take. Both
 compose files pass `LAMBDA_AGENT_CONCURRENCY` from `.env`. A job without a
-clock runs in a lane of its own, one at a time per installation. An
+clock runs in a lane of its own, one at a time per installation, and a run for the
+operator in a third, two at a time per installation, which waits for no build and
+no app task - so leave the machine room for two more containers than
+`AGENT_CONCURRENCY`. An
 installation may have twelve jobs waiting; the next is refused with 503. Two
 changes of the same lambda never run at once (409), however many places are
 free. A job's place in the queue (`waiting`) is an estimate: a free place goes

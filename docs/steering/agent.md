@@ -19,8 +19,8 @@ kind and words on both pages.
 ## The build agent
 
 **The agent is an integration (owner)** (`IAgentProvider`, see Integrations in CLAUDE.md and [integrations.md](integrations.md)):
-whatever builds and changes apps - Claude Code through the runner today - is
-handed a run and tells what happens in it. The platform keeps the runs, decides
+Claude Code through the runner today - is handed a run and tells what happens
+in it. The platform keeps the runs, decides
 who may ask for what, records what a run's calls did and reads every outcome
 from those records. These rules hold for any agent; the runner's own follow.
 
@@ -28,7 +28,7 @@ from those records. These rules hold for any agent; the runner's own follow.
   and the REST API with the run's credential, holds the editor key of the app
   it was handed, and may do what the owner may do and create new apps (whose
   editor keys go to the owner who asked) - never anything only the operator
-  does. **The platform holds what only the owner does** - a secret's value,
+  does, but for the operator's own runs ([assistant.md](assistant.md)). **The platform holds what only the owner does** - a secret's value,
   switching data off, deleting the app - refusing it to a run at every door,
   whatever agent it is and whatever tools it was given; any call carrying
   `X-Lambda-Agent` fails closed at owner-only doors even when the credential is
@@ -173,4 +173,4 @@ the release notes say.
   quotas and per-lambda concurrency, and never logs or retains end-user
   content (never in `agent_runs`).
 - Builds load no built-in tool (`--tools ""` + denylist) except `WebSearch`
-  when searching; tasks load none. Run `verify-tools.sh` after CLI updates.
+  when searching; tasks and the operator's runs load none. Run `verify-tools.sh` after CLI updates.

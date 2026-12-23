@@ -47,6 +47,10 @@ export const SHARED = {
    * it ran on, as the agent names it - opus · high.
    */
   writtenByBuildAgent: (ranOn: string) => (ranOn ? `Written by the built-in agent (${ranOn})` : 'Written by the built-in agent'),
+  /** The same of what the assistant of the operator of this site wrote, whoever the owner is. */
+  writtenByAssistant: (ranOn: string) => (ranOn ? `Written by the operator’s assistant (${ranOn})` : 'Written by the operator’s assistant'),
+  /** Beside that mark, in a word: the operator of this site did it, not the owner. */
+  byOperator: 'Operator',
   byGit: 'via Git',
   pushedWithGit: 'Pushed via Git',
   more: 'More',

@@ -28,6 +28,8 @@ export const shared: EditorMessages['shared'] = {
   byAgent: '에이전트 작성',
   writtenByAgent: '에이전트가 작성함',
   writtenByBuildAgent: (ranOn) => (ranOn ? `내장 에이전트가 작성함 (${ranOn})` : '내장 에이전트가 작성함'),
+  writtenByAssistant: (ranOn) => (ranOn ? `운영자의 어시스턴트가 작성함 (${ranOn})` : '운영자의 어시스턴트가 작성함'),
+  byOperator: '운영자',
   byGit: 'Git으로',
   pushedWithGit: 'Git으로 푸시함',
   more: '더 보기',

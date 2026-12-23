@@ -21,7 +21,7 @@ public sealed class AgentRunEntity
 
     public AgentRunKind Kind { get; set; }
 
-    /// <summary>The lambda it works on - for a build, once it created one.</summary>
+    /// <summary>The lambda it works on - for a build, once it created one. Never one for a run of the operator's, which works on many.</summary>
     public long? LambdaId { get; set; }
 
     public AgentRunState State { get; set; }
@@ -52,6 +52,12 @@ public sealed class AgentRunEntity
 
     /// <summary>The version online as it was asked for.</summary>
     public int? Before { get; set; }
+
+    /// <summary>
+    /// For a run of the operator's: the conversation it belongs to, by the id
+    /// of the run that began it. Everything else is a conversation by its lambda.
+    /// </summary>
+    public string? Conversation { get; set; }
 
     /// <summary>The run it carries on from, and why.</summary>
     public string? Continues { get; set; }

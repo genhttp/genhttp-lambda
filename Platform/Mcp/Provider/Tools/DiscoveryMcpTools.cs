@@ -12,6 +12,7 @@ using GenHTTP.Lambda.Services.Guide;
 using GenHTTP.Lambda.Services.Hosting;
 using GenHTTP.Lambda.Services.Logging;
 using GenHTTP.Lambda.Services.Meta;
+using GenHTTP.Lambda.Services.Meta.Model;
 using GenHTTP.Lambda.Services.SharedFiles;
 
 using Microsoft.Extensions.Logging;
@@ -43,12 +44,12 @@ internal sealed class DiscoveryMcpTools(McpToolRunner runner, IAgentService agen
     public ValueTask<object> ReadAttachment(IRequest request,
                                             [Summary("The id of the file, as the message named it."), MaxLength(32)] string attachment,
                                             [Summary("Where to read on from, as the answer before named it (next). Left out, from the start."), Range(0, 50_000_000)] int from = 0)
-        => runner.RecordingAsync(request, "read_attachment", RunSteps.Of("attachment", path: attachment), _ => AttachmentAsync(attachment, from));
+        => runner.RecordingAsync(request, "read_attachment", null, RunSteps.Of("attachment", path: attachment), author => AttachmentAsync(attachment, from, author));
 
     [Tool("list_demos", Title = "List the demos", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("Demos this platform keeps online, each a finished lambda showing one way to build something: a REST API over records, registration and login, a websocket game, uploads, live updates. Their keys are public and read only: read the closest one with read_lambda (and list_files, read_logs) before writing similar code. create_lambda with a demo's id as template starts from a copy.")]
     public ValueTask<object> ListDemos(IRequest request)
-        => runner.RecordingAsync(request, "list_demos", RunSteps.Of("demos"), _ =>
+        => runner.RecordingAsync(request, "list_demos", null, RunSteps.Of("demos"), _ =>
         {
             logger.LogInformation("Listed demos");
 
@@ -62,7 +63,7 @@ internal sealed class DiscoveryMcpTools(McpToolRunner runner, IAgentService agen
     {
         var origin = RequestOrigin.Of(request);
 
-        return runner.RecordingAsync(request, "platform_guide", RunSteps.Of("guide"), _ => GuideAsync(origin, file));
+        return runner.RecordingAsync(request, "platform_guide", null, RunSteps.Of("guide"), _ => GuideAsync(origin, file));
     }
 
     #endregion
@@ -95,9 +96,9 @@ internal sealed class DiscoveryMcpTools(McpToolRunner runner, IAgentService agen
     /// image the model sees, a text or a document as its text, a part at a
     /// time, anything else described.
     /// </summary>
-    private async ValueTask<ToolOutcome> AttachmentAsync(string id, int from)
+    private async ValueTask<ToolOutcome> AttachmentAsync(string id, int from, VersionAuthor? author)
     {
-        var found = await agents.ReadFileAsync(id.Trim().ToLowerInvariant());
+        var found = await agents.ReadFileAsync(id.Trim().ToLowerInvariant(), author);
 
         if (found is not { } read)
         {

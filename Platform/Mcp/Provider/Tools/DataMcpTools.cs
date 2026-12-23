@@ -40,20 +40,20 @@ internal sealed class DataMcpTools(McpToolRunner runner, ILambdaLookup meta, IFe
                                         [Summary("Write to this feature's copy of the data instead.")] string? feature = null,
                                         [Summary("'base64' for binary; omit otherwise.")] string? encoding = null,
                                         [Summary("Write a file the person attached to their message instead, by its id (read_attachment) - its bytes as they are, without sending them."), MaxLength(32)] string? attachment = null)
-        => runner.RecordingAsync(request, "upload_file", RunSteps.Of("upload", feature, path: path), author => UploadAsync(privateKey, path, content, feature, encoding, attachment, author));
+        => runner.RecordingAsync(request, "upload_file", privateKey, RunSteps.Of("upload", feature, path: path), author => UploadAsync(privateKey, path, content, feature, encoding, attachment, author));
 
     [Tool("list_files", Title = "List the lambda's data", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("The lambda's data: whether its workspace is switched on, and every file in it with size and last write - the same whichever version is online. With feature, that feature's copy of it. The code and resources of a version are in read_lambda.")]
     public ValueTask<object> ListFiles(IRequest request, [Summary(McpToolFields.PrivateKeyOrDemo)] string privateKey,
                                        [Summary("List this feature's copy of the data instead.")] string? feature = null)
-        => runner.RecordingAsync(request, "list_files", RunSteps.Of("list", feature), _ => FilesAsync(privateKey, feature));
+        => runner.RecordingAsync(request, "list_files", privateKey, RunSteps.Of("list", feature), _ => FilesAsync(privateKey, feature));
 
     [Tool("delete_file", Title = "Delete a file from the lambda's data", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Remove a file, or a folder with its contents, from the workspace - the lambda's data, shared by every version. No deploy or rollback brings it back. With feature, from that feature's copy instead.")]
     public ValueTask<object> DeleteFile(IRequest request, [Summary(McpToolFields.PrivateKey)] string privateKey,
                                         [Summary("Relative to the workspace.")] string path,
                                         [Summary("Delete from this feature's copy of the data instead.")] string? feature = null)
-        => runner.RecordingAsync(request, "delete_file", RunSteps.Of("delete", feature, path: path), author => RemoveAsync(privateKey, path, feature, author));
+        => runner.RecordingAsync(request, "delete_file", privateKey, RunSteps.Of("delete", feature, path: path), author => RemoveAsync(privateKey, path, feature, author));
 
     [Tool("read_database", Title = "Read the lambda's database", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("The lambda's database - its records, shared by every version: whether it is switched on, how full it is, and its tables and views with their columns and how many rows each holds. With table, a page of that table's rows, newest first, up to 100 at a time. Read only here: the lambda writes it, through Database.GetConnectionAsync(), and its owner can correct or delete a row in the editor. Use it to see that migrations were applied and records were written. With feature, that feature's copy.")]
@@ -64,7 +64,7 @@ internal sealed class DataMcpTools(McpToolRunner runner, ILambdaLookup meta, IFe
                                           [Summary("Rows to read."), Range(1, MaxDatabaseRows)] int limit = 20,
                                           [Summary("A column to sort by; left out, the order the rows were written in.")] string? order = null,
                                           [Summary("Oldest or smallest first, rather than newest or largest.")] bool ascending = false)
-        => runner.RecordingAsync(request, "read_database", RunSteps.Of("records", feature), _ => DatabaseAsync(privateKey, feature, table, offset, limit, order, ascending));
+        => runner.RecordingAsync(request, "read_database", privateKey, RunSteps.Of("records", feature), _ => DatabaseAsync(privateKey, feature, table, offset, limit, order, ascending));
 
     [Tool("set_secret", Title = "Store a secret", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Store an API key, password or token under a name the code reads with Secret.ReadAsync(\"NAME\") - never put one in the code, a resource, the workspace, a log line or a note. The value is sealed and can never be read back, by you or the owner; only the lambda reads it, from its next call on, without a deploy. Only set a value the user gave you for this: when you do not have it, write the code with Secret.ReadAsync and tell the user to set it under Secrets in the editor (Keys and passwords in its simple view) - read_lambda and list_secrets list what is still missing. Secrets must be switched on first (enable_capability 'secrets'). With feature, into that feature's copy (a sandbox key to try it with). Up to 100 secrets of 32 KB each.")]
@@ -72,20 +72,20 @@ internal sealed class DataMcpTools(McpToolRunner runner, ILambdaLookup meta, IFe
                                        [Summary("Letters, digits and underscores, not starting with a digit - conventionally upper case: 'STRIPE_KEY'. The name of an environment variable in an exported project.")] string name,
                                        [Summary("The value, as the user gave it.")] string value,
                                        [Summary("Store it in this feature's copy of the secrets instead.")] string? feature = null)
-        => runner.RecordingAsync(request, "set_secret", RunSteps.Of("other", tool: "set_secret"), _ => StoreSecretAsync(privateKey, name, value, feature));
+        => runner.RecordingAsync(request, "set_secret", privateKey, RunSteps.Of("other", tool: "set_secret"), _ => StoreSecretAsync(privateKey, name, value, feature));
 
     [Tool("list_secrets", Title = "List a lambda's secrets", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("The lambda's secrets by name - never their values: whether secrets are switched on, what is stored and when, which names the code reads with Secret.ReadAsync and have no value yet (missing) - what the user still has to set - and which it only uses when they are there, checked with Secret.ExistsAsync (optional). With feature, that feature's copy.")]
     public ValueTask<object> ListSecrets(IRequest request, [Summary(McpToolFields.PrivateKeyOrDemo)] string privateKey,
                                          [Summary("List this feature's copy instead.")] string? feature = null)
-        => runner.RecordingAsync(request, "list_secrets", RunSteps.Of("secrets", feature), _ => SecretsAsync(privateKey, feature));
+        => runner.RecordingAsync(request, "list_secrets", privateKey, RunSteps.Of("secrets", feature), _ => SecretsAsync(privateKey, feature));
 
     [Tool("delete_secret", Title = "Delete a secret", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Remove a secret. Code that reads it with Secret.ReadAsync fails from its next call on. Only when the user asks for it, or a secret you stored yourself is no longer used. With feature, from that feature's copy instead.")]
     public ValueTask<object> DeleteSecret(IRequest request, [Summary(McpToolFields.PrivateKey)] string privateKey,
                                           [Summary("The name, as stored - names are case sensitive.")] string name,
                                           [Summary("Delete from this feature's copy instead.")] string? feature = null)
-        => runner.RecordingAsync(request, "delete_secret", RunSteps.Of("other", tool: "delete_secret"), _ => RemoveSecretAsync(privateKey, name, feature));
+        => runner.RecordingAsync(request, "delete_secret", privateKey, RunSteps.Of("other", tool: "delete_secret"), _ => RemoveSecretAsync(privateKey, name, feature));
 
     #endregion
 
@@ -109,7 +109,7 @@ internal sealed class DataMcpTools(McpToolRunner runner, ILambdaLookup meta, IFe
         if (attachment is { Length: > 0 })
         {
             // the bytes as the person sent them, without passing through the agent
-            var found = await agents.ReadFileAsync(attachment.Trim().ToLowerInvariant())
+            var found = await agents.ReadFileAsync(attachment.Trim().ToLowerInvariant(), author)
                      ?? throw LambdaException.NotFound($"There is no attachment '{attachment}' (any more).");
 
             using var stream = new MemoryStream(found.Content);

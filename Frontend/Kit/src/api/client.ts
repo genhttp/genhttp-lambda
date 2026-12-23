@@ -6,6 +6,8 @@
  * and followRun, through the index.
  */
 
+import { eventsOf } from './stream';
+
 export class ApiError extends Error {
   /**
    * What kind of refusal the platform says it is - `Forbidden`, `Blocked`, … -
@@ -148,6 +150,64 @@ export function followRun<T>(url: string, event: string, take: (progress: T) => 
       gone();
     }
   };
+
+  return close;
+}
+
+/**
+ * Follows a run as followRun does, on a route that asks for the operator's
+ * token: a browser's own EventSource sends no header, and a token in the
+ * address would end up in every log on the way. So the stream is read here.
+ *
+ * It is not picked up again by itself where it breaks: gone is told, and the
+ * caller reads, which says whether there is anything left to follow.
+ */
+export function followWithToken<T>(token: string, path: string, event: string, take: (progress: T) => void, over: (progress: T) => boolean, gone: () => void): () => void {
+  const control = new AbortController();
+  let closed = false;
+
+  const close = () => {
+    closed = true;
+    control.abort();
+  };
+
+  const read = async () => {
+    const response = await fetch(`${base}${path}`, withToken(token, { headers: { Accept: 'text/event-stream' }, signal: control.signal }));
+
+    if (!response.ok || !response.body) {
+      return;
+    }
+
+    for await (const { event: name, data } of eventsOf(response.body)) {
+      if (closed) return;
+
+      if (name !== event) continue;
+
+      let progress: T;
+
+      try {
+        progress = JSON.parse(data) as T;
+      } catch {
+        continue;
+      }
+
+      take(progress);
+
+      if (over(progress)) {
+        close();
+        return;
+      }
+    }
+  };
+
+  void read()
+    .catch(() => undefined)
+    .then(() => {
+      if (!closed) {
+        close();
+        gone();
+      }
+    });
 
   return close;
 }

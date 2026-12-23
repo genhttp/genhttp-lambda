@@ -26,20 +26,34 @@ public sealed class AgentContext(AgentRunRecords records, AgentAttachments attac
     /// <summary>
     /// The run as the agent is handed it.
     /// </summary>
-    /// <param name="credential">The run's credential, which its calls carry</param>
-    /// <param name="lambda">The app it works on; nothing for a build</param>
-    /// <param name="history">The conversation the page sent, taken where the platform keeps no earlier run of the app</param>
-    public async ValueTask<AgentRun> MakeAsync(AgentRunEntity run, string credential, AgentLambda? lambda, IReadOnlyList<ConversationTurn>? history,
-                                               AgentRunEntity? previous, CancellationToken cancellation = default)
+    public async ValueTask<AgentRun> MakeAsync(AgentOrder order, CancellationToken cancellation = default)
     {
-        var conversation = run.LambdaId is { } id ? await ConversationOfAsync(id, run.Id, cancellation) : [];
+        var (run, previous) = (order.Run, order.Previous);
 
-        if (conversation.Count == 0)
+        IReadOnlyList<AgentTurn> conversation;
+        IReadOnlyList<string> carried;
+
+        if (run.Conversation is { } talk)
         {
-            conversation = [.. (AgentInput.History(history) ?? []).Select(t => new AgentTurn(t.Prompt ?? "", t.Reply))];
+            var earlier = (await records.OfConversationAsync(talk, cancellation)).Where(r => r.Id != run.Id).ToList();
+
+            conversation = await ConversationOfAsync(earlier, cancellation);
+
+            carried = [.. earlier.Select(r => r.Id).Reverse()];
+        }
+        else
+        {
+            conversation = run.LambdaId is { } id ? await ConversationOfAsync(id, run.Id, cancellation) : [];
+
+            if (conversation.Count == 0)
+            {
+                conversation = [.. (AgentInput.History(order.History) ?? []).Select(t => new AgentTurn(t.Prompt ?? "", t.Reply))];
+            }
+
+            carried = await CarriedAsync(previous, cancellation);
         }
 
-        var files = await attachments.OfferedAsync(run.Id, run.LambdaId, await CarriedAsync(previous, cancellation), cancellation);
+        var files = await attachments.OfferedAsync(run.Id, run.LambdaId, carried, cancellation);
 
         var audience = new AgentAudience(run.Language ?? "en",
                                          run.View == EditorView.Simple ? AgentView.Simple : AgentView.Full,
@@ -53,12 +67,44 @@ public sealed class AgentContext(AgentRunRecords records, AgentAttachments attac
 
         var home = options.PublicUrl?.TrimEnd('/') ?? "";
 
-        var access = new AgentAccess($"{home}/{PlatformRoutes.Mcp}", $"{home}{PlatformRoutes.ApiBase}", IAgentService.CredentialHeader, credential);
+        var access = new AgentAccess($"{home}/{PlatformRoutes.Mcp}", $"{home}{PlatformRoutes.ApiBase}", IAgentService.CredentialHeader, order.Credential,
+                                     run.Kind == AgentRunKind.Operate ? $"{home}/{PlatformRoutes.Admin}/{PlatformRoutes.Mcp}" : null);
 
         var limits = new AgentLimits(run.TimeLimit is { } seconds ? TimeSpan.FromSeconds(seconds) : null, run.StepLimit);
 
-        return new AgentRun(run.Id, run.Kind == AgentRunKind.Build ? AgentTask.Build : AgentTask.Change, run.Prompt, files, conversation, audience, access,
-                            lambda, StoredOptions.Read(run.Options), limits, await ContinuationOfAsync(run, previous, cancellation));
+        return new AgentRun(run.Id, TaskOf(run.Kind), run.Prompt, files, conversation, audience, access,
+                            order.Target, StoredOptions.Read(run.Options), limits, await ContinuationOfAsync(run, previous, cancellation));
+    }
+
+    private static AgentTask TaskOf(AgentRunKind kind) => kind switch
+    {
+        AgentRunKind.Build => AgentTask.Build,
+        AgentRunKind.Change => AgentTask.Change,
+        AgentRunKind.Operate => AgentTask.Operate,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No such run.")
+    };
+
+    /// <summary>
+    /// The earlier runs of a conversation of the operator's as its turns.
+    /// </summary>
+    /// <remarks>
+    /// One that ended without an answer - stopped, out of time - has what the
+    /// records say it did in its place: the next run would otherwise not know
+    /// that half of the lambdas are done.
+    /// </remarks>
+    private async ValueTask<IReadOnlyList<AgentTurn>> ConversationOfAsync(IReadOnlyList<AgentRunEntity> earlier, CancellationToken cancellation)
+    {
+        var replies = new Dictionary<string, string?>(StringComparer.Ordinal);
+
+        foreach (var run in earlier.TakeLast(AgentInput.MostTurns))
+        {
+            replies[run.Id] = run.Message ?? $"(This run ended without an answer. The platform's records: {await outcome.FactsAsync(run, cancellation)})";
+        }
+
+        var files = await records.FilesOfAsync([.. earlier.Select(r => r.Id)], cancellation);
+
+        return [.. AgentInput.CutForOperator(earlier, r => r.Prompt, r => replies.GetValueOrDefault(r.Id))
+                             .Select(t => new AgentTurn(t.Prompt, t.Reply, NamesOf(files.Where(f => f.Direction == AgentFileDirection.Attached && f.RunId == t.Turn.Id))))];
     }
 
     /// <summary>
@@ -118,9 +164,11 @@ public sealed class AgentContext(AgentRunRecords records, AgentAttachments attac
             return null;
         }
 
-        var deeds = AgentOutcome.DeedsOf(await outcome.ReadAsync(previous, cancellation));
+        var facts = previous.Kind == AgentRunKind.Operate
+            ? await outcome.FactsAsync(previous, cancellation)
+            : FactsOf(AgentOutcome.DeedsOf(await outcome.ReadAsync(previous, cancellation)));
 
-        return new AgentContinuation(kind, previous.Id, previous.Prompt, previous.Ending == AgentEnding.Asked ? previous.Message : null, FactsOf(deeds));
+        return new AgentContinuation(kind, previous.Id, previous.Prompt, previous.Ending == AgentEnding.Asked ? previous.Message : null, facts);
     }
 
     /// <summary>

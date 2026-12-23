@@ -6,6 +6,7 @@ import { ApiError, api, refusedToken, type AdminOverview } from '@genhttp-lambda
 import { IconLock, IconSpinner } from '@genhttp-lambda/kit/components/Icons';
 import { PhoneNav, SideNav, type NavEntry, type NavGroup } from '@genhttp-lambda/kit/components/Navigation';
 import { AgentSection } from '../console/AgentSection';
+import { AssistantSection } from '../console/AssistantSection';
 import { BlocksSection } from '../console/BlocksSection';
 import { BrandingSection } from '../console/BrandingSection';
 import { CapabilitiesSection } from '../console/CapabilitiesSection';
@@ -31,7 +32,7 @@ import { usePageMeta } from '@genhttp-lambda/kit/meta';
 import { askPlatform } from '@genhttp-lambda/kit/site';
 import type { Theme } from '@genhttp-lambda/kit/theme';
 
-type SectionId = 'dashboard' | 'statistics' | 'lambdas' | 'requests' | 'blocks' | 'problems' | 'server' | 'storage' | 'log' | 'settings' | 'limits' | 'capabilities'
+type SectionId = 'dashboard' | 'assistant' | 'statistics' | 'lambdas' | 'requests' | 'blocks' | 'problems' | 'server' | 'storage' | 'log' | 'settings' | 'limits' | 'capabilities'
   | 'branding' | 'shared' | 'integrations' | 'usage' | 'quiet' | 'guide' | 'agent';
 
 /** Sections that were renamed or folded into another, by their old address. */
@@ -40,7 +41,9 @@ const MOVED: Record<string, SectionId> = { connectivity: 'requests' };
 /*
  * The sections in groups, as the editor has them, because a dozen in one
  * list is a list nobody reads. The dashboard first, under no heading: what
- * waits and how the installation is doing, where the operator starts. Then
+ * waits and how the installation is doing, where the operator starts - and
+ * below it the assistant, which works across all the others, where the
+ * installation has an agent that does (owner). Then
  * the lambdas - counted, every one of them, and what they ask for. Then
  * what keeps the installation safe from what runs on it: the addresses
  * refused. Then how the installation runs: what keeps going wrong across
@@ -58,6 +61,7 @@ const MOVED: Record<string, SectionId> = { connectivity: 'requests' };
 const GROUPS: { id: string; label: string | null; sections: { id: SectionId; label: string; note: string }[] }[] = [
   { id: 'start', label: null, sections: [
     { id: 'dashboard', label: 'Dashboard', note: 'Pending actions and overall system status' },
+    { id: 'assistant', label: 'Assistant', note: 'Have the built-in agent look into something or get it done' },
   ] },
   { id: 'lambdas', label: 'Lambdas', sections: [
     { id: 'statistics', label: 'Statistics', note: 'Counts by state, tier, and enabled features' },
@@ -78,7 +82,7 @@ const GROUPS: { id: string; label: string | null; sections: { id: SectionId; lab
     { id: 'branding', label: 'Branding', note: 'Site name, logo, colors, and fonts' },
     { id: 'shared', label: 'Shared files', note: 'Fonts, images, and static files for branding, guides, and apps' },
     { id: 'guide', label: 'Guide', note: 'Platform guide for agents with your custom rules' },
-    { id: 'agent', label: 'Build agent', note: 'Build agent settings, models, and usage' },
+    { id: 'agent', label: 'Build agent', note: 'Build agent and assistant settings, models, and usage' },
     { id: 'settings', label: 'Settings', note: 'Runtime platform settings applied without a restart' },
     { id: 'limits', label: 'Limits', note: 'Per-tier and global lambda resource limits' },
     { id: 'integrations', label: 'Integrations', note: 'Configured database, storage, secrets, logging, and agent providers' },
@@ -182,7 +186,7 @@ export function Admin({ theme }: { theme: Theme }) {
     id: group.id,
     label: group.label,
     entries: group.sections
-      .filter((item) => item.id !== 'branding' || brandable)
+      .filter((item) => (item.id !== 'branding' || brandable) && (item.id !== 'assistant' || overview?.assistant))
       .map((item) => ({ id: item.id, to: pathOf(item.id), label: item.label, ...mark(item.id, overview) })),
   })).filter((group) => group.entries.length > 0);
 
@@ -244,8 +248,8 @@ export function Admin({ theme }: { theme: Theme }) {
 }
 
 /**
- * The section the address names, or the page of one lambda or problem where
- * it names one too.
+ * The section the address names, or the page of one lambda, problem or
+ * conversation where it names one too.
  */
 function view(section: SectionId, detail: string | undefined, access: Access): ReactNode {
   switch (section) {
@@ -253,6 +257,8 @@ function view(section: SectionId, detail: string | undefined, access: Access): R
       return detail ? <ProblemDetail key={detail} access={access} id={Number(detail)} /> : <ProblemsSection access={access} />;
     case 'lambdas':
       return detail ? <LambdaDetail key={detail} access={access} publicKey={decodeURIComponent(detail)} /> : <LambdasSection access={access} />;
+    case 'assistant':
+      return <AssistantSection access={access} id={detail || undefined} />;
     case 'statistics':
       return <StatisticsSection access={access} />;
     case 'requests':

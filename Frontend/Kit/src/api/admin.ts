@@ -288,6 +288,14 @@ export interface AgentUsage {
   seconds: number;
   options: { option: string; values: { value: string; runs: number; seconds: number }[] }[];
   tasks?: AgentTaskUsage | null;
+  /** The runs of the panel's assistant, in none of the figures above; absent where there were none. */
+  operator?: {
+    runs: number;
+    seconds: number;
+    options: { option: string; values: { value: string; runs: number; seconds: number }[] }[];
+    inputTokens?: number | null;
+    outputTokens?: number | null;
+  } | null;
 }
 
 /** The volume of the data directory. */
@@ -313,6 +321,8 @@ export interface AdminOverview {
   newest: LambdaOverview[];
   /** Lambdas with server errors in the last hour, the most first. */
   failing: LambdaActivity[];
+  /** Whether the panel has an assistant, which decides whether there is a section for it. */
+  assistant?: boolean;
 }
 
 /** What one lambda takes of the room. */
@@ -493,6 +503,12 @@ export interface AdminAgentSettings {
   taskOptions?: Record<string, string> | null;
   /** Operator-selected maximum timeout (seconds) and turns for app tasks. */
   taskLimits?: AgentLimits | null;
+  /** Whether the panel has an assistant: the agent takes runs for the operator. */
+  assistant?: boolean;
+  /** Operator-selected options for the runs of the assistant; omitted entries use integration defaults. */
+  operatorOptions?: Record<string, string> | null;
+  /** What a run of the assistant may take. */
+  operatorLimits?: AgentLimits | null;
 }
 
 /** What the operator decides about the build agent; what is left out stays as it is. */
@@ -504,6 +520,8 @@ export interface AdminAgentChange {
   limits?: AgentLimits;
   taskOptions?: Record<string, string | null>;
   taskLimits?: AgentLimits;
+  operatorOptions?: Record<string, string | null>;
+  operatorLimits?: AgentLimits;
 }
 
 /** One run of the agent, as the panel lists it. */

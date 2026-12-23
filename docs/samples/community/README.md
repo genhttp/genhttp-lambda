@@ -43,7 +43,8 @@ any public site, or with `LAMBDA_AGENT_WEB=named` in `.env` only the sites a
 request names (*"look at myoldhomepage.com and make a new version of it"*),
 as before 0.12.0, or with `off` none. It searches the web as well, with
 Anthropic's web search, unless `LAMBDA_AGENT_SEARCH=false`. Which models and efforts people may choose, and what a run
-may take, is set in the panel, under **Build agent**.
+may take, is set in the panel, under **Build agent**. The same agent also works for
+you there: ask it in the panel's **Assistant** what is going on, or to repair an app.
 
 On other models than Anthropic's - Hetzner's, for now, as an experiment -
 [docs/samples/hetzner](../hetzner/README.md) has the same installation with the

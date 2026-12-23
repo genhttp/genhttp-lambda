@@ -98,7 +98,7 @@
     outline-offset: 2px;
   }
 
-  html.dark :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  :where(html.dark) :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
     outline-color: rgb(var(--accent-400));
   }
 

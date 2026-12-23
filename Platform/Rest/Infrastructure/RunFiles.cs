@@ -1,5 +1,6 @@
 using System.Text;
 
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Services.Agents;
@@ -24,6 +25,31 @@ internal static class RunFiles
 {
 
     private static readonly HashSet<string> Shown = new(StringComparer.Ordinal) { "image/png", "image/jpeg", "image/gif", "image/webp" };
+
+    /// <summary>
+    /// Reads a file that is sent as the body of a request, and never holds
+    /// more of it than one may take.
+    /// </summary>
+    public static async ValueTask<byte[]> ReceiveAsync(Stream body, long most)
+    {
+        using var read = new MemoryStream();
+
+        var chunk = new byte[64 * 1024];
+
+        int got;
+
+        while ((got = await body.ReadAsync(chunk)) > 0)
+        {
+            if (read.Length + got > most)
+            {
+                throw new ProviderException(ResponseStatus.RequestEntityTooLarge, $"That file is larger than the {most / 1024 / 1024} MB the agent takes.");
+            }
+
+            read.Write(chunk, 0, got);
+        }
+
+        return read.ToArray();
+    }
 
     public static IResponse Serve(IRequest request, (RunFile File, byte[] Content) found)
     {

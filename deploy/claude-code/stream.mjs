@@ -8,7 +8,7 @@
 
 import { StringDecoder } from 'node:string_decoder';
 
-import { FETCH_TOOL, HAND_OVER_TOOL, SEARCH_TOOL, allowedOf, clip, modelOf } from './config.mjs';
+import { FETCH_TOOL, HAND_OVER_TOOL, SEARCH_TOOL, allows, clip, modelOf } from './config.mjs';
 import { costOf, retryOf } from './provider.mjs';
 import { handedOver } from './prompts.mjs';
 
@@ -389,7 +389,7 @@ export function createStreamState(config, job, hooks = {}) {
           // only a tool the run may call reaches the platform, so only its
           // errors are the platform's refusals; the CLI turns away any other
           // in words of its own, which are no step's problem
-          const platform = allowedOf(job).includes(name);
+          const platform = allows(job, name);
 
           calls.set(part.id, { tool, platform, input: part.input, step: onStep(beginStep(tool, part.input)) });
           closing = '';

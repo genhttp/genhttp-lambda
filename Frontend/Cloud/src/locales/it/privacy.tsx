@@ -6,7 +6,7 @@ export const privacy: Messages['privacy'] = {
     <>Questa traduzione è solo informativa. Fa fede la {english('versione inglese')} di questa pagina.</>
   ),
   intro:
-    'Questa informativa spiega quali dati raccoglie questo sito, come vengono utilizzati, per quanto tempo vengono conservati e chi li riceve. In breve: non ci sono account utente, pubblicità né tracciamento di terze parti. Il server registra le richieste per mantenere attivo il servizio e prevenire abusi, mentre i prompt inviati all’agente di creazione integrato vengono elaborati da Anthropic.',
+    'Questa informativa spiega quali dati raccoglie questo sito, come vengono utilizzati, per quanto tempo vengono conservati e chi li riceve. In breve: non ci sono account utente, pubblicità né tracciamento di terze parti. Il server registra le richieste per mantenere attivo il servizio e prevenire abusi, e ciò che viene chiesto all’agente integrato, insieme a ciò che legge per rispondere, viene elaborato da Anthropic.',
   sections: {
     whoTitle: 'Titolare del trattamento',
     who: 'La persona indicata di seguito gestisce questo sito ed è responsabile del trattamento dei dati personali ai sensi del Regolamento generale sulla protezione dei dati dell’UE (GDPR). Per qualsiasi domanda sulla privacy, contatta questo indirizzo:',
@@ -50,6 +50,8 @@ export const privacy: Messages['privacy'] = {
     ),
     agentKept:
       'Il server conserva ogni richiesta inviata all’agente di creazione (inclusi i file allegati, le risposte, i passaggi eseguiti e i file generati) per 30 giorni, in modo che la pagina di creazione e l’editor possano mostrare la cronologia e mantenere il contesto. I file caricati ma mai inviati vengono eliminati dopo un’ora e tutti i dati di esecuzione vengono eliminati se l’app viene cancellata. Gli amministratori possono consultare le richieste e gli allegati allo stesso modo dei log del server. Le richieste vengono inoltre registrate per intero nel log del server, mentre estratti troncati e i nomi host dei siti web visitati compaiono nel log del servizio di creazione (entrambi a dimensione fissa). L’agente riassume anche la tua richiesta nelle note di versione. Inoltre, la pagina di creazione salva l’elenco delle tue app, i link di modifica e la cronologia della chat nella memoria locale del browser, accessibile a chiunque utilizzi quel profilo browser. Se colleghi un tuo agente esterno (come Claude o Claude Code), le tue richieste vengono inviate direttamente a quel fornitore e noi riceviamo soltanto il codice e i metadati trasmessi dal tuo agente.',
+    agentOperators:
+      'Gli amministratori possono usare l’agente integrato anche per gestire questo sito, ad esempio per trovare la causa di un errore, esaminare l’utilizzo o gestire gli abusi. Per un’attività di questo tipo, l’agente può leggere ciò che possono leggere gli amministratori: i log del server, inclusi indirizzi IP e user agent, le statistiche e il codice, le voci e i file delle lambda. Ciò che legge viene inviato ad Anthropic PBC negli Stati Uniti, come descritto sopra. Durante queste attività non può leggere le chiavi e le password memorizzate né accedere al web. Il server conserva queste conversazioni, compresi i passaggi compiuti e gli eventuali file, per 30 giorni, e solo gli amministratori possono vederle. La base giuridica è il nostro legittimo interesse a mantenere il servizio funzionante e sicuro (art. 6, par. 1, lett. f GDPR).',
 
     lambdasTitle: 'Responsabilità per le lambda ospitate',
     lambdas:
@@ -81,5 +83,5 @@ export const privacy: Messages['privacy'] = {
       'Hai inoltre il diritto di proporre reclamo a un’autorità di controllo per la protezione dei dati nel luogo in cui vivi o in cui operiamo. La nostra autorità di controllo competente è il Commissario statale per la protezione dei dati e la libertà d’informazione del Baden-Württemberg (LfDI Baden-Württemberg).',
   },
   change: 'Aggiorniamo questa informativa ogni volta che il sito cambia. Fa sempre fede la versione attuale pubblicata in questa pagina.',
-  updated: 'Ultimo aggiornamento: 30 settembre 2026.',
+  updated: 'Ultimo aggiornamento: 23 dicembre 2026.',
 };

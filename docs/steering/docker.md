@@ -57,3 +57,9 @@ Read whole before changing a Dockerfile (`Hosts/*/Dockerfile`, `deploy/claude-co
   **(owner)**, though an `await` inside `await using` counts branches nobody
   wrote. CA1873 is off **(owner)** (`Directory.Build.props`): every log call
   with arguments trips it, and every change logs.
+
+## Engines
+
+A host starts on GenHTTP's internal engine, which runs anywhere; Ioxide
+(`LAMBDA_ENGINE=ioxide`) needs Linux and io_uring, and
+is never fallen back to.

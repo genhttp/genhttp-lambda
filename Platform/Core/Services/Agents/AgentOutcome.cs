@@ -107,6 +107,49 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
                                   run.Continues, run.Created);
     }
 
+    /// <summary>
+    /// How a message to the assistant of the panel is getting on.
+    /// </summary>
+    public async ValueTask<AssistantRun> AssistantAsync(AgentRunEntity run, CancellationToken cancellation = default)
+    {
+        var read = await ReadAsync(run, cancellation);
+
+        var steps = StepsOf(read, int.MaxValue);
+
+        var ended = run.State == AgentRunState.Ended;
+
+        return new AssistantRun(run.Id, StateOf(run), run.Prompt, run.Created,
+                                steps.Count > ShownToOperator ? steps.Skip(steps.Count - ShownToOperator).ToList() : steps,
+                                Math.Max(0, steps.Count - ShownToOperator),
+                                await ChangesOfAsync(read, cancellation),
+                                ended ? run.Message : null, run.Ending == AgentEnding.Asked,
+                                run.Ending is { } ending ? ReasonOf(ending) : null,
+                                run.Ending is null or AgentEnding.Completed or AgentEnding.Asked ? null : run.Detail,
+                                WaitOf(run), SecondsOf(run), run.TimeLimit, read.Options, AttachedOf(read), ReturnedOf(read));
+    }
+
+    /// <summary>
+    /// How many steps of a run of the operator's are shown: enough to follow
+    /// what is done to every lambda of an installation, one after the other.
+    /// </summary>
+    private const int ShownToOperator = 1000;
+
+    /// <summary>
+    /// The state of a run of the operator's: done where the assistant finished
+    /// what it had to say, whatever that was.
+    /// </summary>
+    public static string StateOf(AgentRunEntity run) => run.State switch
+    {
+        AgentRunState.Starting or AgentRunState.Queued => "queued",
+        AgentRunState.Working or AgentRunState.Waiting => "running",
+        _ => run.Ending switch
+        {
+            AgentEnding.Cancelled => "cancelled",
+            AgentEnding.Completed or AgentEnding.Asked or AgentEnding.Declined => "done",
+            _ => "failed"
+        }
+    };
+
     private static string StateOf(RunRecord read, bool done) => read.Run.State switch
     {
         AgentRunState.Starting or AgentRunState.Queued => "queued",
@@ -153,7 +196,8 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
     /// calls do, what the agent said and did beyond it, and the files it
     /// handed back, in the order they happened.
     /// </summary>
-    private static IReadOnlyList<AgentStep> StepsOf(RunRecord read)
+    /// <param name="most">How many are kept, the most recent ones, which are those anybody is still reading</param>
+    private static List<AgentStep> StepsOf(RunRecord read, int most = 200)
     {
         var from = read.Run.Started ?? read.Run.Created;
 
@@ -183,9 +227,7 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
             steps.RemoveAt(steps.Count - 1);
         }
 
-        // a long run keeps its most recent steps, which are the ones anybody
-        // is still reading
-        return steps.Count > 200 ? steps[^200..] : steps;
+        return steps.Count > most ? steps[^most..] : steps;
     }
 
     private static IReadOnlyList<RunFile> AttachedOf(RunRecord read)
@@ -305,6 +347,144 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
         }
 
         return new Deeds(saved == 0 ? null : saved, online, wrote, started, feature, name, [.. settings.Distinct()], created);
+    }
+
+    /// <summary>
+    /// What a run of the operator's changed, lambda by lambda, in the order it
+    /// got to them. One that is gone meanwhile is left out: that it was deleted
+    /// is a step.
+    /// </summary>
+    private async ValueTask<IReadOnlyList<AssistantChange>> ChangesOfAsync(RunRecord read, CancellationToken cancellation)
+    {
+        var names = await records.NamesOfAsync([.. read.Effects.Select(e => e.LambdaId).Distinct()], cancellation);
+
+        var changes = new List<AssistantChange>();
+
+        foreach (var lambda in read.Effects.GroupBy(e => e.LambdaId))
+        {
+            if (!names.TryGetValue(lambda.Key, out var name))
+            {
+                continue;
+            }
+
+            int? saved = null, online = null;
+
+            var created = false;
+            var drafts = new Dictionary<string, string?>(StringComparer.Ordinal);
+            var settings = new List<string>();
+
+            foreach (var effect in lambda)
+            {
+                switch (effect.Kind)
+                {
+                    case AgentEffectKind.Created:
+                        created = true;
+                        break;
+
+                    case AgentEffectKind.Saved or AgentEffectKind.Merged:
+                        saved = Math.Max(saved ?? 0, effect.Version ?? 0);
+                        online = effect.Online == true ? effect.Version : online;
+
+                        if (effect is { Kind: AgentEffectKind.Merged, Feature: { } merged })
+                        {
+                            drafts.Remove(merged);
+                        }
+
+                        break;
+
+                    // a draft's own preview is no version of the lambda
+                    case AgentEffectKind.Deployed when effect.Feature == null:
+                        online = effect.Version;
+                        break;
+
+                    case AgentEffectKind.Started or AgentEffectKind.Drafted when effect.Feature is { } draft:
+                        drafts[draft] = effect.Name ?? drafts.GetValueOrDefault(draft);
+                        break;
+
+                    case AgentEffectKind.Discarded when effect.Feature is { } gone:
+                        drafts.Remove(gone);
+                        break;
+
+                    case AgentEffectKind.Enabled when effect.Name != null:
+                        settings.Add(effect.Name);
+                        break;
+
+                    case AgentEffectKind.Requested:
+                        settings.Add(RequestedPrefix + (effect.Name ?? CapabilityIds.Connectivity));
+                        break;
+
+                    case AgentEffectKind.Counted:
+                        settings.Add("analytics");
+                        break;
+
+                    case AgentEffectKind.Published:
+                        settings.Add("source");
+                        break;
+
+                    case AgentEffectKind.Showcased:
+                        settings.Add("showcase");
+                        break;
+
+                    case AgentEffectKind.Viewed:
+                        settings.Add("view");
+                        break;
+
+                    case AgentEffectKind.Wrote or AgentEffectKind.Removed:
+                        settings.Add("files");
+                        break;
+                }
+            }
+
+            changes.Add(new AssistantChange(name, created, saved, online, [.. drafts.Values.Select(d => d ?? "draft")], [.. settings.Distinct()]));
+        }
+
+        return changes;
+    }
+
+    /// <summary>
+    /// What a run of the operator's did, in a line for the run that comes
+    /// after it.
+    /// </summary>
+    public async ValueTask<string> FactsAsync(AgentRunEntity run, CancellationToken cancellation = default)
+    {
+        var changes = await ChangesOfAsync(await ReadAsync(run, cancellation), cancellation);
+
+        if (changes.Count == 0)
+        {
+            return "it changed no lambda.";
+        }
+
+        return string.Join("; ", changes.Select(c =>
+        {
+            var facts = new List<string>();
+
+            if (c.Created)
+            {
+                facts.Add("created it");
+            }
+
+            if (c.Saved is { } saved)
+            {
+                facts.Add($"saved version {saved}");
+            }
+
+            if (c.Online is { } online)
+            {
+                facts.Add($"put version {online} online");
+            }
+
+            if (c.Drafts.Count > 0)
+            {
+                facts.Add($"left the draft {string.Join(", ", c.Drafts.Select(d => $"'{d}'"))} open");
+            }
+
+            if (c.Settings.Count > 0)
+            {
+                facts.Add($"changed {string.Join(", ", c.Settings)}");
+            }
+
+            return $"{c.Lambda}: {(facts.Count > 0 ? string.Join(", ", facts) : "nothing that stayed")}";
+        })) + ".";
     }
 
     /// <summary>

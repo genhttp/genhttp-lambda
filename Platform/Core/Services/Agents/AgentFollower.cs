@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using GenHTTP.Lambda.Data.Entities;
 using GenHTTP.Lambda.Api.Agents;
 using GenHTTP.Lambda.Api.Files;
+using GenHTTP.Lambda.Infrastructure;
 
 using Microsoft.Extensions.Logging;
 
@@ -25,6 +26,11 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// the agent system still has. A run the agent system knows nothing of ends
 /// as lost, and so does one that is long overdue - what it did is in the
 /// records either way.
+/// </para>
+/// <para>
+/// A run of the operator's may have no limit at all, to work through every
+/// lambda for as long as that takes. It is never overdue while the agent
+/// system answers for it, and lost only once that has not for a day.
 /// </para>
 /// <para>
 /// Exactly one server of an installation follows a run: it claims the run in
@@ -190,6 +196,7 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
 
                     if (silent == null || silent.State == AgentRunState.Ended)
                     {
+                        await StopAsync(silent, run);
                         return;
                     }
 
@@ -219,6 +226,7 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
 
                 if (current == null || current.State == AgentRunState.Ended)
                 {
+                    await StopAsync(current, run);
                     return;
                 }
 
@@ -248,8 +256,35 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
         }
     }
 
-    private static bool IsOverdue(AgentRunEntity run)
+    /// <summary>
+    /// Tells the agent system again that a run of the operator's is over, where
+    /// the platform ended it: it did so first, and the agent system may not
+    /// have heard - or on another server.
+    /// </summary>
+    private async ValueTask StopAsync(AgentRunEntity? ended, AgentRunEntity run)
     {
+        if (ended is not { Kind: AgentRunKind.Operate, Ending: AgentEnding.Cancelled })
+        {
+            return;
+        }
+
+        try
+        {
+            await provider!.CancelAsync(new AgentRunHandle(run.Id, run.Reference), CancellationToken.None);
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Failed to tell the agent that run {Run} is over", run.Id);
+        }
+    }
+
+    private bool IsOverdue(AgentRunEntity run)
+    {
+        if (run is { Kind: AgentRunKind.Operate, TimeLimit: null })
+        {
+            return UnreachableSince(run.Id) is { } gone && DateTime.UtcNow - gone > Longest;
+        }
+
         var since = run.Started ?? run.Created;
 
         var may = run.TimeLimit is { } seconds ? TimeSpan.FromSeconds(seconds) : Longest;
@@ -347,7 +382,7 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
 
                 if (!await HasAsync(id, Told(happened), cancellation))
                 {
-                    await records.AppendAsync(id, run?.LambdaId, AgentRunEventKind.Said, new AgentStep(0, "say", Text: Clip(said.Text.Trim(), 400)),
+                    await records.AppendAsync(id, run?.LambdaId, AgentRunEventKind.Said, new AgentStep(0, "say", Text: Clip(Words(run, said.Text.Trim()), 400)),
                                               Told(happened), at, cancellation);
                 }
 
@@ -395,8 +430,8 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
                     // keeps the ending it was given
                     run.Ending = run.State == AgentRunState.Ended ? run.Ending ?? ended.Ending : ended.Ending;
                     run.State = AgentRunState.Ended;
-                    run.Message = Clip(ended.Message?.Trim(), LongestAnswer);
-                    run.Detail = Clip(ended.Detail?.Trim(), 1000);
+                    run.Message = Clip(Words(run, ended.Message?.Trim()), LongestAnswer);
+                    run.Detail = Clip(Words(run, ended.Detail?.Trim()), 1000) ?? run.Detail;
                     run.Ended ??= at;
                     run.Position = 0;
                     run.WaitReason = null;
@@ -428,8 +463,13 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
             }
         }, cancellation);
 
-    private async ValueTask<bool> HasAsync(string id, string key, CancellationToken cancellation)
-        => (await records.EventsAsync(id, cancellation)).Any(e => e.Key == key);
+    private ValueTask<bool> HasAsync(string id, string key, CancellationToken cancellation) => records.HasEventAsync(id, key, cancellation);
+
+    /// <summary>
+    /// What the agent said, as it is kept: from a run of the operator's,
+    /// without the keys it was handed.
+    /// </summary>
+    private static string? Words(AgentRunEntity? run, string? text) => run?.Kind == AgentRunKind.Operate ? KeyMask.Apply(text, run.Ticket) : text;
 
     /// <summary>
     /// What the agent did beyond the platform, as a step the pages have words for.
@@ -467,7 +507,9 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
 
         var key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
 
-        await files.WriteAsync(FileStore.AgentFiles, key, file.Content, cancellation);
+        var content = run?.Kind == AgentRunKind.Operate ? await Offload.Run(() => KeyMask.Apply(file.Content, run.Ticket), cancellation) : file.Content;
+
+        await files.WriteAsync(FileStore.AgentFiles, key, content, cancellation);
 
         await records.AddFileAsync(new AgentFileEntity
         {
@@ -477,9 +519,9 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
             LambdaId = run?.LambdaId,
             Name = name,
             MediaType = type,
-            Size = file.Content.Length,
-            Sha256 = Convert.ToHexStringLower(SHA256.HashData(file.Content.Span)),
-            Description = Clip(file.Description, 400),
+            Size = content.Length,
+            Sha256 = Convert.ToHexStringLower(SHA256.HashData(content.Span)),
+            Description = Clip(Words(run, file.Description), 400),
             Created = at
         }, cancellation);
 
@@ -488,7 +530,7 @@ public sealed class AgentFollower(AgentRunRecords records, IFileProvider files, 
 
         await MarkAsync(id, returned.Sequence, cancellation);
 
-        logger.LogInformation("Kept file '{Name}' of run {Run} type {Type} size {Size}", name, id, type, file.Content.Length);
+        logger.LogInformation("Kept file '{Name}' of run {Run} type {Type} size {Size}", name, id, type, content.Length);
     }
 
     /// <summary>

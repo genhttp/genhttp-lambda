@@ -8,7 +8,7 @@ export const privacy: Messages['privacy'] = {
     </>
   ),
   intro:
-    'Bu politika, bu sitenin hangi verileri topladığını, bunları nasıl kullandığını, ne kadar süre sakladığını ve kimlerle paylaştığını açıklar. Kısacası: kullanıcı hesabı, reklam ve üçüncü taraf takibi yoktur. Sunucu, hizmeti çalışır durumda tutmak ve kötüye kullanımı önlemek için istekleri kaydeder; yerleşik oluşturma ajanına gönderilen istemler ise Anthropic tarafından işlenir.',
+    'Bu politika, bu sitenin hangi verileri topladığını, bunları nasıl kullandığını, ne kadar süre sakladığını ve kimlerle paylaştığını açıklar. Kısacası: kullanıcı hesabı, reklam ve üçüncü taraf takibi yoktur. Sunucu, hizmeti çalışır durumda tutmak ve kötüye kullanımı önlemek için istekleri kaydeder; yerleşik ajana sorulanlar ve ajanın yanıt vermek için okudukları ise Anthropic tarafından işlenir.',
   sections: {
     whoTitle: 'Veri sorumlusu',
     who: 'Aşağıda belirtilen kişi bu siteyi işletmektedir ve AB Genel Veri Koruma Tüzüğü (GDPR) kapsamında kişisel verilerin işlenmesinden sorumludur. Gizlilikle ilgili her türlü sorunuz için bu adresten iletişime geçebilirsiniz:',
@@ -50,6 +50,8 @@ export const privacy: Messages['privacy'] = {
     ),
     agentKept:
       'Sunucu, oluşturma sayfasının ve editörün geçmişi gösterebilmesi ve bağlamı koruyabilmesi için her oluşturma ajanı isteğini (eklenen dosyalar, yanıtlar, atılan adımlar ve üretilen dosyalar dahil) 30 gün boyunca saklar. Yüklenip hiç gönderilmeyen dosyalar bir saat sonra silinir ve uygulama silinirse tüm çalıştırma verileri de silinir. Yöneticiler, tıpkı sunucu logları gibi istekleri ve ekleri inceleyebilir. İstemler ayrıca sunucu loguna tam olarak kaydedilir; kısaltılmış özetler ve ziyaret edilen web sitelerinin alan adları ise oluşturma hizmeti logunda yer alır (ikisi de sabit boyutludur). Ajan ayrıca isteğinizi sürüm notlarında özetler. Buna ek olarak, oluşturma sayfası uygulama listenizi, editör linklerinizi ve sohbet geçmişinizi tarayıcınızın yerel depolama alanında saklar; bu verilere aynı tarayıcı profilini kullanan herkes erişebilir. Kendi harici ajanınızı (örneğin Claude veya Claude Code) bağlarsanız istemleriniz doğrudan o sağlayıcıya gider ve biz yalnızca ajanınızın gönderdiği kodu ve üst verileri alırız.',
+    agentOperators:
+      'Yöneticiler, bu siteyi işletmek için de yerleşik ajanı kullanabilir; örneğin bir hatanın nedenini bulmak, kullanımı incelemek veya kötüye kullanımla ilgilenmek için. Böyle bir görevde ajan, yöneticilerin okuyabildiklerini okuyabilir: IP adresleri ve kullanıcı aracısı bilgileri dahil sunucu günlükleri, istatistikler ve lambdaların kodu, kayıtları ve dosyaları. Ajanın okudukları, yukarıda açıklandığı şekilde Amerika Birleşik Devletleri’ndeki Anthropic PBC’ye gönderilir. Ajan bu görevler sırasında saklanan anahtarları ve parolaları okuyamaz, web’e de erişemez. Sunucu, atılan adımlar ve varsa dosyalar dahil bu konuşmaları 30 gün boyunca saklar ve bunları yalnızca yöneticiler görebilir. Hukuki dayanak, hizmeti çalışır ve güvenli durumda tutmaya yönelik meşru menfaatimizdir (GDPR Madde 6(1)(f)).',
 
     lambdasTitle: 'Barındırılan lambdaların sorumluluğu',
     lambdas:
@@ -81,5 +83,5 @@ export const privacy: Messages['privacy'] = {
       'Ayrıca yaşadığınız yerdeki veya faaliyet gösterdiğimiz yerdeki bir veri koruma denetim makamına şikâyette bulunma hakkınız da vardır. Bizim bağlı olduğumuz denetim makamı, Baden-Württemberg Eyaleti Veri Koruma ve Bilgi Edinme Özgürlüğü Komiserliği’dir (LfDI Baden-Württemberg).',
   },
   change: 'Site değiştiğinde bu politikayı güncelleriz. Her zaman bu sayfada yer alan güncel sürüm geçerlidir.',
-  updated: 'Son güncelleme: 30 Eylül 2026.',
+  updated: 'Son güncelleme: 23 Aralık 2026.',
 };

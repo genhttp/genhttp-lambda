@@ -7,8 +7,9 @@ Read whole before changing `platform_guide` (`GuideDocument`), the MCP instructi
 These rules reach agents through more than one door. Change them in every
 place at once, worded the same: the MCP instructions (a line, where the rule
 would be broken before the guide is read), the named `platform_guide` section,
-the tool descriptions where they apply, the build agent's brief, a
-repository's `AGENTS.md`, and the reference.
+the tool descriptions where they apply, the build agent's brief - and the
+assistant's (`operate.mjs`), where the rule is about changing a lambda somebody
+has - a repository's `AGENTS.md`, and the reference.
 
 | Rule | `platform_guide` section |
 |---|---|

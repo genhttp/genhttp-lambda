@@ -19,8 +19,16 @@ namespace GenHTTP.Lambda.Api.Agents;
 /// <param name="Cancels">Whether a run can be stopped (<see cref="IAgentProvider.CancelAsync"/>)</param>
 /// <param name="Asks">Whether a run may end with a question for the person (<see cref="AgentEnding.Asked"/>), which their next message answers</param>
 /// <param name="Limits">Which limits it holds a run to</param>
+/// <param name="Operates">
+/// Whether it takes runs of the operator's (<see cref="AgentTask.Operate"/>): it
+/// connects them to the operator's endpoint beside that of the lambdas, gives
+/// them nothing of the web - whatever <paramref name="Web"/> says of its other
+/// runs - and lets them ahead of builds. An agent that does not say so is never
+/// handed one, and the panel offers no assistant.
+/// </param>
 public sealed record AgentCapabilities(AgentDisclosure Disclosure, IReadOnlyList<AgentOption> Options, AgentAttachmentPolicy? Attachments,
-                                       bool ReturnsFiles, AgentWebAccess Web, bool Cancels, bool Asks, AgentLimitSupport Limits)
+                                       bool ReturnsFiles, AgentWebAccess Web, bool Cancels, bool Asks, AgentLimitSupport Limits,
+                                       bool Operates = false)
 {
 
     /// <summary>

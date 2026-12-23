@@ -255,6 +255,11 @@ test('createTaskStreamState and settleTask handle mixed elements, schema fallbac
   assert.equal(settleTask({ cancelled: true }, { finalText: 'ignored', objects: [], files: [], code: 0 }).outcome, 'cancelled');
 });
 
+/** Waits for something to have happened, for as long as a busy machine takes: what follows says what did not. */
+async function until(happened) {
+  for (let i = 0; i < 500 && !happened(); i++) await new Promise(r => setTimeout(r, 10));
+}
+
 test('POST /task streams NDJSON, isolates AGENT_HOSTS cancellation, handles disconnect and never logs user content', async () => {
   const config = configFrom({
     AGENT_HOSTS: JSON.stringify([
@@ -313,7 +318,7 @@ test('POST /task streams NDJSON, isolates AGENT_HOSTS cancellation, handles disc
   const done1 = new Promise(resolve => res1.on('finish', resolve));
   server.emit('request', req1, res1);
 
-  await new Promise(r => setTimeout(r, 20));
+  await until(() => spawned.length > 0);
   assert.equal(spawned.length, 1);
 
   // Host beta cannot cancel host alpha's task (404)
@@ -331,7 +336,7 @@ test('POST /task streams NDJSON, isolates AGENT_HOSTS cancellation, handles disc
     prompt: 'queued prompt'
   });
   server.emit('request', req2, res2);
-  await new Promise(r => setTimeout(r, 20));
+  await until(() => runner.lanes.quick.taskQueue.length > 0);
   assert.equal(runner.lanes.quick.taskQueue.length, 1, 'task 2 is waiting in isolated task queue');
 
   // Disconnecting response 2 cancels task 2 while still queued and removes it

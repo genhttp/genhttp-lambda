@@ -15,7 +15,7 @@ namespace GenHTTP.Lambda.Mcp;
 /// What the operator reads about the installation at a glance and what takes
 /// its room on disk.
 /// </summary>
-public sealed class OverviewOperatorTools(IOperatorOverview overview, ICensusService census, ILogger<OverviewOperatorTools> logger)
+internal sealed class OverviewOperatorTools(OperatorToolRunner runner, IOperatorOverview overview, ICensusService census, ILogger<OverviewOperatorTools> logger)
 {
 
     #region Tools
@@ -23,12 +23,13 @@ public sealed class OverviewOperatorTools(IOperatorOverview overview, ICensusSer
     [Tool("read_overview", Title = "Read the installation at a glance", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("What the panel's dashboard draws: the lambdas counted - in which state and tier, how recent, which features they use, where their versions came from and which the build agent wrote on which model and effort - how many have each capability and ask for it, what waits for the operator (requests for capabilities, blocked addresses, the open problems and which lambdas the newest are about - list_problems has them), the room left on the data directory's volume, the newest lambdas, and those that failed in the last hour. The demos are counted apart.")]
     public ValueTask<object> ReadOverview(IRequest request)
-        => Refusing.Async(() => OverviewAsync(request));
+        => runner.RunAsync(request, OperatorSteps.Of("read_overview"), () => OverviewAsync(request));
 
     [Tool("read_storage", Title = "Read what takes the room", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("The volume of the data directory - how large, how much is free - and what takes the room, by part and by lambda, the largest first, with the lambdas whose data is beyond what their tier allows. Measured every hour in the background; measure: true walks over every file again now, which takes a moment on a large installation and changes nothing.")]
-    public ValueTask<object> ReadStorage([Summary("Measure again now instead of answering with the last measurement.")] bool measure = false)
-        => Refusing.Async(() => StorageAsync(measure));
+    public ValueTask<object> ReadStorage(IRequest request,
+                                         [Summary("Measure again now instead of answering with the last measurement.")] bool measure = false)
+        => runner.RunAsync(request, OperatorSteps.Of("read_storage"), () => StorageAsync(measure));
 
     #endregion
 

@@ -73,7 +73,10 @@ public static class ApiLayout
                               // whether the build agent builds and changes apps,
                               // and on which models - there with or without one,
                               // so it is decided before the agent is set up
-                              .Add("agent", Resource<AgentSettingsResource>(services, mode).Add(AdminAuthentication.Create(options)));
+                              .Add("agent", Resource<AgentSettingsResource>(services, mode).Add(AdminAuthentication.Create(options)))
+                              // the same agent, working for the operator - not
+                              // found where it does not
+                              .Add("assistant", Resource<AssistantResource>(services, mode).Add(AdminAuthentication.Create(options)));
 
             // the installation's name, logo, colours and fonts, where its
             // host lets the operator give it some - and not there at all

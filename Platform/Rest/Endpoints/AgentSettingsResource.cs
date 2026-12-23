@@ -30,10 +30,10 @@ namespace GenHTTP.Lambda.Rest;
          The agent behind `/build`, the workspace and the editor's Change section is the installation's agent integration, which
          names its options - such as the model it runs on and its effort - and says what it is, where it sends what, and what it
          does: files a message may come with, files it hands back, the web, questions back. The operator decides which option
-         defaults and run limits apply to build and change runs (and to app tasks where supported), and whether the agent builds
-         and changes apps at all. `GET /system` (`build.offer`) says what the pages need to know about it.
+         defaults and run limits apply to build and change runs - to app tasks, where supported, and to the runs of the panel's
+         assistant each their own - and whether the agent builds and changes apps at all. `GET /system` (`build.offer`) says what the pages need to know about it.
          """)]
-public sealed class AgentSettingsResource(IAgentService agents, LambdaOptions options, ILogger<AgentSettingsResource> logger)
+public sealed class AgentSettingsResource(IAgentService agents, IAssistantService assistant, LambdaOptions options, ILogger<AgentSettingsResource> logger)
 {
 
     [ResourceMethod]
@@ -45,7 +45,7 @@ public sealed class AgentSettingsResource(IAgentService agents, LambdaOptions op
              """)]
     [return: Summary("The settings of the agent, and how its system is")]
     public async ValueTask<AgentSettingsResponse> Get()
-        => AgentSettingsResponse.Of(agents, options.AgentUrl, await agents.SystemAsync());
+        => AgentSettingsResponse.Of(agents, assistant, options.AgentUrl, await agents.SystemAsync());
 
     [ResourceMethod(Method.Put)]
     [Summary("Changes the settings of the agent")]
@@ -63,7 +63,7 @@ public sealed class AgentSettingsResource(IAgentService agents, LambdaOptions op
         logger.AgentSettingsChanged(saved);
 
         // the agent system is not asked again: what it says of itself did not change
-        return AgentSettingsResponse.Of(agents, options.AgentUrl, null);
+        return AgentSettingsResponse.Of(agents, assistant, options.AgentUrl, null);
     }
 
     [ResourceMethod("runs")]
@@ -71,7 +71,8 @@ public sealed class AgentSettingsResource(IAgentService agents, LambdaOptions op
     [Remarks("""
              The newest first, while the platform keeps them - a while after they ended: what was asked, on which options, for how
              long and how it ended, the files it came with and handed back, and what it spent where the agent says. For looking into
-             a run that went wrong; the prompts are in the log as well. `GET /attachments/{id}` answers with a file.
+             a run that went wrong; the prompts are in the log as well. `GET /attachments/{id}` answers with a file. The
+             operator's own runs are not among them: they are the conversations of `GET /admin/assistant/conversations`.
              """)]
     [return: Summary("The runs")]
     public async ValueTask<IReadOnlyList<RunListing>> Runs([Summary("How many, at most 100")] int? take = null)
@@ -79,7 +80,7 @@ public sealed class AgentSettingsResource(IAgentService agents, LambdaOptions op
 
     [ResourceMethod("usage")]
     [Summary("Reads how the agent was used")]
-    [Remarks("How many runs there were over the days asked for, today included, and how long they worked - in all, and by each value of each option. Never what they were about.")]
+    [Remarks("How many runs there were over the days asked for, today included, and how long they worked - in all, and by each value of each option; the runs of the panel's assistant are counted apart, in `operator`. Never what they were about.")]
     [return: Summary("The runs and their time, by option")]
     public async ValueTask<AgentUsageSummary> Usage([Summary("Over how many days, today included: 1 to 30, 30 when left out")] int? days = null)
         => await agents.UsageAsync(Math.Clamp(days ?? 30, 1, 30));

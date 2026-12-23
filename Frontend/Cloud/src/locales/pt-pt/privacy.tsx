@@ -6,7 +6,7 @@ export const privacy: Messages['privacy'] = {
     <>Esta tradução é apenas informativa. Só a {english('versão em inglês')} desta política é vinculativa.</>
   ),
   intro:
-    'Esta política explica que dados este site recolhe, como são utilizados, durante quanto tempo são guardados e quem os recebe. Em resumo: não existem contas de utilizador, publicidade nem rastreamento de terceiros. O servidor regista os pedidos para manter o serviço a funcionar e prevenir abusos, e as instruções enviadas para o agente de criação integrado são processadas pela Anthropic.',
+    'Esta política explica que dados este site recolhe, como são utilizados, durante quanto tempo são guardados e quem os recebe. Em resumo: não existem contas de utilizador, publicidade nem rastreamento de terceiros. O servidor regista os pedidos para manter o serviço a funcionar e prevenir abusos, e a Anthropic processa o que é pedido ao agente integrado e o que este lê para responder.',
   sections: {
     whoTitle: 'Responsável pelo tratamento',
     who: 'A pessoa indicada abaixo gere este site e é responsável pelo tratamento de dados pessoais nos termos do Regulamento Geral sobre a Proteção de Dados (RGPD) da UE. Contacta este endereço para quaisquer questões sobre privacidade:',
@@ -49,6 +49,8 @@ export const privacy: Messages['privacy'] = {
     ),
     agentKept:
       'O servidor guarda cada pedido ao agente de criação (incluindo ficheiros anexados, respostas, passos dados e ficheiros gerados) durante 30 dias para que a página de criação e o editor possam mostrar o histórico e manter o contexto. Os ficheiros carregados que nunca chegam a ser enviados são eliminados após uma hora, e todos os dados de execução são eliminados se a app for apagada. Os administradores podem consultar os pedidos e anexos tal como os logs do servidor. As instruções também são registadas na íntegra no log do servidor, e excertos truncados, juntamente com os nomes de anfitrião dos websites visitados, aparecem no log do serviço de criação (ambos de tamanho fixo). O agente também resume o teu pedido nas notas da versão. Além disso, a página de criação guarda a tua lista de apps, os links de edição e o histórico de conversas no armazenamento local do teu browser, acessível a quem usar esse perfil do browser. Se ligares o teu próprio agente externo (como o Claude ou o Claude Code), as tuas instruções vão diretamente para esse fornecedor e nós apenas recebemos o código e os metadados que o teu agente envia.',
+    agentOperators:
+      'Os administradores também podem utilizar o agente integrado para operar este site, por exemplo para encontrar a causa de um erro, analisar a utilização ou lidar com abusos. Numa tarefa deste tipo, o agente pode ler o que os administradores podem ler: os registos do servidor, incluindo endereços IP e agentes de utilizador, as estatísticas e o código, os registos e os ficheiros das lambdas. O que o agente lê é enviado à Anthropic PBC nos Estados Unidos, tal como descrito acima. Durante estas tarefas, não pode ler as chaves e palavras-passe guardadas nem aceder à Web. O servidor guarda estas conversas, incluindo os passos efetuados e quaisquer ficheiros, durante 30 dias, e apenas os administradores as podem ver. O fundamento jurídico é o nosso interesse legítimo em manter o serviço a funcionar e seguro (artigo 6.º, n.º 1, alínea f), do RGPD).',
 
     lambdasTitle: 'Responsabilidade pelas lambdas alojadas',
     lambdas:
@@ -79,5 +81,5 @@ export const privacy: Messages['privacy'] = {
       'Tens também o direito de apresentar uma reclamação junto de uma autoridade de controlo de proteção de dados no local onde resides ou onde operamos. A nossa autoridade de controlo é o Comissário Estadual para a Proteção de Dados e a Liberdade de Informação de Baden-Württemberg (LfDI Baden-Württemberg).',
   },
   change: 'Atualizamos esta política sempre que o site muda. Aplica-se sempre a versão atual nesta página.',
-  updated: 'Última atualização a 30 de setembro de 2026.',
+  updated: 'Última atualização a 23 de dezembro de 2026.',
 };

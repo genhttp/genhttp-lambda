@@ -17,7 +17,7 @@ namespace GenHTTP.Lambda.Mcp;
 /// <summary>
 /// Address blocks, for the operator.
 /// </summary>
-public sealed class SecurityOperatorTools(IAddressBlocks blocks, LambdaOptions options,
+internal sealed class SecurityOperatorTools(OperatorToolRunner runner, IAddressBlocks blocks, LambdaOptions options,
                                           ILogger<SecurityOperatorTools> logger)
 {
 
@@ -26,12 +26,13 @@ public sealed class SecurityOperatorTools(IAddressBlocks blocks, LambdaOptions o
     [Tool("list_address_blocks", Title = "List the blocked addresses", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("The blocked addresses, newest first: each refused before anything else is done for it, on the platform and at every lambda, apart from the administration panel and this endpoint - and let go of two weeks after it was blocked. With the lambda it was blocked with, the reason and what it refused since the server came up, and caller: the address this call came from, as a block would cover it.")]
     public ValueTask<object> ListAddressBlocks(IRequest request)
-        => Refusing.Async(() => BlocksAsync(request));
+        => runner.RunAsync(request, OperatorSteps.Of("list_address_blocks"), () => BlocksAsync(request));
 
     [Tool("remove_address_block", Title = "Lift an address block", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("Lifts the block of an address, by its id from list_address_blocks, before it lapses by itself. The lambda it was blocked with stays as it is.")]
-    public ValueTask<object> RemoveAddressBlock([Summary("The id of the block, from list_address_blocks."), Range(1, long.MaxValue)] long id)
-        => Refusing.Async(() => RemoveBlockAsync(id));
+    public ValueTask<object> RemoveAddressBlock(IRequest request,
+                                                [Summary("The id of the block, from list_address_blocks."), Range(1, long.MaxValue)] long id)
+        => runner.RunAsync(request, OperatorSteps.Of("remove_address_block", about: $"#{id}"), () => RemoveBlockAsync(id));
 
     #endregion
 

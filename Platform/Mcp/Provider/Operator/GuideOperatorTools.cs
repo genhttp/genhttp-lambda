@@ -16,7 +16,7 @@ namespace GenHTTP.Lambda.Mcp;
 /// <summary>
 /// The operator's section of the guide agents read over MCP.
 /// </summary>
-public sealed class GuideOperatorTools(IGuideService guide, ILogger<GuideOperatorTools> logger)
+internal sealed class GuideOperatorTools(OperatorToolRunner runner, IGuideService guide, ILogger<GuideOperatorTools> logger)
 {
 
     #region Tools
@@ -24,18 +24,19 @@ public sealed class GuideOperatorTools(IGuideService guide, ILogger<GuideOperato
     [Tool("read_guide", Title = "Read the guide's operator section", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("The operator's own section of the guide agents read (platform_guide on /mcp), last after the platform's sections, with what it may be; whole: true adds the guide as agents read it.")]
     public ValueTask<object> ReadGuide(IRequest request, [Summary("Whether to add the whole guide as agents read it, which is long.")] bool whole = false)
-        => Refusing.Async(() => GuideAsync(request, whole));
+        => runner.RunAsync(request, OperatorSteps.Of("read_guide"), () => GuideAsync(request, whole));
 
     [Tool("change_guide_section", Title = "Write the guide's operator section", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("Writes the operator's section of the guide, replacing what it said: rules for agents where the guide leaves them the choice - which languages, a house style, what to call things. It changes nothing the platform requires. A title of one line that is not one of the platform's sections; Markdown without # or ## headings and with every code block closed; read_guide says how long each may be. A link to shared/{name} is one to that shared file (list_shared_files), handed to agents with its address: what is too long for the section goes into a shared text they read with platform_guide. Agents read it from their next platform_guide on.")]
-    public ValueTask<object> ChangeGuideSection([Summary("The section's title, one line."), MaxLength(GuideChecks.MaxTitle)] string title,
+    public ValueTask<object> ChangeGuideSection(IRequest request,
+                                                [Summary("The section's title, one line."), MaxLength(GuideChecks.MaxTitle)] string title,
                                                 [Summary("The section's text, in Markdown.")] string text)
-        => Refusing.Async(() => ChangeGuideAsync(title, text));
+        => runner.RunAsync(request, OperatorSteps.Of("change_guide_section", about: title), () => ChangeGuideAsync(title, text));
 
     [Tool("remove_guide_section", Title = "Remove the guide's operator section", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Removes the operator's section of the guide: agents read only the platform's from their next platform_guide on. Its text is gone - read it with read_guide first and ask the operator before removing it.")]
-    public ValueTask<object> RemoveGuideSection()
-        => Refusing.Async(RemoveGuideAsync);
+    public ValueTask<object> RemoveGuideSection(IRequest request)
+        => runner.RunAsync(request, OperatorSteps.Of("remove_guide_section"), RemoveGuideAsync);
 
     #endregion
 

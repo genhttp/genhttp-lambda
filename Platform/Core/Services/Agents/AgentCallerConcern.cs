@@ -20,7 +20,9 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// the header is the owner; one carrying a valid active credential is both
 /// recorded as that run and held to the agent's restrictions. A call carrying
 /// the header with an empty, unknown, or expired value records no writer
-/// (cannot spoof attribution) and fails closed at every owner-only door.
+/// (cannot spoof attribution) and fails closed at every owner-only door - and
+/// one of a run of the operator's that is over is refused here, whatever it
+/// asks for (<see cref="AgentCaller.Revoked"/>).
 /// </para>
 /// <para>
 /// Read here rather than where the call is handled: GenHTTP lets go of the
@@ -39,10 +41,19 @@ public sealed class AgentCallerConcern(IAgentService agents) : IDependentConcern
         {
             request.Properties[ClaimedKey] = true;
 
-            if (request.Header.Headers.GetEntry(IAgentService.CredentialHeader) is { Length: > 0 } credential
-                && await agents.AuthorOfAsync(credential) is { } author)
+            if (request.Header.Headers.GetEntry(IAgentService.CredentialHeader) is { Length: > 0 } credential)
             {
-                request.Properties[AuthorKey] = author;
+                var caller = await agents.CallerOfAsync(credential);
+
+                if (caller.Revoked)
+                {
+                    throw new ProviderException(ResponseStatus.Forbidden, "The run this credential was issued for is over.");
+                }
+
+                if (caller.Author is { } author)
+                {
+                    request.Properties[AuthorKey] = author;
+                }
             }
         }
 

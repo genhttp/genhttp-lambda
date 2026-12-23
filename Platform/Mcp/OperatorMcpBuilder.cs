@@ -1,6 +1,7 @@
 using GenHTTP.Api.Content;
 
 using GenHTTP.Lambda.Infrastructure;
+using GenHTTP.Lambda.Services.Agents;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -39,25 +40,32 @@ public sealed class OperatorMcpBuilder(LambdaPlatform platform) : IConcernBuilde
         var services = platform.Services;
 
         // once, rather than per call: the tools keep nothing of a call's
-        var lambdas = ActivatorUtilities.CreateInstance<LambdaOperatorTools>(services);
-        var capabilities = ActivatorUtilities.CreateInstance<CapabilityOperatorTools>(services);
-        var overview = ActivatorUtilities.CreateInstance<OverviewOperatorTools>(services);
-        var security = ActivatorUtilities.CreateInstance<SecurityOperatorTools>(services);
-        var problems = ActivatorUtilities.CreateInstance<ProblemOperatorTools>(services);
-        var settings = ActivatorUtilities.CreateInstance<SettingsOperatorTools>(services);
-        var guide = ActivatorUtilities.CreateInstance<GuideOperatorTools>(services);
-        var agent = ActivatorUtilities.CreateInstance<AgentOperatorTools>(services);
-        var monitoring = ActivatorUtilities.CreateInstance<MonitoringOperatorTools>(services);
+        var runner = ActivatorUtilities.CreateInstance<OperatorToolRunner>(services);
 
-        var files = ActivatorUtilities.CreateInstance<SharedFileTools>(services);
+        var lambdas = ActivatorUtilities.CreateInstance<LambdaOperatorTools>(services, runner);
+        var capabilities = ActivatorUtilities.CreateInstance<CapabilityOperatorTools>(services, runner);
+        var overview = ActivatorUtilities.CreateInstance<OverviewOperatorTools>(services, runner);
+        var security = ActivatorUtilities.CreateInstance<SecurityOperatorTools>(services, runner);
+        var problems = ActivatorUtilities.CreateInstance<ProblemOperatorTools>(services, runner);
+        var settings = ActivatorUtilities.CreateInstance<SettingsOperatorTools>(services, runner);
+        var guide = ActivatorUtilities.CreateInstance<GuideOperatorTools>(services, runner);
+        var agent = ActivatorUtilities.CreateInstance<AgentOperatorTools>(services, runner);
+        var monitoring = ActivatorUtilities.CreateInstance<MonitoringOperatorTools>(services, runner);
+
+        var files = ActivatorUtilities.CreateInstance<SharedFileTools>(services, runner);
 
         // the installation's name, logo, colours and fonts, where its host
         // lets the operator give it some - and no tool for it where it does not
-        var branding = options.Branding ? ActivatorUtilities.CreateInstance<BrandingTools>(services) : null;
+        var branding = options.Branding ? ActivatorUtilities.CreateInstance<BrandingTools>(services, runner) : null;
+
+        // what the panel's assistant works with is there from now on
+        services.GetRequiredService<IAssistantService>().ToolsServed();
 
         // the token is checked in front of the tools, as the REST API checks
-        // it: 401 without one, 403 with another
-        var endpoint = Concerns.Chain([AdminAuthentication.Create(options)],
+        // it: 401 without one, 403 with another - and a run of the assistant's
+        // is let in by the credential it was issued, for as long as it is on:
+        // whose call it is, the last of the chain finds out first
+        var endpoint = Concerns.Chain([new OperatorAccessBuilder(options), ServiceConcern.Of<AgentCallerConcern>(services)],
                                       OperatorEndpoint.Create(lambdas, capabilities, overview, security, problems, settings, guide, agent, monitoring, files, branding).Build());
 
         return new OperatorRoute(content, endpoint);

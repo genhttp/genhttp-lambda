@@ -59,6 +59,9 @@ public sealed class FakeAgent : IAsyncDisposable
     /// <summary>Whether it files a job under an id of its own, as a runner from before runs were the platform's does.</summary>
     public bool IgnoresRun { get; set; }
 
+    /// <summary>Whether it works for the operator as well, which a runner from before says nothing of and has no route for.</summary>
+    public bool Operates { get; set; }
+
     /// <summary>When set, a new job is refused with this status, as a full queue is.</summary>
     public HttpStatusCode? Refuse { get; set; }
 
@@ -219,7 +222,7 @@ public sealed class FakeAgent : IAsyncDisposable
 
         Tokens.Enqueue(request.Headers["X-Agent-Token"]);
 
-        if (request.HttpMethod == "POST" && path == "/build")
+        if (request.HttpMethod == "POST" && (path == "/build" || (path == "/operate" && Operates)))
         {
             using var bytes = new MemoryStream();
 
@@ -245,7 +248,7 @@ public sealed class FakeAgent : IAsyncDisposable
             var job = new JsonObject
             {
                 ["id"] = id,
-                ["kind"] = key != null ? "change" : "build",
+                ["kind"] = path == "/operate" ? "operate" : key != null ? "change" : "build",
                 ["state"] = "queued",
                 ["prompt"] = body["prompt"]?.GetValue<string>(),
                 ["deploy"] = body["deploy"]?.GetValue<bool>() ?? true,
@@ -312,6 +315,11 @@ public sealed class FakeAgent : IAsyncDisposable
                     ["structuredOutput"] = true,
                     ["attachments"] = new JsonObject { ["types"] = new JsonArray("image/png", "text/*"), ["maxBytes"] = 1024 * 1024, ["maxCount"] = 3 }
                 };
+            }
+
+            if (Operates)
+            {
+                health["operator"] = new JsonObject { ["running"] = 0, ["queued"] = 0 };
             }
 
             await SendAsync(context, HttpStatusCode.OK, health);

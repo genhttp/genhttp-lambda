@@ -36,8 +36,10 @@ public sealed class AgentGate(AgentSettingsStore settings)
     /// The effective value of an option: the operator's override where it is
     /// still offered by the integration, otherwise the integration's default.
     /// </summary>
-    public static string DefaultOf(AgentSettings current, AgentOption option)
-        => current.Defaults.TryGetValue(option.Name, out var chosen) && option.Value(chosen) != null
+    public static string DefaultOf(AgentSettings current, AgentOption option) => ValueOf(current.Defaults, option);
+
+    private static string ValueOf(IReadOnlyDictionary<string, string> set, AgentOption option)
+        => set.TryGetValue(option.Name, out var chosen) && option.Value(chosen) != null
             ? chosen
             : option.Default;
 
@@ -45,9 +47,10 @@ public sealed class AgentGate(AgentSettingsStore settings)
     /// What a build or change run may take: what the operator set, or where
     /// left empty, what the agent holds a run to by default.
     /// </summary>
-    public AgentLimits LimitsOf(AgentCapabilities capabilities)
+    public AgentLimits LimitsOf(AgentCapabilities capabilities) => LimitsOf(settings.Get().Limits, capabilities);
+
+    private static AgentLimits LimitsOf(LimitSetting set, AgentCapabilities capabilities)
     {
-        var set = settings.Get().Limits;
         var fallback = capabilities.Limits.Default;
 
         TimeSpan? time = set.Seconds switch
@@ -89,6 +92,25 @@ public sealed class AgentGate(AgentSettingsStore settings)
         return new AgentChoice(chosen, LimitsOf(capabilities));
     }
 
+    /// <summary>
+    /// The same for a run of the operator's, which has settings of its own:
+    /// what is unset is the integration's default, not what builds are set to -
+    /// a model chosen for strangers' builds says nothing about this.
+    /// </summary>
+    public AgentChoice ResolveOperator(AgentCapabilities capabilities)
+    {
+        var current = settings.Get();
+
+        var chosen = new SortedDictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var option in capabilities.Options)
+        {
+            chosen[option.Name] = ValueOf(current.EffectiveOperatorOptions, option);
+        }
+
+        return new AgentChoice(chosen, LimitsOf(current.EffectiveOperatorLimits, capabilities));
+    }
+
     #endregion
 
     #region Deciding
@@ -107,10 +129,12 @@ public sealed class AgentGate(AgentSettingsStore settings)
     {
         var defaults = ApplyOptions(current.Defaults, change.Defaults, capabilities);
         var taskOptions = ApplyOptions(current.EffectiveTaskOptions, change.TaskOptions, capabilities);
+        var operatorOptions = ApplyOptions(current.EffectiveOperatorOptions, change.OperatorOptions, capabilities);
 
         return new AgentSettings(change.Builds ?? current.Builds, change.Changes ?? current.Changes,
                                  defaults, Limit(change.Limits, current.Limits),
-                                 taskOptions, TaskLimit(change.TaskLimits, current.EffectiveTaskLimits));
+                                 taskOptions, TaskLimit(change.TaskLimits, current.EffectiveTaskLimits),
+                                 operatorOptions, Limit(change.OperatorLimits, current.EffectiveOperatorLimits));
     }
 
     private static Dictionary<string, string> ApplyOptions(IReadOnlyDictionary<string, string> current,

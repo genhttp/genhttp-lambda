@@ -10,6 +10,9 @@ public enum AgentRunKind
     Build = 0,
 
     /// <summary>A message about an app that exists, from its owner.</summary>
-    Change = 1
+    Change = 1,
+
+    /// <summary>A message of the operator's, to the assistant of the administration panel.</summary>
+    Operate = 2
 
 }

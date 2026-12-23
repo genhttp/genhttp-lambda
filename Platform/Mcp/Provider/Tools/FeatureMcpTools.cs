@@ -32,7 +32,7 @@ internal sealed class FeatureMcpTools(McpToolRunner runner, IFeatureService feat
                                            [Summary("What the feature is, in a few words for the owner - 'Leaderboard', 'Dark mode'."), MaxLength(FeatureService.MaxName)] string name,
                                            [Summary("What the user wants from it and why, in their words where you can. Kept with the feature and passed on to the version it is merged into. Optional, up to 4000 characters.")] string? specification = null,
                                            [Summary("The version to branch off. Defaults to the newest - leave it out unless the user asked to start from an older one.")] int? @base = null)
-        => runner.RecordingAsync(request, "create_feature", RunSteps.Of("feature", "new", named: name.Length > 80 ? name[..80] : name),
+        => runner.RecordingAsync(request, "create_feature", privateKey, RunSteps.Of("feature", "new", named: name.Length > 80 ? name[..80] : name),
                                  author => CreateFeatureAsync(privateKey, name, specification, @base, RequestOrigin.Of(request), author));
 
     [Tool("update_feature", Title = "Change a feature's name, notes or base", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -44,7 +44,7 @@ internal sealed class FeatureMcpTools(McpToolRunner runner, IFeatureService feat
                                            [Summary("What the user wants from it and why.")] string? specification = null,
                                            [Summary("What it changes, in one line - what the version it is merged into will say.")] string? change = null,
                                            [Summary("The version the feature is now based on, once that version's changes are in its files.")] int? @base = null)
-        => runner.RecordingAsync(request, "update_feature", RunSteps.Of("update", feature, version: @base),
+        => runner.RecordingAsync(request, "update_feature", privateKey, RunSteps.Of("update", feature, version: @base),
                                  _ => ChangeFeatureAsync(privateKey, feature, new FeatureUpdate(name, specification, change, @base), RequestOrigin.Of(request)));
 
     [Tool("merge_feature", Title = "Merge a feature into the lambda", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
@@ -54,13 +54,13 @@ internal sealed class FeatureMcpTools(McpToolRunner runner, IFeatureService feat
                                           [Summary("What the new version keeps as what the user wanted. Left out, the feature's.")] string? specification = null,
                                           [Summary("What the new version says it changes. Left out, the feature's.")] string? change = null,
                                           [Summary("Also put the new version online.")] bool deploy = false)
-        => runner.RecordingAsync(request, "merge_feature", RunSteps.Of("merge", feature), author => MergeFeatureAsync(privateKey, feature, specification, change, deploy, author));
+        => runner.RecordingAsync(request, "merge_feature", privateKey, RunSteps.Of("merge", feature), author => MergeFeatureAsync(privateKey, feature, specification, change, deploy, author));
 
     [Tool("delete_feature", Title = "Delete a feature", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Throw a feature away: its files, its preview and its copy of the data. The lambda is not touched. For a feature the user does not want after all.")]
     public ValueTask<object> DeleteFeature(IRequest request, [Summary(McpToolFields.PrivateKey)] string privateKey,
                                            [Summary("The feature.")] string feature)
-        => runner.RecordingAsync(request, "delete_feature", RunSteps.Of("discard", feature), author => RemoveFeatureAsync(privateKey, feature, author));
+        => runner.RecordingAsync(request, "delete_feature", privateKey, RunSteps.Of("discard", feature), author => RemoveFeatureAsync(privateKey, feature, author));
 
     #endregion
 

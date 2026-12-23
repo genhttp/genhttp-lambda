@@ -161,7 +161,8 @@ internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
                                    health.Web == AgentWebScope.None ? null : "GET and HEAD only, to public addresses, made by the runner's proxy"),
                 Cancels: true,
                 Asks: v2 && health.Asks,
-                new AgentLimitSupport(v2, v2, new AgentLimits(TimeSpan.FromSeconds(health.Timeout ?? 600), health.MaxTurns ?? 60)));
+                new AgentLimitSupport(v2, v2, new AgentLimits(TimeSpan.FromSeconds(health.Timeout ?? 600), health.MaxTurns ?? 60)),
+                Operates: v2 && health.Operates);
         }
     }
 
@@ -326,6 +327,12 @@ internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
             facts.Add(new IntegrationDetail("Installations", installations.ToString(CultureInfo.InvariantCulture)));
         }
 
+        // beside the builds, which they neither wait for nor count among
+        if (health.Operates)
+        {
+            facts.Add(new IntegrationDetail("For the operator", $"{health.OperatorRunning.ToString(CultureInfo.InvariantCulture)} running, {health.OperatorQueued.ToString(CultureInfo.InvariantCulture)} waiting"));
+        }
+
         // a runner from before several builds ran at once does not say, and runs one
         return new AgentLoad(true, health.Concurrency, health.Running, health.Queued, facts);
     }
@@ -341,6 +348,14 @@ internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
         var health = _health is { } known && DateTime.UtcNow - _asked < HealthAge ? known : await RefreshAsync(cancellation);
 
         var v2 = health.Protocol >= 2;
+
+        var operates = run.Task == AgentTask.Operate;
+
+        // a runner from before would take it for a build, or for nothing it knows
+        if (operates && !(v2 && health.Operates))
+        {
+            throw new AgentRefusedException(AgentRefusal.Unavailable, "The agent does not work for the operator, or is not answering. Try again in a moment.");
+        }
 
         var tag = run.Lambda is { } lambda ? TagOf(lambda.EditorKey) : null;
 
@@ -400,7 +415,7 @@ internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
                 ["earlier"] = a.Earlier
             })]);
 
-            if (run.Task == AgentTask.Build && run.Conversation.Count > 0)
+            if (run.Lambda == null && run.Conversation.Count > 0)
             {
                 job["history"] = History(run.Conversation);
             }
@@ -424,7 +439,9 @@ internal sealed class ClaudeCodeAgent : IAgentProvider, IAgentTaskProvider
 
         try
         {
-            using var response = await _calls.PostAsJsonAsync("build", job, Sent, cancellation);
+            // what the runner may reach for the operator, it knows itself: where
+            // the endpoint is, it takes from its configuration like the other
+            using var response = await _calls.PostAsJsonAsync(operates ? "operate" : "build", job, Sent, cancellation);
 
             var body = await ReadNodeAsync(response, cancellation);
 

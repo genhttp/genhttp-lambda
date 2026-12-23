@@ -126,6 +126,22 @@ public static class OperationLog
     public static void TierChanged(this ILogger logger, string lambda, string tier)
         => logger.LogInformation("Set tier of lambda {Lambda} to {Tier} by operator", lambda, tier);
 
+    /// <summary>
+    /// Logs that somebody was handed the key a lambda is owned with - by its
+    /// public key, never the key - and by which run, where it was one.
+    /// </summary>
+    public static void EditorKeyRead(this ILogger logger, string lambda, string? run)
+    {
+        if (run != null)
+        {
+            logger.LogInformation("Read editor key of lambda {Lambda} by operator run {Run}", lambda, run);
+        }
+        else
+        {
+            logger.LogInformation("Read editor key of lambda {Lambda} by operator", lambda);
+        }
+    }
+
     public static void DomainChanged(this ILogger logger, string lambda, string? domain)
         => logger.LogInformation("Set domain of lambda {Lambda} to {Domain} by operator", lambda, domain ?? "(none)");
 
@@ -191,12 +207,14 @@ public static class OperationLog
     }
 
     public static void AgentSettingsChanged(this ILogger logger, AgentSettings saved)
-        => logger.LogInformation("Updated agent settings builds {Builds} changes {Changes} defaults {Defaults} limits {Limits} taskOptions {TaskOptions} taskLimits {TaskLimits} by operator",
+        => logger.LogInformation("Updated agent settings builds {Builds} changes {Changes} defaults {Defaults} limits {Limits} taskOptions {TaskOptions} taskLimits {TaskLimits} operatorOptions {OperatorOptions} operatorLimits {OperatorLimits} by operator",
                                  saved.Builds, saved.Changes,
                                  string.Join(',', saved.Defaults.Select(d => $"{d.Key}:{d.Value}")),
                                  $"{saved.Limits.Seconds?.ToString() ?? "agent"}s/{saved.Limits.Steps?.ToString() ?? "agent"}",
                                  string.Join(',', saved.EffectiveTaskOptions.Select(d => $"{d.Key}:{d.Value}")),
-                                 $"{saved.EffectiveTaskLimits.Seconds?.ToString() ?? "agent"}s/{saved.EffectiveTaskLimits.Steps?.ToString() ?? "agent"}");
+                                 $"{saved.EffectiveTaskLimits.Seconds?.ToString() ?? "agent"}s/{saved.EffectiveTaskLimits.Steps?.ToString() ?? "agent"}",
+                                 string.Join(',', saved.EffectiveOperatorOptions.Select(d => $"{d.Key}:{d.Value}")),
+                                 $"{saved.EffectiveOperatorLimits.Seconds?.ToString() ?? "agent"}s/{saved.EffectiveOperatorLimits.Steps?.ToString() ?? "agent"}");
 
     public static void GuideSectionChanged(this ILogger logger, GuideSection section)
         => logger.LogInformation("Changed guide section '{Title}' bytes {Bytes} by operator", section.Title, section.Bytes);

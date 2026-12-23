@@ -18,7 +18,7 @@ public sealed record VersionContentResponse(
     string? Origin,
     [Summary("Its files, `lambda.cs` first - all of them, or those of the folder asked for")]
     IReadOnlyList<LambdaFile> Files,
-    [Summary("Who wrote it, where the platform knows it: `build-agent`, the installation's own agent, on a job it was given; absent for anybody else's work, an agent of somebody's own included")]
+    [Summary("Who wrote it, where the platform knows it: `build-agent`, the installation's own agent, on a job its owner gave it, or `assistant`, the same agent working for the operator; absent for anybody else's work, an agent of somebody's own included")]
     string? Writer = null,
     [Summary("The value of the agent's option `model` it was written on (`opus`), where it had one; absent unless `writer` is there")]
     string? Model = null,

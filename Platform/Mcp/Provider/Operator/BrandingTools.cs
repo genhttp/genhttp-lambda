@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text;
 
 using GenHTTP.Api.Content.Documentation;
+using GenHTTP.Api.Protocol;
 
 using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Branding;
@@ -31,19 +32,20 @@ namespace GenHTTP.Lambda.Mcp;
 /// A font is named rather than sent: it is too large for an argument an agent
 /// writes, so it is a shared file first.
 /// </remarks>
-public sealed class BrandingTools(IBrandingService branding, ISharedFiles shared, ILogger<BrandingTools> logger)
+internal sealed class BrandingTools(OperatorToolRunner runner, IBrandingService branding, ISharedFiles shared, ILogger<BrandingTools> logger)
 {
 
     [Tool("customize_installation", Title = "Name this installation and give it a logo, colours and fonts", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("The name and the logo the installation's pages show in place of GenHTTP Lambda's - in the bar of every page, the titles of the pages and their link previews, and the icon of the browser tab - and the colours and fonts the pages are drawn with. Nothing about a lambda changes. What is left out stays as it is; with nothing, it returns how the installation presents itself. An empty logo takes the logo away, which cannot be undone but by sending it again.")]
-    public ValueTask<object> CustomizeInstallation([Summary("What the installation is called: one line of at most 40 characters. An empty string gives it back the name GenHTTP Lambda."), MaxLength(BrandChecks.MaxName)] string? name = null,
+    public ValueTask<object> CustomizeInstallation(IRequest request,
+                                                   [Summary("What the installation is called: one line of at most 40 characters. An empty string gives it back the name GenHTTP Lambda."), MaxLength(BrandChecks.MaxName)] string? name = null,
                                                    [Summary("The logo: an SVG's markup as it is, the name of a shared picture, or a PNG, JPEG, GIF, WebP or SVG image base64 encoded - at most 512 KB. A square mark reads best: it stands beside the name in the bar and is the icon of the browser tab, on a light and a dark background. An SVG needs xmlns=\"http://www.w3.org/2000/svg\" on its svg element. An empty string removes the logo.")] string? logo = null,
                                                    [Summary("What links, buttons and marks are drawn in, as #rrggbb. Any colour may be one: it is drawn lighter or darker where it is text, as far as reading it takes. An empty string gives back the platform's purple.")] string? accent = null,
                                                    [Summary("What is drawn in the purple of the platform's mark otherwise - what is special rather than something to press, such as the production tier - as #rrggbb. An empty string gives back the platform's.")] string? secondAccent = null,
                                                    [Summary("The font of the pages, as the names of the shared files it is made of (list_shared_files): one variable font, or a file for each weight and slant. textFontLacks in the answer names the languages of the pages it has too few letters for, whose words would be drawn in two fonts: share the file that has them and add it. An empty list gives back the system's.")] List<string>? textFont = null,
                                                    [Summary("The font of the headings and of the installation's name in the bar, the same way. An empty list sets them in the text's.")] List<string>? headingFont = null,
                                                    [Summary("Only check it and work out what it would look like, changing nothing.")] bool preview = false)
-        => Refusing.Async(() => ChangeAsync(name, logo, accent, secondAccent, textFont, headingFont, preview));
+        => runner.RunAsync(request, OperatorSteps.Of("customize_installation"), () => ChangeAsync(name, logo, accent, secondAccent, textFont, headingFont, preview));
 
     private async ValueTask<object> ChangeAsync(string? name, string? logo, string? accent, string? second, List<string>? textFont, List<string>? headingFont, bool preview)
     {

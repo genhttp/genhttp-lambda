@@ -18,6 +18,16 @@ public enum AgentTask
     /// from what the platform says about it, a setting to change, or a change
     /// of the app - made in a draft, which is tried before it goes online.
     /// </summary>
-    Change = 1
+    Change = 1,
+
+    /// <summary>
+    /// Whoever operates the installation asks the agent to do something on it:
+    /// to look into a problem, sum up the usage, change a setting, or fix and
+    /// change the lambdas on it. It works on no lambda in particular, so it is
+    /// handed none, and reaches the operator's tools beside those of a lambda
+    /// (<see cref="AgentAccess.Operator"/>). Asked of an agent only that says it
+    /// can (<see cref="AgentCapabilities.Operates"/>).
+    /// </summary>
+    Operate = 2
 
 }

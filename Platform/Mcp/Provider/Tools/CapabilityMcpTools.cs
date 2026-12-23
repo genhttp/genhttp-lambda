@@ -36,13 +36,13 @@ internal sealed class CapabilityMcpTools(McpToolRunner runner, ICapabilityServic
     [Tool("read_capability", Title = "Read what a capability offers", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("What a capability offers and how a lambda uses it - its contract, in Markdown - what each tier allows of it: yes, ask or no - and, where the lambda chooses what it reaches through it, what (chooses). Needs no lambda and no permission: read it to tell whether one fits what the user wants, and what to say asking for it, before request_capability. platform_guide, capabilities lists them; read_lambda says where each stands for a lambda.")]
     public ValueTask<object> ReadCapability(IRequest request, [Summary("Its id, as platform_guide or read_lambda lists it: 'database', 'connectivity', …"), MaxLength(40)] string capability)
-        => runner.RecordingAsync(request, "read_capability", RunSteps.Of("guide"), _ => ReadAsync(capability, RequestOrigin.Of(request)));
+        => runner.RecordingAsync(request, "read_capability", null, RunSteps.Of("guide"), _ => ReadAsync(capability, RequestOrigin.Of(request)));
 
     [Tool("enable_capability", Title = "Switch a capability on", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Switch on a capability that keeps data, which the lambda needs and may use: 'database' (a database of its own for its records - made empty), 'secrets', 'workspace' (on unless the owner switched it off), or one the installation adds. Do it when what you build needs it. Takes effect from the next request, without a deploy; switching the database on starts the lambda again, so its migrations run. One that keeps no data - 'connectivity' - is used as soon as it is granted. Refused where the lambda may not use it, saying what it takes: request_capability where its tier lets the owner ask. There is no tool to switch one off: that deletes what it held, and is the owner's to do in the editor.")]
     public ValueTask<object> EnableCapability(IRequest request, [Summary(McpToolFields.PrivateKey)] string privateKey,
                                               [Summary("Its id: 'database', 'secrets', 'workspace', or one platform_guide lists."), MaxLength(40)] string capability)
-        => runner.RecordingAsync(request, "enable_capability", RunSteps.Of("data", data: CapabilityIds.Of(capability)), author => EnableAsync(privateKey, capability, author));
+        => runner.RecordingAsync(request, "enable_capability", privateKey, RunSteps.Of("data", data: CapabilityIds.Of(capability)), author => EnableAsync(privateKey, capability, author));
 
     [Tool("request_capability", Title = "Ask the operator for a capability", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Ask the operator of the installation for a capability the lambda's tier lets its owner ask for - read_lambda says Requestable - or read where that stands. Without it, code that uses it does not compile. Ask only once the user wants it: tell them what needs permission first. Say what it is for, as its requestHint asks: for connectivity, which servers and why - 'api.stripe.com, to take payments for the shop', not 'HTTP calls'. The operator decides, which takes a while: tell the user it was asked, and build what does not need it meanwhile. withdraw: true takes the request back, or gives up what was allowed - the owner's to do, refused to the installation's own agent. With only privateKey and capability it returns where it stands.")]
@@ -50,7 +50,7 @@ internal sealed class CapabilityMcpTools(McpToolRunner runner, ICapabilityServic
                                                [Summary("Its id, as read_lambda lists it."), MaxLength(40)] string capability,
                                                [Summary("What it is for, for the operator who decides, as its requestHint asks. Needed to ask; left out, it returns where it stands."), MaxLength(ICapabilityService.MaxPurpose)] string? purpose = null,
                                                [Summary("Take the request back, or give up what was allowed - code that uses it then no longer compiles. Only when the user asks.")] bool withdraw = false)
-        => runner.RecordingAsync(request, "request_capability", AgentStep.Requested(capability), author => RequestAsync(privateKey, capability, purpose, withdraw, author, AgentCallerConcern.IsAgent(request)));
+        => runner.RecordingAsync(request, "request_capability", privateKey, AgentStep.Requested(capability), author => RequestAsync(privateKey, capability, purpose, withdraw, author, AgentCallerConcern.IsAgent(request)));
 
     #endregion
 

@@ -30,6 +30,11 @@ namespace GenHTTP.Lambda.Services.Agents;
 /// just before is still the run's. Never logged.
 /// </para>
 /// <para>
+/// The credential of a run of the operator's opens the operator's endpoint, so
+/// it has no such minutes: it is over the moment the records say the run is,
+/// at every door (<see cref="AgentCaller.Revoked"/>).
+/// </para>
+/// <para>
 /// The build agent's jobs from before runs were kept were handed tickets of
 /// their own (<c>agent_tickets</c>); those are still taken for the day they
 /// last, so a job under way while the installation was upgraded marks what
@@ -40,7 +45,8 @@ public sealed class AgentCredentials(IDbContextFactory<LambdaDbContext> database
 {
 
     /// <summary>
-    /// How long after its run ended a credential is still taken.
+    /// How long after its run ended a credential is still taken - but for a
+    /// run of the operator's, whose is not.
     /// </summary>
     public static readonly TimeSpan Grace = TimeSpan.FromMinutes(5);
 
@@ -70,11 +76,11 @@ public sealed class AgentCredentials(IDbContextFactory<LambdaDbContext> database
     /// Anything that cannot be a credential is turned away before the
     /// records are asked, so a call without one costs nothing.
     /// </remarks>
-    public async ValueTask<VersionAuthor?> ResolveAsync(string? credential, CancellationToken cancellation = default)
+    public async ValueTask<AgentCaller> ResolveAsync(string? credential, CancellationToken cancellation = default)
     {
         if (!IsCredential(credential))
         {
-            return null;
+            return AgentCaller.Unknown;
         }
 
         var hash = HashOf(credential!);
@@ -85,20 +91,29 @@ public sealed class AgentCredentials(IDbContextFactory<LambdaDbContext> database
 
         var run = await database.AgentRuns.AsNoTracking()
                                 .Where(r => r.Ticket == hash)
-                                .Select(r => new { r.Id, r.Options, r.State, r.Ended })
+                                .Select(r => new { r.Id, r.Kind, r.Options, r.State, r.Ended })
                                 .FirstOrDefaultAsync(cancellation);
 
         if (run != null)
         {
+            if (run.Kind == AgentRunKind.Operate)
+            {
+                return run.State != AgentRunState.Ended
+                    ? new AgentCaller(new VersionAuthor(VersionWriter.Assistant, StoredOptions.Read(run.Options), run.Id))
+                    : new AgentCaller(null, Revoked: true);
+            }
+
             var taken = run.State != AgentRunState.Ended || (run.Ended is { } ended && now - ended < Grace);
 
-            return taken ? new VersionAuthor(VersionWriter.BuildAgent, StoredOptions.Read(run.Options), run.Id) : null;
+            return taken ? new AgentCaller(new VersionAuthor(VersionWriter.BuildAgent, StoredOptions.Read(run.Options), run.Id)) : AgentCaller.Unknown;
         }
 
         var issued = await database.AgentTickets.AsNoTracking()
                                    .FirstOrDefaultAsync(t => t.Hash == hash && t.Expires > now, cancellation);
 
-        return issued == null ? null : new VersionAuthor(VersionWriter.BuildAgent, AgentModelNames.Options(issued.Model, issued.Effort));
+        return issued == null
+            ? AgentCaller.Unknown
+            : new AgentCaller(new VersionAuthor(VersionWriter.BuildAgent, AgentModelNames.Options(issued.Model, issued.Effort)));
     }
 
     /// <summary>
@@ -137,7 +152,7 @@ public sealed class AgentCredentials(IDbContextFactory<LambdaDbContext> database
         return true;
     }
 
-    private static string HashOf(string credential) => Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(credential)));
+    public static string HashOf(string credential) => Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(credential)));
 
     #endregion
 

@@ -8,7 +8,7 @@ export const privacy = {
    */
   binding: null as ((english: (text: string) => ReactNode) => ReactNode) | null,
   intro:
-    'This policy explains what data this site collects, how it is used, how long it is kept, and who receives it. In short: there are no user accounts, no advertising, and no third-party tracking. The server logs requests to keep the service running and prevent abuse, and prompts sent to the built-in build agent are processed by Anthropic.',
+    'This policy explains what data this site collects, how it is used, how long it is kept, and who receives it. In short: there are no user accounts, no advertising, and no third-party tracking. The server logs requests to keep the service running and prevent abuse, and Anthropic processes what the built-in agent is asked and what it reads to answer.',
   sections: {
     whoTitle: 'Controller',
     who: 'The person listed below operates this site and is responsible for personal data processing under the EU General Data Protection Regulation (GDPR). Contact this address with any privacy questions:',
@@ -51,6 +51,9 @@ export const privacy = {
     ),
     agentKept:
       'The server stores each build agent request (including attached files, responses, steps taken, and generated files) for 30 days so the build page and editor can display the history and maintain context. Uploaded files that are never sent are deleted after one hour, and all run data is deleted if the app is deleted. Administrators can inspect requests and attachments just like server logs. Prompts are also logged in full in the server log, and truncated excerpts plus visited website hostnames appear in the build service log (both fixed-size). The agent also summarizes your request in version notes. Additionally, the build page stores your app list, editor links, and chat history in your browser’s local storage, accessible to anyone using that browser profile. If you connect your own external agent (such as Claude or Claude Code), your prompts go directly to that provider and we only receive the code and metadata your agent sends.',
+    /** What the people who run the site use the same agent for: it reads what they may read, visitors' addresses in the log among it. */
+    agentOperators:
+      'Administrators may also use the built-in agent to operate this site, for example to find the cause of an error, review usage, or handle abuse. For such a task, the agent can read what administrators can read: server logs including IP addresses and user agents, statistics, and the code, records, and files of lambdas. What it reads is sent to Anthropic PBC in the United States as described above. It cannot read stored keys and passwords or access the web during these tasks. The server stores these conversations, including the steps taken and any files, for 30 days, and only administrators can see them. The legal basis is our legitimate interest in keeping the service working and secure (Art. 6(1)(f) GDPR).',
 
     lambdasTitle: 'Responsibility for hosted lambdas',
     lambdas:
@@ -81,5 +84,5 @@ export const privacy = {
       'You also have the right to lodge a complaint with a data protection supervisory authority where you live or where we operate. Our supervisory authority is the State Commissioner for Data Protection and Freedom of Information of Baden-Württemberg (LfDI Baden-Württemberg).',
   },
   change: 'We update this policy whenever the site changes. The current version on this page always applies.',
-  updated: 'Last updated on 30 September 2026.',
+  updated: 'Last updated on 23 December 2026.',
 };

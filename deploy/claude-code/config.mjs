@@ -114,6 +114,18 @@ export const CHANGE_ALLOW = [
   // nothing here sets a secret's value or a domain, or switches anything off
 ];
 
+/** What the operator's endpoint is called in the CLI's configuration. */
+export const OPERATOR_SERVER = 'operator';
+
+/*
+ * The tools of a run for the operator (operate.mjs): those of a build and a
+ * change, and all of the operator's endpoint - by the name of the server,
+ * since which tools it has is the installation's to say, and it has none that
+ * such a run may not use. Setting or deleting a secret is the owner's here as
+ * well, and refused to any run by the platform.
+ */
+export const OPERATOR_ALLOW = [...new Set([...ALLOW, ...CHANGE_ALLOW]), `mcp__${OPERATOR_SERVER}`];
+
 export const DENY = [
   'Bash', 'Read', 'Write', 'Edit', 'NotebookEdit', 'Glob', 'Grep',
   'WebFetch', 'WebSearch', 'Agent', 'Artifact', 'Monitor',
@@ -145,6 +157,9 @@ export const LONGEST_ANSWER = 8000;
 
 export const clip = (s, n) => (s.length > n ? s.slice(0, n) + '…' : s);
 
+/** Whether a job works for the operator of its installation, not for a visitor or an owner. */
+export const operates = job => job.kind === 'operate';
+
 /** Whether a job came from a platform of protocol 2. */
 export const v2 = job => job.protocol === 2;
 
@@ -164,9 +179,22 @@ export const counted = job => !(job.unbounded === true || (v2(job) && job.maxTur
  * job created - and a build start features; both have what the other has.
  * Setting or deleting a secret stays the owner's.
  */
-export const allowedOf = job => (v2(job)
-  ? [...new Set([...ALLOW, ...CHANGE_ALLOW])]
-  : job.kind === 'change' ? CHANGE_ALLOW : ALLOW);
+export function allowedOf(job) {
+  if (operates(job)) return OPERATOR_ALLOW;
+  if (v2(job)) return [...new Set([...ALLOW, ...CHANGE_ALLOW])];
+
+  return job.kind === 'change' ? CHANGE_ALLOW : ALLOW;
+}
+
+/** Whether a tool the agent named is one of the platform's that the job may call. */
+export const allows = (job, name) => allowedOf(job).includes(name)
+  || (operates(job) && name.startsWith(`mcp__${OPERATOR_SERVER}__`));
+
+/**
+ * Where the operator's endpoint of an installation is: beside the one the
+ * runner is configured with, never where a request says.
+ */
+export const operatorMcpOf = host => new URL('admin/mcp', host.mcp).href;
 
 /**
  * Parses the runner's configuration from an environment object.
@@ -280,15 +308,16 @@ export const timeoutOf = (config, job) => (Number.isInteger(job.timeout) && job.
 
 export const turnsOf = (config, job) => (Number.isInteger(job.maxTurns) && job.maxTurns > 0 ? job.maxTurns : config.maxTurns);
 
-export const searchesFor = (config, job) => config.search && (v2(job) || config.searchChosen);
+/** Whether a job searches the web: never one of the operator's, whatever the runner gives a build. */
+export const searchesFor = (config, job) => !operates(job) && config.search && (v2(job) || config.searchChosen);
 
 /**
  * The sites a job may read pages of: any, where the runner reads any - or
  * the ones its person named, in the request and in what they wrote before
  * in the same conversation, never in what the agent answered, which a page
- * it read could have put there.
+ * it read could have put there. A run for the operator reads none at all.
  */
-export const sitesOf = (config, job) => (config.web === 'off'
+export const sitesOf = (config, job) => (config.web === 'off' || operates(job)
   ? []
   : config.web === 'any' && (v2(job) || config.webChosen)
     ? ['*']
@@ -302,6 +331,12 @@ export function mcpConfigOf(config, job, sites) {
   const servers = {
     genhttp: { type: 'http', url: job.host.mcp, ...(job.ticket ? { headers: { 'X-Lambda-Agent': job.ticket } } : {}) }
   };
+
+  // the operator's endpoint of the same installation, to which the credential
+  // of a run for its operator is the only key there is here
+  if (operates(job)) {
+    servers[OPERATOR_SERVER] = { ...servers.genhttp, url: operatorMcpOf(job.host) };
+  }
 
   // the server beside the platform's: the page fetch, for the sites the job
   // may read, and - for a platform of protocol 2 - handing over a file

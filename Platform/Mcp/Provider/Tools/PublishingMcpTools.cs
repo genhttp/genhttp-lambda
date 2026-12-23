@@ -35,14 +35,14 @@ internal sealed class PublishingMcpTools(McpToolRunner runner, ILambdaCatalog ca
                                         [Summary(McpToolFields.LicenseField)] string? license = null,
                                         [Summary("Who holds the copyright, as the license names them - the user's name or organization, only if they gave it. Left out, it stays as it is; empty, the license names 'the authors of' the lambda."), MaxLength(SourceLicenses.MaxAuthor)] string? author = null,
                                         [Summary("Take the source down instead. Its stars are kept for when it is published again.")] bool remove = false)
-        => runner.RecordingAsync(request, "open_source", RunSteps.Of("source"), by => ChangeSourceAsync(privateKey, license, author, remove, RequestOrigin.Of(request), by));
+        => runner.RecordingAsync(request, "open_source", privateKey, RunSteps.Of("source"), by => ChangeSourceAsync(privateKey, license, author, remove, RequestOrigin.Of(request), by));
 
     [Tool("analytics", Title = "Read who visits a lambda", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("How people reach a lambda, as its owner sees it in the editor: visitors, pages opened and requests per day, and the pages, referring sites, countries, devices, browsers, operating systems and crawlers (search engines, AIs, link previews) behind them. Counted by day in UTC and written down every few minutes; a year is kept, of which the lambda's tier decides how much is shown (platform_guide, analytics). Off until switched on - nothing is counted before. enable: true switches it on, only when the user asks; switching off deletes what was counted and is the owner's to do in the editor. Use it to answer what the user asks about their visitors, or to see which pages matter before changing them.")]
     public ValueTask<object> Analytics(IRequest request, [Summary(McpToolFields.PrivateKey)] string privateKey,
                                        [Summary("How many days, today included. Left out, as many as the lambda's tier shows, which is also the most.")] int? days = null,
                                        [Summary("Switch analytics on, counting from the next request - only when the user asked for it.")] bool enable = false)
-        => runner.RecordingAsync(request, "analytics", RunSteps.Of("analytics"), author => ReadAnalyticsAsync(privateKey, days, enable, author));
+        => runner.RecordingAsync(request, "analytics", privateKey, RunSteps.Of("analytics"), author => ReadAnalyticsAsync(privateKey, days, enable, author));
 
     [Tool("showcase", Title = "List a lambda in the showcase", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Summary("Lists a lambda in the installation's showcase, where anybody browsing it finds it, with a title, a line about it and a picture - or changes its entry, or takes it out. The picture is named, never sent: a file the person attached (its id), or a picture of the newest version's resources ('resources/web/preview.png') - PNG, JPEG, GIF or WebP. Only when the user asks for it: showcasing is the owner's choice. The REST API does the same (platform_guide, showcase).")]
@@ -53,7 +53,7 @@ internal sealed class PublishingMcpTools(McpToolRunner runner, ILambdaCatalog ca
                                       [Summary("The picture, by the id of a file the person attached; left out, the one it has is kept."), MaxLength(32)] string? attachment = null,
                                       [Summary("The picture, as a file of the newest version's resources instead."), MaxLength(512)] string? resource = null,
                                       [Summary("Take it out of the showcase instead.")] bool remove = false)
-        => runner.RecordingAsync(request, "showcase", RunSteps.Of("showcase"), author => ShowcaseAsync(privateKey, title, description, attachment, resource, remove, author));
+        => runner.RecordingAsync(request, "showcase", privateKey, RunSteps.Of("showcase"), author => ShowcaseAsync(privateKey, title, description, attachment, resource, remove, author));
 
     #endregion
 
@@ -130,7 +130,7 @@ internal sealed class PublishingMcpTools(McpToolRunner runner, ILambdaCatalog ca
 
         if (attachment is { Length: > 0 })
         {
-            picture = (await agents.ReadFileAsync(attachment.Trim().ToLowerInvariant()))?.Content
+            picture = (await agents.ReadFileAsync(attachment.Trim().ToLowerInvariant(), author))?.Content
                    ?? throw LambdaException.NotFound("There is no attachment by this id (any more).");
         }
         else if (resource is { Length: > 0 })

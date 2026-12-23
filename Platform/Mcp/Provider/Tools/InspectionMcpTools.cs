@@ -82,7 +82,7 @@ internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog ca
                                         [Summary("Defaults to the newest.")] int? version = null,
                                         [Summary("Read this feature - its files, its base, and which newer versions it would have to take in before it can be merged - instead of a version.")] string? feature = null,
                                         [Summary("Return only this file, in full however large the rest is - up to 1,048,576 characters, beyond which the zip has it. Any file of the version, 'tests/smoke.mjs' and 'resources/web/index.html' included.")] string? file = null)
-        => runner.RecordingAsync(request, "read_lambda", RunSteps.Of("read", feature, file != null ? [file] : null), _ => ReadAsync(privateKey, version, feature, file, RequestOrigin.Of(request)));
+        => runner.RecordingAsync(request, "read_lambda", privateKey, RunSteps.Of("read", feature, file != null ? [file] : null), _ => ReadAsync(privateKey, version, feature, file, RequestOrigin.Of(request)));
 
     [Tool("read_logs", Title = "Read a lambda's logs", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Summary("What a deployed lambda has been doing: its recent requests and how they were answered, what it printed, the errors it threw with their stack traces, and how much traffic it has had in the last hour and day. With feature, what that feature's preview has been doing instead, kept apart from the lambda's visitors. Call it after deploying to see that it works, and first when something is reported broken. An installation that sends its log elsewhere says so, with the traffic and no lines.")]
@@ -91,7 +91,7 @@ internal sealed class InspectionMcpTools(McpToolRunner runner, ILambdaCatalog ca
                                       [Summary("The lowest level worth reading: 'info' for everything, 'warn' for problems, 'error' for failures."), AllowedValues("debug", "info", "warn", "warning", "error")] string level = "info",
                                       [Summary("The cursor a previous call answered with, to read only what is new since then.")] long since = 0,
                                       [Summary("At most this many lines, the newest."), Range(1, 1000)] int limit = 100)
-        => runner.RecordingAsync(request, "read_logs", RunSteps.Of("logs", feature), _ => LogsAsync(privateKey, feature, level, since, limit));
+        => runner.RecordingAsync(request, "read_logs", privateKey, RunSteps.Of("logs", feature), _ => LogsAsync(privateKey, feature, level, since, limit));
 
     #endregion
 
