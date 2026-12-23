@@ -102,7 +102,7 @@ export const assistantCalls = {
 
     /** Sends a message: the next of a conversation, or the first of a new one. */
     ask: (token: string, message: AssistantMessage, conversation?: string) =>
-      request<AssistantStarted>(`${at}/conversations${conversation ? `/${conversation}` : ''}`,
+      request<AssistantStarted>(conversation ? `${at}/conversations/${conversation}` : `${at}/conversations`,
         withToken(token, { method: 'POST', body: JSON.stringify(message) })),
 
     stop: (token: string, conversation: string) =>

@@ -246,7 +246,7 @@ const read = (text: string, unit: 'minutes' | 'steps'): number | null | undefine
  * and editing apps, or the operator's own. Leaving an entry empty uses the
  * integration's own default; entering 0 for a limit removes it.
  */
-function RunSettingsCard({ title, hint, name, button, agent, options, chosen, limits, saving, onSave }: {
+function RunSettingsCard({ title, hint, name, button, agent, options, chosen, limits, saving, onSave }: Readonly<{
   title: string;
   hint: string;
   /** Whose options these are, for whoever hears the fields rather than sees the card. */
@@ -259,7 +259,7 @@ function RunSettingsCard({ title, hint, name, button, agent, options, chosen, li
   limits?: AgentLimits | null;
   saving: boolean;
   onSave: (chosen: Record<string, string | null>, limits?: AgentLimits) => void;
-}) {
+}>) {
   const support = agent.limitSupport;
   const hasLimits = Boolean(support && (support.time || support.steps));
 

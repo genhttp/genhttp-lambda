@@ -33,7 +33,7 @@ const pageOf = (id: string) => `/admin/assistant/${id}`;
  * What it runs on and how long it may take are the installation's, set under
  * Build agent - nothing to choose here (owner).
  */
-export function AssistantSection({ access, id }: { access: Access; id?: string }) {
+export function AssistantSection({ access, id }: Readonly<{ access: Access; id?: string }>) {
   const { token, deny } = access;
 
   const [offer, setOffer] = useState<AssistantOffer | null>(null);
@@ -70,7 +70,7 @@ export function AssistantSection({ access, id }: { access: Access; id?: string }
   );
 }
 
-function Conversation({ access, offer, id }: { access: Access; offer: AssistantOffer; id?: string }) {
+function Conversation({ access, offer, id }: Readonly<{ access: Access; offer: AssistantOffer; id?: string }>) {
   const { token, deny, changed } = access;
 
   const toast = useToast();
@@ -130,6 +130,7 @@ function Conversation({ access, offer, id }: { access: Access; offer: AssistantO
   const last = runs.at(-1);
   const running = last !== undefined && !isOver(last.state);
   const asked = last?.asked === true;
+  const invitation = id ? 'Ask or tell the assistant something else…' : 'Ask about this installation, or say what should be done…';
 
   useEffect(() => {
     if (!running) {
@@ -268,7 +269,7 @@ function Conversation({ access, offer, id }: { access: Access; offer: AssistantO
                 onChange={setPrompt}
                 onSend={() => void ask(prompt.trim())}
                 onStop={() => void stop()}
-                placeholder={asked ? 'Type your answer…' : id ? 'Ask or tell the assistant something else…' : 'Ask about this installation, or say what should be done…'}
+                placeholder={asked ? 'Type your answer…' : invitation}
                 label="Message to the assistant"
                 ready={ready}
                 busy={sending}
@@ -295,7 +296,7 @@ function Conversation({ access, offer, id }: { access: Access; offer: AssistantO
 }
 
 /** Before anything was said: what it does, and what to begin with. */
-function Start({ onPick }: { onPick: (prompt: string) => void }) {
+function Start({ onPick }: Readonly<{ onPick: (prompt: string) => void }>) {
   return (
     <div>
       <h2 className="text-lg font-semibold tracking-tight">What needs doing?</h2>
@@ -323,7 +324,7 @@ const STATES: Partial<Record<AssistantConversationListing['state'], string>> = {
 };
 
 /** The conversations the platform still keeps, whichever browser they were held in. */
-function Recent({ access, current, state }: { access: Access; current?: string; state?: string }) {
+function Recent({ access, current, state }: Readonly<{ access: Access; current?: string; state?: string }>) {
   const { token, deny } = access;
 
   const [listed, setListed] = useState<AssistantConversationListing[] | null>(null);

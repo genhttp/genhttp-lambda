@@ -68,7 +68,7 @@ const CAPABILITIES: Record<string, string> = { database: 'the database', secrets
 
 const Mono = ({ children }: { children: ReactNode }) => <code className="font-mono text-[12px] text-slate-700 dark:text-slate-300">{children}</code>;
 
-function Files({ names }: { names?: string[] | null }) {
+function Files({ names }: Readonly<{ names?: string[] | null }>) {
   const all = names ?? [];
   const shown = all.slice(0, 3);
 
@@ -85,79 +85,74 @@ function Files({ names }: { names?: string[] | null }) {
   );
 }
 
+const operated = (step: AgentStep) => (
+  <>
+    {OPERATOR[step.tool ?? ''] ?? <>Running <Mono>{step.tool}</Mono></>}
+    {step.data && <> · <Mono>{step.data}</Mono></>}
+    {step.version != null && <> · version {step.version}</>}
+  </>
+);
+
+const written = (step: AgentStep) => (
+  <>
+    {step.whole ? 'Writing ' : 'Changing '}
+    {step.files?.length ? <Files names={step.files} /> : 'the code'}
+    {step.removed && step.removed.length > 0 && <>, removing <Files names={step.removed} /></>}
+  </>
+);
+
+function read(step: AgentStep): ReactNode {
+  if (step.files?.[0]) {
+    return <>Reading <Mono>{step.files[0]}</Mono></>;
+  }
+
+  return step.preview ? 'Reading the draft' : 'Reading the code';
+}
+
+function deployed(step: AgentStep): ReactNode {
+  if (step.preview) {
+    return 'Starting the preview';
+  }
+
+  return step.version != null ? <>Putting version {step.version} online</> : 'Putting the lambda online';
+}
+
+const requested = (step: AgentStep) => <>Requesting capability <Mono>{step.data ?? 'connectivity'}</Mono></>;
+
+/** What each kind of step is, in the panel's words. */
+const SAID: Record<string, (step: AgentStep) => ReactNode> = {
+  say: (step) => step.text,
+  operator: operated,
+  guide: () => 'Reading the platform guide',
+  demos: () => 'Reviewing the demos',
+  read,
+  logs: (step) => (step.preview ? 'Reading the draft’s log' : 'Reading the log'),
+  create: () => 'Creating the lambda',
+  feature: (step) => (step.done && step.feature ? <>Created draft “{step.feature}”</> : 'Creating a draft'),
+  update: (step) => (step.version != null ? 'Marking the draft as up to date' : 'Updating the draft’s notes'),
+  merge: () => 'Merging the draft',
+  discard: () => 'Discarding the draft',
+  write: written,
+  check: () => 'Compiling',
+  deploy: deployed,
+  upload: (step) => <>Saving <Mono>{step.path}</Mono></>,
+  delete: (step) => <>Removing <Mono>{step.path}</Mono></>,
+  list: () => 'Listing saved files',
+  data: (step) => <>Enabling {CAPABILITIES[step.data ?? ''] ?? <Mono>{step.data}</Mono>}</>,
+  records: () => 'Reading the database',
+  secrets: () => 'Listing the names of the secrets',
+  capability: requested,
+  connectivity: requested,
+  analytics: () => 'Checking analytics',
+  source: () => 'Publishing the source code',
+  showcase: () => 'Updating the showcase listing',
+  attachment: (step) => (step.files?.[0] ? <>Reading attached file <Mono>{step.files[0]}</Mono></> : 'Reading an attached file'),
+  file: (step) => (step.files?.[0] ? <>Creating file <Mono>{step.files[0]}</Mono></> : 'Creating a file'),
+};
+
 /** What a step is, without the lambda it was about. */
 function said(step: AgentStep): ReactNode {
-  const file = step.files?.[0];
-
-  switch (step.kind) {
-    case 'say':
-      return step.text;
-    case 'operator':
-      return (
-        <>
-          {OPERATOR[step.tool ?? ''] ?? <>Running <Mono>{step.tool}</Mono></>}
-          {step.data && <> · <Mono>{step.data}</Mono></>}
-          {step.version != null && <> · version {step.version}</>}
-        </>
-      );
-    case 'guide':
-      return 'Reading the platform guide';
-    case 'demos':
-      return 'Reviewing the demos';
-    case 'read':
-      return file ? <>Reading <Mono>{file}</Mono></> : step.preview ? 'Reading the draft' : 'Reading the code';
-    case 'logs':
-      return step.preview ? 'Reading the draft’s log' : 'Reading the log';
-    case 'create':
-      return 'Creating the lambda';
-    case 'feature':
-      return step.done && step.feature ? <>Created draft “{step.feature}”</> : 'Creating a draft';
-    case 'update':
-      return step.version != null ? 'Marking the draft as up to date' : 'Updating the draft’s notes';
-    case 'merge':
-      return 'Merging the draft';
-    case 'discard':
-      return 'Discarding the draft';
-    case 'write':
-      return (
-        <>
-          {step.whole ? 'Writing ' : 'Changing '}
-          {step.files?.length ? <Files names={step.files} /> : 'the code'}
-          {step.removed && step.removed.length > 0 && <>, removing <Files names={step.removed} /></>}
-        </>
-      );
-    case 'check':
-      return 'Compiling';
-    case 'deploy':
-      return step.preview ? 'Starting the preview' : step.version != null ? <>Putting version {step.version} online</> : 'Putting the lambda online';
-    case 'upload':
-      return <>Saving <Mono>{step.path}</Mono></>;
-    case 'delete':
-      return <>Removing <Mono>{step.path}</Mono></>;
-    case 'list':
-      return 'Listing saved files';
-    case 'data':
-      return <>Enabling {CAPABILITIES[step.data ?? ''] ?? <Mono>{step.data}</Mono>}</>;
-    case 'records':
-      return 'Reading the database';
-    case 'secrets':
-      return 'Listing the names of the secrets';
-    case 'capability':
-    case 'connectivity':
-      return <>Requesting capability <Mono>{step.data ?? 'connectivity'}</Mono></>;
-    case 'analytics':
-      return 'Checking analytics';
-    case 'source':
-      return 'Publishing the source code';
-    case 'showcase':
-      return 'Updating the showcase listing';
-    case 'attachment':
-      return file ? <>Reading attached file <Mono>{file}</Mono></> : 'Reading an attached file';
-    case 'file':
-      return file ? <>Creating file <Mono>{file}</Mono></> : 'Creating a file';
-    default:
-      return <>Running <Mono>{step.tool ?? step.kind}</Mono></>;
-  }
+  return SAID[step.kind]?.(step) ?? <>Running <Mono>{step.tool ?? step.kind}</Mono></>;
 }
 
 /** How a step went, where there is something to say: what it saved, whether it compiled. */
@@ -194,7 +189,7 @@ export const LambdaName = ({ name }: { name: string }) => (
 );
 
 /** A step as the log lists it: the lambda it was about, what was done, and how it went. */
-export function StepText({ step }: { step: AgentStep }) {
+export function StepText({ step }: Readonly<{ step: AgentStep }>) {
   const outcome = outcomeOf(step);
 
   return (
@@ -210,7 +205,7 @@ export function StepText({ step }: { step: AgentStep }) {
 /** What it is doing now: the newest call that has not answered, or the newest of all. */
 export function doing(steps: AgentStep[]): ReactNode {
   const calls = steps.filter((step) => step.kind !== 'say');
-  const current = calls.filter((step) => !step.done).at(-1) ?? calls.at(-1);
+  const current = calls.findLast((step) => !step.done) ?? calls.at(-1);
 
   if (!current) {
     return 'Thinking';

@@ -197,7 +197,7 @@ public sealed class AgentOutcome(AgentRunRecords records, AgentFollower follower
     /// handed back, in the order they happened.
     /// </summary>
     /// <param name="most">How many are kept, the most recent ones, which are those anybody is still reading</param>
-    private static IReadOnlyList<AgentStep> StepsOf(RunRecord read, int most = 200)
+    private static List<AgentStep> StepsOf(RunRecord read, int most = 200)
     {
         var from = read.Run.Started ?? read.Run.Created;
 

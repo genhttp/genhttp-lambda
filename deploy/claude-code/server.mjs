@@ -211,7 +211,12 @@ export function createRunner(config, options = {}) {
     operator: new Lane(Infinity, OPERATOR_RUNS)
   };
 
-  const laneOf = job => (operates(job) ? lanes.operator : unbounded(job) ? lanes.long : lanes.quick);
+  const laneOf = job => {
+    if (operates(job)) return lanes.operator;
+
+    return unbounded(job) ? lanes.long : lanes.quick;
+  };
+
   const active = job => job.state === 'queued' || job.state === 'running';
 
   /** Takes over what AGENT_HOSTS_FILE says now, and says what that changed. */

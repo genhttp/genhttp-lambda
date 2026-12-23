@@ -1,4 +1,4 @@
-import type { AssistantRun, RunFile } from '@genhttp-lambda/kit/api';
+import type { AgentStep, AssistantRun, RunFile } from '@genhttp-lambda/kit/api';
 import { FileList, RunFiles, RunLog, RunOutcome, RunProgress, type ProgressWords, type Tone } from '@genhttp-lambda/kit/components/AgentRun';
 import { workspace } from '@genhttp-lambda/kit/locales/en/workspace';
 import { Reply } from '@genhttp-lambda/kit/workspace/Reply';
@@ -29,7 +29,7 @@ const ENDED: Record<string, { tone: Tone; headline: string; note?: string }> = {
  * underneath how far the assistant is, or how it ended - what it said, what
  * it changed of which lambda, the files it made, and every step it took.
  */
-export function Turn({ run, received, newest, onAgain, onFile }: {
+export function Turn({ run, received, newest, onAgain, onFile }: Readonly<{
   run: AssistantRun;
   received: number;
   /** Whether it is the last message, which alone can be tried again or answered. */
@@ -37,7 +37,7 @@ export function Turn({ run, received, newest, onAgain, onFile }: {
   /** Tries again what stopped; left out while that is not possible. */
   onAgain?: () => void;
   onFile: (file: RunFile) => void;
-}) {
+}>) {
   const active = run.state === 'queued' || run.state === 'running';
   const calls = run.earlier + run.steps.filter((step) => step.kind !== 'say').length;
 
@@ -72,7 +72,7 @@ export function Turn({ run, received, newest, onAgain, onFile }: {
         {run.steps.length > 0 && (
           <>
             {run.earlier > 0 && <p className="border-t border-slate-200 px-4 pt-2.5 text-xs text-slate-500 dark:border-ink-800">{count(run.earlier)} earlier steps are not listed.</p>}
-            <RunLog steps={run.steps} running={active} label="Steps" count={calls} describe={(step) => <StepText step={step} />} />
+            <RunLog steps={run.steps} running={active} label="Steps" count={calls} describe={described} />
           </>
         )}
       </article>
@@ -80,7 +80,18 @@ export function Turn({ run, received, newest, onAgain, onFile }: {
   );
 }
 
-function Ended({ run, newest, onAgain }: { run: AssistantRun; newest: boolean; onAgain?: () => void }) {
+const described = (step: AgentStep) => <StepText step={step} />;
+
+/** What stands above an answer: nothing, where the answer says it all. */
+function headlineOf(run: AssistantRun): string | null {
+  if (run.asked) {
+    return 'The assistant needs an answer';
+  }
+
+  return run.reply ? null : 'Done';
+}
+
+function Ended({ run, newest, onAgain }: Readonly<{ run: AssistantRun; newest: boolean; onAgain?: () => void }>) {
   const reply = run.reply ? <Reply text={run.reply} /> : null;
 
   if (run.state === 'done') {
@@ -88,7 +99,7 @@ function Ended({ run, newest, onAgain }: { run: AssistantRun; newest: boolean; o
       <RunOutcome
         tone="answer"
         icon={false}
-        headline={run.asked ? 'The assistant needs an answer' : reply ? null : 'Done'}
+        headline={headlineOf(run)}
         summary={reply}
       />
     );

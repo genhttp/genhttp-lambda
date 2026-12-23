@@ -262,7 +262,7 @@ export function RunOutcome({
  * size, each to open or save. They are read from the platform's API, which
  * shows a picture and has every other file saved, never run.
  */
-export function RunFiles({ files, label, download, onOpen }: { files: RunFile[]; label: string; download: string; onOpen?: (file: RunFile) => void }) {
+export function RunFiles({ files, label, download, onOpen }: Readonly<{ files: RunFile[]; label: string; download: string; onOpen?: (file: RunFile) => void }>) {
   if (files.length === 0) {
     return null;
   }
@@ -282,7 +282,7 @@ const FILE = 'flex max-w-[16rem] items-center gap-2 rounded-md border border-sla
  * Where they are not everybody's to read, the page fetches them itself
  * (onOpen) - a picture by its name then, since no address shows it.
  */
-export function FileList({ files, download, className = '', onRemove, remove, onOpen }: {
+export function FileList({ files, download, className = '', onRemove, remove, onOpen }: Readonly<{
   files: RunFile[];
   download: string;
   className?: string;
@@ -291,7 +291,7 @@ export function FileList({ files, download, className = '', onRemove, remove, on
   /** Takes one off a message not sent yet. */
   onRemove?: (file: RunFile) => void;
   remove?: string;
-}) {
+}>) {
   return (
     <ul className={`flex flex-wrap gap-2 ${className}`}>
       {files.map((file) => {

@@ -150,7 +150,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
                                      own.Count > 0 ? UsageOf(own) : null);
     }
 
-    private static OperatorRunUsage UsageOf(IReadOnlyList<CountedRun> own)
+    private static OperatorRunUsage UsageOf(List<CountedRun> own)
     {
         var (options, seconds) = CountOf(own);
 
@@ -163,7 +163,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
     /// <summary>
     /// Runs and their time by each value of each option, and the time of all.
     /// </summary>
-    private static (IReadOnlyList<OptionUsage> Options, long Seconds) CountOf(IReadOnlyList<CountedRun> runs)
+    private static (IReadOnlyList<OptionUsage> Options, long Seconds) CountOf(List<CountedRun> runs)
     {
         var counted = new Dictionary<string, Dictionary<string, (int Runs, long Seconds)>>(StringComparer.Ordinal);
 

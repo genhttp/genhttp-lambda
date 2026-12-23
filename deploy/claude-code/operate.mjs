@@ -271,17 +271,16 @@ export function operatorContinuationOf(job) {
 
   const { kind, asked: earlier = '', done } = job.continues;
 
-  switch (kind) {
-    case 'answer':
-      return 'Their message answers the question you ended with. If it agrees, do what you\n'
-        + 'proposed there, to what you named there and nothing else; if it does not, or\n'
-        + 'agrees to a part of it, keep to that.';
-    default:
-      return `Their message carries on from "${clip(earlier, 2000)}", which stopped before it was\n`
-        + 'done. Read where things stand now and finish it, rather than starting over -\n'
-        + 'and without repeating what was done.'
-        + (done ? `\n\nWhat the platform recorded of it:\n${done}` : '');
+  if (kind === 'answer') {
+    return 'Their message answers the question you ended with. If it agrees, do what you\n'
+      + 'proposed there, to what you named there and nothing else; if it does not, or\n'
+      + 'agrees to a part of it, keep to that.';
   }
+
+  return `Their message carries on from "${clip(earlier, 2000)}", which stopped before it was\n`
+    + 'done. Read where things stand now and finish it, rather than starting over -\n'
+    + 'and without repeating what was done.'
+    + (done ? `\n\nWhat the platform recorded of it:\n${done}` : '');
 }
 
 /** The brief of a run for the operator. */
@@ -360,28 +359,44 @@ export function operatorAsked(text) {
   return before ? `${before}\n\n${question}` : question;
 }
 
+/** How it ended, the first that holds: a run that was stopped is that, whatever else went wrong on the way. */
+function endingOf(job, question, { failure, concluded, ending, expired, unauthorised }) {
+  if (job.cancelled) return 'cancelled';
+  if (question) return 'asked';
+  if (unauthorised) return 'sign-in-failed';
+  if (expired) return 'timed-out';
+  if (ending === 'error_max_turns') return 'out-of-steps';
+
+  return failure || !concluded ? 'failed' : 'completed';
+}
+
+/** What is known of why, for a run that did not finish. */
+function detailOf({ stderr, failure, concluded, expired }) {
+  if (failure) return clip(failure, 1000);
+  if (expired) return 'Its time was up.';
+
+  return concluded ? undefined : clip(stderr, 400) || undefined;
+}
+
+const STATES = { cancelled: 'cancelled', completed: 'done', asked: 'done' };
+
 /**
  * How a run for the operator ended: what the CLI said of it, and nothing about
  * what came of it - a run that found that all is well has written no code and
  * failed at nothing. What it did is in the platform's records.
  */
-export function settleOperate(job, { closing, stderr, failure, concluded, ending, expired, unauthorised }) {
+export function settleOperate(job, facts) {
+  const { closing, concluded } = facts;
+
   const question = concluded ? operatorAsked(closing) : null;
-
-  job.ending = job.cancelled ? 'cancelled'
-    : question ? 'asked'
-      : unauthorised ? 'sign-in-failed'
-        : expired ? 'timed-out'
-          : ending === 'error_max_turns' ? 'out-of-steps'
-            : failure || !concluded ? 'failed' : 'completed';
-
   const said = question ?? (concluded ? closing : null);
 
+  job.ending = endingOf(job, question, facts);
   job.message = said ? clip(said, LONGEST_ANSWER) : undefined;
-  job.detail = failure ? clip(failure, 1000) : expired ? 'Its time was up.' : !concluded ? clip(stderr, 400) || undefined : undefined;
+  job.detail = detailOf(facts);
+  job.state = STATES[job.ending] ?? 'failed';
 
-  const ok = job.ending === 'completed' || job.ending === 'asked';
+  const ok = job.state === 'done';
 
-  job.state = job.ending === 'cancelled' ? 'cancelled' : ok ? 'done' : 'failed';
   job.result = { ok, cancelled: job.ending === 'cancelled' || undefined, reason: ok || job.cancelled ? undefined : job.ending, detail: ok ? undefined : job.detail };
 }

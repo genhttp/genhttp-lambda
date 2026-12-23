@@ -179,11 +179,12 @@ export const counted = job => !(job.unbounded === true || (v2(job) && job.maxTur
  * job created - and a build start features; both have what the other has.
  * Setting or deleting a secret stays the owner's.
  */
-export const allowedOf = job => (operates(job)
-  ? OPERATOR_ALLOW
-  : v2(job)
-    ? [...new Set([...ALLOW, ...CHANGE_ALLOW])]
-    : job.kind === 'change' ? CHANGE_ALLOW : ALLOW);
+export function allowedOf(job) {
+  if (operates(job)) return OPERATOR_ALLOW;
+  if (v2(job)) return [...new Set([...ALLOW, ...CHANGE_ALLOW])];
+
+  return job.kind === 'change' ? CHANGE_ALLOW : ALLOW;
+}
 
 /** Whether a tool the agent named is one of the platform's that the job may call. */
 export const allows = (job, name) => allowedOf(job).includes(name)

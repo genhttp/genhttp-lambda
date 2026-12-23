@@ -200,7 +200,7 @@ export function followWithToken<T>(token: string, path: string, event: string, t
     }
   };
 
-  read()
+  void read()
     .catch(() => undefined)
     .then(() => {
       if (!closed) {

@@ -43,7 +43,7 @@ function linesOf(change: AssistantChange): string[] {
  * What a run changed, lambda by lambda, by the platform's records: what the
  * operator checks the assistant's own account against.
  */
-export function Changes({ changes }: { changes: AssistantChange[] }) {
+export function Changes({ changes }: Readonly<{ changes: AssistantChange[] }>) {
   if (changes.length === 0) {
     return null;
   }

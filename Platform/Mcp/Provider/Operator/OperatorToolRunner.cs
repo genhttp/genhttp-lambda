@@ -2,7 +2,6 @@ using System.Text.Json;
 
 using GenHTTP.Api.Protocol;
 
-using GenHTTP.Lambda.Infrastructure;
 using GenHTTP.Lambda.Services.Agents;
 using GenHTTP.Lambda.Services.Meta;
 

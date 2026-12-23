@@ -118,8 +118,8 @@ public static partial class AgentInput
         return [.. earlier.TakeLast(MostTurns - 1), (last, (prompt(last) ?? "").Trim(), reply(last)?.Trim())];
     }
 
-    private static IReadOnlyList<(T Turn, string Prompt, string? Reply)> Cut<T>(IReadOnlyList<T> oldestFirst, Func<T, string?> prompt, Func<T, string?> reply,
-                                                                               int longestPrompt, int longestReply, int longest)
+    private static List<(T Turn, string Prompt, string? Reply)> Cut<T>(IReadOnlyList<T> oldestFirst, Func<T, string?> prompt, Func<T, string?> reply,
+                                                                      int longestPrompt, int longestReply, int longest)
     {
         var kept = new List<(T, string, string?)>();
         var room = longest;

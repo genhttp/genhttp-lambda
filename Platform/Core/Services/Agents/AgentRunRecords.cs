@@ -372,6 +372,16 @@ public sealed class AgentRunRecords(IDbContextFactory<LambdaDbContext> databases
     }
 
     /// <summary>
+    /// Whether an event is recorded for a run under the given key.
+    /// </summary>
+    public async ValueTask<bool> HasEventAsync(string run, string key, CancellationToken cancellation = default)
+    {
+        await using var database = await databases.CreateDbContextAsync(cancellation);
+
+        return await database.AgentRunEvents.AnyAsync(e => e.RunId == run && e.Key == key, cancellation);
+    }
+
+    /// <summary>
     /// The events of a run, in the order they happened.
     /// </summary>
     public async ValueTask<IReadOnlyList<AgentRunEventEntity>> EventsAsync(string run, CancellationToken cancellation = default)
@@ -382,16 +392,6 @@ public sealed class AgentRunRecords(IDbContextFactory<LambdaDbContext> databases
                              .Where(e => e.RunId == run)
                              .OrderBy(e => e.Number)
                              .ToListAsync(cancellation);
-    }
-
-    /// <summary>
-    /// Whether an event is recorded for a run under the given key.
-    /// </summary>
-    public async ValueTask<bool> HasEventAsync(string run, string key, CancellationToken cancellation = default)
-    {
-        await using var database = await databases.CreateDbContextAsync(cancellation);
-
-        return await database.AgentRunEvents.AnyAsync(e => e.RunId == run && e.Key == key, cancellation);
     }
 
     /// <summary>
