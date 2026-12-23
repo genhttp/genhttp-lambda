@@ -100,6 +100,22 @@ public sealed class ShippedFilesTests
 
         Assert.AreEqual(HttpStatusCode.OK, script.StatusCode, $"{engine}: its files as they are");
         Assert.AreEqual(Script, await script.Content.ReadAsStringAsync(), $"{engine}: whole");
+
+        // the page for a script that is not there is a syntax error in the browser, and for a
+        // robots.txt what a crawler takes for its rules
+        foreach (var missing in new[] { "assets/old.js", "robots.txt", ".well-known/security.txt" })
+        {
+            using var nothing = await fixture.GetAsync($"http://app.localhost/{missing}");
+
+            Assert.AreEqual(HttpStatusCode.NotFound, nothing.StatusCode, $"{engine}: {missing} is a file it does not have, not a path it routes");
+        }
+
+        await fixture.DeployAsync(lambda.PrivateKey, [
+            new LambdaFile(LambdaSource.EntryName, "return Resources.App(\"app\").ServerSideRouting(ignoreFiles: false);"),
+            new LambdaFile("resources/app/index.html", "<!doctype html><div id=\"root\">the app's page</div>")
+        ]);
+
+        Assert.Contains("the app's page", await ServedAsync(fixture, "http://app.localhost/users/john.doe"), $"{engine}: unless it says its routes may look like one");
     }
 
     private static async Task ANewVersionIsServedAsItShipsAsync(LambdaFixture fixture, LambdaEngine engine)
