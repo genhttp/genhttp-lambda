@@ -325,16 +325,39 @@ public sealed class DemoBehaviourTests
 
         // then how many are watching, under an event type of its own - which
         // is what the page listens for, so without the type it never shows
-        while (await reader.ReadLineAsync(timeout.Token) is { } line)
+        Assert.AreEqual("data: 1", await WatchersAsync(reader, timeout.Token), "the number of watchers, as an event of its own");
+
+        // somebody joins and leaves again: the server notices as it writes to them, and says so
+        using (var other = fixture.Request("http://demo-live.localhost/events"))
+        {
+            using var second = await client.SendAsync(other, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+
+            Assert.AreEqual("data: 2", await WatchersAsync(reader, timeout.Token), "somebody else is watching");
+        }
+
+        var left = WatchersAsync(reader, timeout.Token);
+
+        while (!left.IsCompleted)
+        {
+            using var another = await fixture.SendAsync(HttpMethod.Post, "http://demo-live.localhost/api/votes", new { option = "tabs" });
+
+            await Task.WhenAny(left, Task.Delay(100, timeout.Token));
+        }
+
+        Assert.AreEqual("data: 1", await left, "whoever left is not counted any more");
+    }
+
+    private static async Task<string?> WatchersAsync(StreamReader reader, CancellationToken token)
+    {
+        while (await reader.ReadLineAsync(token) is { } line)
         {
             if (line == "event: watchers")
             {
-                Assert.AreEqual("data: 1", await reader.ReadLineAsync(timeout.Token));
-                return;
+                return await reader.ReadLineAsync(token);
             }
         }
 
-        Assert.Fail("the number of watchers did not arrive as an event of its own");
+        return null;
     }
 
     private static async Task TheHouseTakesItsTurnAtTicTacToeAsync(LambdaFixture fixture)

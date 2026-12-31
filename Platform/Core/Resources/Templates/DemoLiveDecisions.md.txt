@@ -6,7 +6,7 @@ The page only listens; what it has to say - a vote - is an ordinary `POST api/vo
 
 ## One generator per browser
 
-`EventSource.Create().Generator(...)` in `lambda.cs` runs once for every browser on `events`, for as long as it stays connected. It sends the counts as they are, then waits for updates and writes each one. It returns, and the response ends, when a write fails because the browser has gone.
+`EventSource.Create().Generator(...)` in `lambda.cs` runs once for every browser on `events`, for as long as it stays connected. It sends the counts as they are, then waits for updates and writes each one. It waits with `connection.Aborted`, which GenHTTP cancels once the browser has gone, so the wait ends, and the generator and the response with it.
 
 ## Every update is the whole state
 
@@ -20,9 +20,9 @@ The counts are an ordinary message: `Results` is sent as JSON without an event t
 
 `Poll.cs` gives every stream a `Listener`: a bounded channel of eight updates that drops the oldest when it is full. A vote puts the new counts into every queue and is done, and each stream writes them at its own pace. So a vote never waits on a slow browser, and a browser that falls behind loses counts in between, never the newest. That is only acceptable because every update is the whole state.
 
-## A comment after 20 quiet seconds
+## GenHTTP keeps a quiet stream alive
 
-When there was no update for 20 seconds, the stream writes a comment (`: still here`), which the browser ignores. Proxies close responses that look idle; the comment keeps this one open. It also matters for the count of watchers: the stream only learns that a browser has gone when a write fails, so without the comment a browser that left would be counted until the next vote or the next browser coming or going.
+Proxies close responses that look idle. While a stream has nothing to send, GenHTTP writes an empty comment about every 45 seconds, which the browser ignores, so the app has no timer of its own. It also matters for the count of watchers: a server only learns that a browser has gone when a write fails, so a browser that left is counted until the next update or, at the latest, until such a comment or two.
 
 ## Counts in the database, listeners in memory
 

@@ -35,7 +35,7 @@ The callbacks of different sockets run at the same time, so everything the lobby
 
 ## Matching is first come, first served
 
-At most one player waits. The next to connect is matched with them, the one who waited as X, who starts. A player who waits can ask for the house instead, and after a game `again` puts them back into the lobby - in the middle of a game it does nothing. When a player leaves a game before its end, the other is sent `left` and is matched again only when they ask. A socket that is dropped without being closed counts as leaving too.
+At most one player waits. The next to connect is matched with them, the one who waited as X, who starts. A player who waits can ask for the house instead, and after a game `again` puts them back into the lobby - in the middle of a game it does nothing. When a player leaves a game before its end, the other is sent `left` and is matched again only when they ask. A socket that is dropped without being closed counts as leaving too: GenHTTP pings a quiet socket about every 45 seconds and calls `OnClose` for one whose browser no longer answers, so the opponent is told within a minute or two.
 
 ## The house moves under the same lock as the move it answers
 

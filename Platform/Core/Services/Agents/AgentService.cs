@@ -338,7 +338,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
         return await outcome.BuildAsync(run);
     }
 
-    public async IAsyncEnumerable<BuildProgress?> FollowBuildAsync(string id, [EnumeratorCancellation] CancellationToken cancellation = default)
+    public async IAsyncEnumerable<BuildProgress> FollowBuildAsync(string id, [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         Require();
 
@@ -365,10 +365,6 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
             {
                 last = said;
                 yield return progress;
-            }
-            else
-            {
-                yield return null;
             }
 
             if (current.State == AgentRunState.Ended)
@@ -414,7 +410,7 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
         return new AgentState(true, PerDay, allowance.Left(caller), Offer(), newest != null ? await outcome.ChangeAsync(newest) : null);
     }
 
-    public async IAsyncEnumerable<AgentState?> FollowAsync(long lambda, IPAddress? caller, [EnumeratorCancellation] CancellationToken cancellation = default)
+    public async IAsyncEnumerable<AgentState> FollowAsync(long lambda, IPAddress? caller, [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         string? last = null;
 
@@ -430,10 +426,6 @@ public sealed class AgentService(AgentSettingsStore settings, AgentGate gate, Bu
             {
                 last = said;
                 yield return state;
-            }
-            else
-            {
-                yield return null;
             }
 
             await WaitAsync(next, cancellation);

@@ -345,6 +345,7 @@ internal static partial class HostGuard
         new("GenHTTP.Modules.Protobuf.Providers.ProtobufFormat", "DeserializeAsync", Serialization),
         new("GenHTTP.Modules.Protobuf.Providers.ProtobufFormat", "SerializeAsync", Serialization),
         new("GenHTTP.Modules.Mcp.Provider.ToolsHandlerBuilder", "Serialization", Serialization),
+        new("GenHTTP.Modules.ServerSentEvents.Handler.EventSourceHandlerBuilder", "Serialization", Serialization),
         new("GenHTTP.Modules.OpenApi.Discovery.SchemaManager", "GetOrCreateSchema", Serialization),
 
         // reads the migrations of whatever directories a configuration of the lambda's own names
@@ -431,6 +432,10 @@ internal static partial class HostGuard
         new("GenHTTP.Api.Infrastructure.IServer", "Logging", Server),
         new("GenHTTP.Api.Infrastructure.IServer", "EndPoints", Server),
         new("GenHTTP.Api.Infrastructure.IServer", "StartAsync", Server),
+        // GenHTTP 11.5: one for the whole process, which calls everybody's subscribers in turn - a lambda's would
+        // run on after the lambda is gone, and one that blocks would keep the connections of all others from being
+        // kept alive
+        new("GenHTTP.Api.Infrastructure.IServer", "Heartbeat", Server),
         new("System.IAsyncDisposable", "DisposeAsync", Server, Overloads.OfServer),
         new("GenHTTP.Api.Infrastructure.IEndPoint", "Dispose", Server),
         new("System.IDisposable", "Dispose", Server, Overloads.OfEndPoint)

@@ -158,11 +158,9 @@ public interface IAgentService
     ValueTask<BuildProgress> StopBuildAsync(string id);
 
     /// <summary>
-    /// A build as it is now, each time it changes, until it ended - and
-    /// nothing every so often while nothing changes, which a listener answers
-    /// to keep its connection.
+    /// A build as it is now, each time it changes, until it ended.
     /// </summary>
-    IAsyncEnumerable<BuildProgress?> FollowBuildAsync(string id, CancellationToken cancellation = default);
+    IAsyncEnumerable<BuildProgress> FollowBuildAsync(string id, CancellationToken cancellation = default);
 
     #endregion
 
@@ -176,9 +174,9 @@ public interface IAgentService
 
     /// <summary>
     /// The state of a lambda's runs each time it changes, while somebody
-    /// listens - and nothing every so often while nothing changes.
+    /// listens.
     /// </summary>
-    IAsyncEnumerable<AgentState?> FollowAsync(long lambda, IPAddress? caller, CancellationToken cancellation = default);
+    IAsyncEnumerable<AgentState> FollowAsync(long lambda, IPAddress? caller, CancellationToken cancellation = default);
 
     /// <summary>
     /// Hands the agent a message about a lambda - a question, a setting, a
