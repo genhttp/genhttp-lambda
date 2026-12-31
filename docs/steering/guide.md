@@ -136,4 +136,7 @@ platform writes none of it; the agent does.
 
 Agents are told never to poll: what changes while a page is open is pushed -
 server-sent events where the page listens (`demo-live`), a websocket where it
-talks back (`demo-game`).
+talks back (`demo-game`). GenHTTP keeps both alive while they are idle (11.5):
+neither a demo nor the platform's own streams (`PushedStream`) has a timer, a
+ping or a comment of its own for it, and what waits for the next thing to send
+waits with `connection.Aborted`.

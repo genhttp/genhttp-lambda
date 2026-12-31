@@ -68,10 +68,9 @@ public interface IAssistantService
 
     /// <summary>
     /// The last run of a conversation as it is now, each time it changes, until
-    /// it ended - and nothing every so often while nothing changes, which a
-    /// listener answers to keep its connection.
+    /// it ended.
     /// </summary>
-    IAsyncEnumerable<AssistantRun?> FollowAsync(string conversation, CancellationToken cancellation = default);
+    IAsyncEnumerable<AssistantRun> FollowAsync(string conversation, CancellationToken cancellation = default);
 
     /// <summary>
     /// Keeps a file for a message to come, if the agent takes such files.

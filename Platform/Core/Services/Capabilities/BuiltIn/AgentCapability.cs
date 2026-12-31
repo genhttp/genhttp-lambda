@@ -135,7 +135,7 @@ public sealed class AgentCapability(AgentTaskExecutor executor) : ICapability
             var prompt = connection.Request.Header.Query.GetEntry("prompt") ?? "";
             var channel = System.Threading.Channels.Channel.CreateUnbounded<AgentProgress>();
             var progress = new Progress<AgentProgress>(p => channel.Writer.TryWrite(p));
-            var task = Agent.RunAsync(new AgentRequest(prompt, "Be concise."), progress).AsTask();
+            var task = Agent.RunAsync(new AgentRequest(prompt, "Be concise."), progress, connection.Aborted).AsTask();
             _ = task.ContinueWith(_ => channel.Writer.TryComplete());
             await foreach (var p in channel.Reader.ReadAllAsync())
             {

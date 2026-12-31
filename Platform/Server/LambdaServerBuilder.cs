@@ -197,6 +197,10 @@ public sealed class LambdaServerBuilder(LambdaPlatform platform)
         _ => GenHTTP.Engine.Internal.Host.Create()
     };
 
+    /// <remarks>
+    /// The timeouts are the engine's own: idle websockets and event streams
+    /// outlive them by the keep-alive of GenHTTP, not by a longer timeout.
+    /// </remarks>
     private static IServerHost CreateIoxide(ServerSettings settings) => GenHTTP.Engine.Ioxide.Host.Create(options: new GenHTTP.Engine.Ioxide.EngineOptions
     {
         Reactor = new GenHTTP.Engine.Ioxide.ReactorOptions { RecvSlots = settings.Receiving() }

@@ -41,6 +41,11 @@ Read whole before changing a Dockerfile (`Hosts/*/Dockerfile`, `deploy/claude-co
   ioxide #717) and GenHTTP hands the platform an HTTP/3 request's client
   address: blocked addresses, the rate limit and the visitors depend on it.
 
+- **Ioxide's timeouts are the engine's own (owner)**: `CreateIoxide` sets
+  none, so a connection waiting two minutes for its client is closed
+  (GenHTTP 11.5). Idle websockets and event streams outlive it by GenHTTP's
+  keep-alive, not by a longer timeout.
+
 - **CI and SonarCloud**: `build.yml` hands the tests' coverage (coverlet) and
   an analysis to SonarCloud (project `GenHTTP.Lambda`, organization
   `kaliumhexacyanoferrat`, the README's badge) where the `SONAR_TOKEN` secret

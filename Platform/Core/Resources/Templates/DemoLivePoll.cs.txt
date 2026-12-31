@@ -169,21 +169,9 @@ public sealed class Listener(Poll poll) : IDisposable
     internal void Post(Update update) => _queue.Writer.TryWrite(update);
 
     /// <summary>
-    /// The next update, or null when there was none for as long as given.
+    /// The next update, waited for until the token given is cancelled.
     /// </summary>
-    public async Task<Update> NextAsync(TimeSpan patience)
-    {
-        using var timeout = new CancellationTokenSource(patience);
-
-        try
-        {
-            return await _queue.Reader.ReadAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return null;
-        }
-    }
+    public ValueTask<Update> NextAsync(CancellationToken gone) => _queue.Reader.ReadAsync(gone);
 
     public void Dispose() => poll.Forget(this);
 }

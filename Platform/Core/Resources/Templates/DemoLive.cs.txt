@@ -47,8 +47,10 @@ var api = Inline.Create()
 
 /*
  * The generator runs once per browser, for as long as it stays connected:
- * whatever it writes arrives as an event. It returns - and the response ends -
- * when it stops writing, or when a write fails because the browser left.
+ * whatever it writes arrives as an event. While there is nothing to write,
+ * GenHTTP keeps the connection alive, and notices when the browser is gone:
+ * connection.Aborted is cancelled then, which ends the wait for the next
+ * update, and with it the generator and the response.
  */
 var events = EventSource.Create()
                         .Generator(async connection =>
@@ -61,19 +63,9 @@ var events = EventSource.Create()
 
                             while (connection.Connected)
                             {
-                                var update = await listener.NextAsync(TimeSpan.FromSeconds(20));
+                                var update = await listener.NextAsync(connection.Aborted);
 
-                                // nothing happened for a while: a comment keeps proxies
-                                // from closing a response that looks idle, and tells
-                                // us when the browser is gone
-                                var sent = update == null
-                                         ? await connection.CommentAsync("still here")
-                                         : await connection.DataAsync(update.Data, update.Event);
-
-                                if (!sent)
-                                {
-                                    break;
-                                }
+                                await connection.DataAsync(update.Data, update.Event);
                             }
                         });
 

@@ -211,7 +211,7 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             The files below resources/, part of the version: read only, never compiled - the front end and the migrations.
 
-            - Send them with the code: { name: "resources/web/app.css", code: "..." }, binary with encoding "base64" - styles and scripts as files, not C# strings.
+            - Send them with the code: { name: "resources/web/app.css", code: "..." }, binary with encoding "base64" - styles and scripts too, not C# strings.
             - Resources.App("web") serves resources/web/ at the root as a single page application (resources/web/app.css is app.css); index.html answers every path no file matches - one ending like a file's (x/a.png) only with .ServerSideRouting(false). Like the demos: return Layout.Create().Add("api", api).Add(Resources.App("web"));
             - Resources.Website("web") serves linked pages, Resources.Files("media") plain files - all three from disk, fastest: never StaticWebsite/SinglePageApplication over Tree(). ReadText, ReadBytes, Exists, List, Tree() read them; Root is their path.
             - Names: letters, digits, - _ . and /, with an extension; no dot files, no "..".
@@ -221,7 +221,7 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             Always available as `Serializer` (`ILambdaSerialization`; `GenHTTP.Lambda.Capabilities.Serialization` is imported everywhere). Direct serializer libraries (`System.Text.Json`, `Newtonsoft.Json`, `System.Xml`, `YamlDotNet`, `ProtoBuf`, `System.Runtime.Serialization`) are disabled; GenHTTP routes still bind/return JSON automatically:
 
-            - `Serializer.Json`: `Serialize<T>`, `SerializeBytes<T>`, `SerializeAsync<T>`, `Deserialize<T>` (string/span/Stream/`JsonData`), `Parse`/`ParseAsync` -> `JsonData` (`data["a"]?[0]?.AsString()`, `AsInt32()`, `Properties`, `Items`, `RawJson`). CamelCase + case-insensitive by default; `JsonOptions(Indented, IgnoreNulls, EnumsAsStrings, CamelCase)`. Records and classes supported.
+            - `Serializer.Json`: `Serialize<T>`, `SerializeBytes<T>`, `SerializeAsync<T>`, `Deserialize<T>` (string/span/Stream/`JsonData`), `Parse`/`ParseAsync` -> `JsonData` (`data["a"]?[0]?.AsString()`, `AsInt32()`, `Properties`, `Items`, `RawJson`). CamelCase + case-insensitive by default; `JsonOptions(Indented, IgnoreNulls, EnumsAsStrings, CamelCase)`.
             - `Serializer.Xml`: `Serialize<T>`, `Deserialize<T>` (DTDs/resolvers prohibited), `Parse`/`ParseAsync` -> `XmlData` (`Name`, `Value`, `Attribute`, `Element`, `ElementsNamed`, `Descendants`) and `Format(XmlData, XmlOptions?)`.
             - `Serializer.Yaml`: `Serialize<T>`, `Deserialize<T>`, `Parse`/`ParseAsync` -> `JsonData`; `YamlOptions(YamlNaming.CamelCase|PascalCase|Underscored|Hyphenated)`.
             - `Serializer.Protobuf`: `Serialize<T>`, `SerializeAsync<T>`, `Deserialize<T>`, `DeserializeAsync<T>`.
@@ -243,8 +243,8 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
             - Imported in every file: {{Imports()}}. Those are the GenHTTP modules available. Anything else needs a using - System.Text.RegularExpressions and System.Net.Http among them.
             - No source generators run, nor in a clone ([GeneratedRegex] fails with CS8795): keep a new Regex(...) in a static field.
             - Not available: preprocessor directives (#region, #if, #nullable), dynamic, unsafe code and pointers, stackalloc, fixed, extern, __arglist, __makeref, using aliases, using static, global using, [assembly:] and [module:] attributes, a namespace in {{entry}} or named like one compiled against (System, GenHTTP).
-            - Refused, however written: reflection (of a Type, little but its name), processes, the environment, files beyond Workspace and Resources (readers take a stream or string, never a path), direct serializer libraries (use Serializer - see serialization), the server behind a request beyond request.Server.Running, what all lambdas share (framework statics, Console.SetOut, ArrayPool<T>.Shared), a connection a deserializer would make. Your own type named like a refused one is fine.
-            - Available: GenHTTP, EF Core, Evolve, `Serializer` (JSON/XML/YAML/ProtoBuf), and .NET's collections, text, LINQ, numbers, tasks, cryptography; what nobody assessed is refused ("not among what a lambda may use").
+            - Refused, however written: reflection (of a Type, little but its name), processes, the environment, files beyond Workspace and Resources (readers take a stream or string, never a path), direct serializer libraries (see serialization), the server behind a request beyond request.Server.Running, what all lambdas share (framework statics, Console.SetOut, ArrayPool<T>.Shared), a connection a deserializer would make. Your own type named like a refused one is fine.
+            - Available: GenHTTP, EF Core, Evolve, `Serializer`, and .NET's collections, text, LINQ, numbers, tasks, cryptography; what nobody assessed is refused ("not among what a lambda may use").
             - Never wait for a task (.Result, .Wait(), .GetAwaiter().GetResult(), Task.WaitAll/WaitAny, SemaphoreSlim.Wait()): a request's thread is the one its task finishes on. Await - routes may be async; so are Database, Workspace and Secret (plain forms are for older code) - or await semaphore.WaitAsync(), or lock without an await inside.
 
             ## requests
@@ -263,8 +263,9 @@ internal sealed class GuideDocument(LambdaOptions options, ILimitsService tiers,
 
             Never poll - no fetch on a timer to see whether something changed: on a shared server each is a request for nothing. Push changes:
 
-            - The page only listens: server-sent events - EventSource.Create().Generator(...) at a relative path (events), new EventSource("events") in the browser, a POST to say something back. demo-live shows it.
-            - The browser talks back - a game, a chat: Websocket.Reactive() or Websocket.Functional(), addressed as in paths; writes to one socket are taken one at a time, no lock of yours needed. demo-game shows it.
+            - The page only listens: server-sent events - EventSource.Create().Generator(...) at a relative path (events), new EventSource("events") in the browser, a POST to answer. demo-live shows it.
+            - The browser talks back - a game, a chat: Websocket.Reactive() or Websocket.Functional(), addressed as in paths; writes to one socket need no lock. demo-game shows it.
+            - Both are kept alive while idle, no pings or timers of yours; connection.Aborted is cancelled once the browser is gone - wait with it.
             - Loading when the page opens or the user acts is not polling.
 
             ## toolsForAgents

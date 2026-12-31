@@ -80,6 +80,7 @@ public sealed class GuardTests
         ("var opts = new GenHTTP.Modules.Conversion.Serializers.Json.JsonFormat().Options;\nreturn Inline.Create();", "GenHTTP JsonFormat.Options exposing JsonSerializerOptions"),
         ("var ctx = new GenHTTP.Modules.ErrorHandling.Provider.ErrorHandlingContext();\nreturn Inline.Create();", "GenHTTP ErrorHandlingContext exposing JsonTypeInfo"),
         ("var tools = Tools.Create().Serialization(null!);\nreturn Inline.Create();", "GenHTTP MCP ToolsHandlerBuilder.Serialization hook"),
+        ("return EventSource.Create().Serialization(null!).Generator(async connection => await connection.DataAsync(\"hello\"));", "GenHTTP EventSourceHandlerBuilder.Serialization hook"),
         ("var schema = GenHTTP.Modules.OpenApi.Discovery.SchemaManager.GetOrCreateSchema(typeof(Item), (GenHTTP.Modules.Conversion.Serializers.SerializationRegistry)null!);\nreturn Inline.Create();\n\npublic class Item { }", "GenHTTP OpenApi SchemaManager.GetOrCreateSchema"),
         // Serializer itself still subject to HostGuard.Making at compile time
         ("var c = Serializer.Json.Deserialize<Microsoft.Data.Sqlite.SqliteConnection>(\"{}\");\nreturn Inline.Create();", "a database connection deserialized through Serializer.Json"),
@@ -240,6 +241,8 @@ public sealed class GuardTests
         // the server behind a request
         ("return Inline.Create().Get((IRequest request) => request.Server.Handler.ToString());", "the handler of the server"),
         ("return Inline.Create().Get((IRequest request) => { var server = request.Server; return server.Version; });", "the server kept"),
+        // GenHTTP 11.5 has one heartbeat for the whole process, which waits for whoever blocks it
+        ("return Inline.Create().Get((IRequest request) => { request.Server.Heartbeat?.Subscribe(() => ValueTask.FromResult(true)); return 1; });", "the heartbeat of the server, subscribed to"),
         ("return Inline.Create().Get((IRequest request) => { request.EndPoint.Dispose(); return 1; });", "the end point of the server, closed"),
         ("return Inline.Create().Get((IRequest request) => Newtonsoft.Json.JsonConvert.SerializeObject(request));", "a request walked by a serializer"),
         ("return Inline.Create().Get((IRequest request) => Newtonsoft.Json.JsonConvert.SerializeObject(new { request }));", "a request walked inside an anonymous object"),
@@ -349,6 +352,8 @@ public sealed class GuardTests
                  => await connection.WritePayloadAsync("hello");
          }
          """, "an imperative websocket, its writes taken in order"),
+        ("return Websocket.Functional().DisableKeepAlive().OnMessage(async (connection, message) => await connection.WritePayloadAsync(\"echo\"));", "a websocket that keeps itself alive"),
+        ("return EventSource.Create().Generator(async connection => { while (connection.Connected) { await connection.DataAsync(\"tick\"); await Task.Delay(1000, connection.Aborted); } });", "events for as long as somebody listens"),
         ("return Inline.Create().Get((IRequest request) => request.Respond().Status(ResponseStatus.NoContent).Build());", "a response built"),
         ("var text = Files.ReadAllText(\"x\");\nreturn Content.From(Resource.FromString(text));\n\nstatic class Files { public static string ReadAllText(string p) => p; }", "a type of the lambda's own with a method named like a refused one"),
         ("var name = Environments.GetEnvironmentVariable(\"x\");\nreturn Content.From(Resource.FromString(name));\n\nstatic class Environments { public static string GetEnvironmentVariable(string n) => n; }", "a type of the lambda's own named like the environment"),

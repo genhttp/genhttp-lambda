@@ -26,7 +26,7 @@ Others may be watching and voting while it runs, so it checks for at least as ma
 | No option | `POST api/votes` with `{}` | 400, the same message |
 | The page | `GET ./` | 200, HTML |
 | Its script | `GET app.js` | 200, JavaScript |
-| Nothing happens | an open `GET events`, 20 seconds without a vote | a comment, `: still here` |
+| Nothing happens | an open `GET events`, a minute without a vote | an empty comment, `:`, and the stream stays open |
 | Somebody leaves | a stream is closed | the others get `event: watchers` with the lower number, once a write to the closed one has failed |
 
-The script leaves out the last two rows: the first takes 20 quiet seconds, and the second depends on when the server next writes to the stream that was closed.
+The script leaves out the last two rows: the first takes a quiet minute, and the second depends on when the server next writes to the stream that was closed.

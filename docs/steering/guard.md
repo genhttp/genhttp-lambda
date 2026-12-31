@@ -99,7 +99,8 @@ Read whole before changing what a lambda may reach as it compiles (`CodeGuard`, 
 - **The server behind a request**: an `IServer` is read for `Running`,
   `Development`, `Version` and `ServerEngine`, or handed on as itself (a
   handler's `PrepareAsync`), and an `IEndPoint` for what describes it -
-  nothing else; never their handler, properties, logging or end points.
+  nothing else; never their handler, properties, logging, end points or
+  heartbeat.
   A request, the server, its end points and property bags never become
   `object`, are never kept by a type of the lambda's and are never the
   argument of a generic method not GenHTTP's: a serializer reading public

@@ -264,8 +264,17 @@ three flavours the module offers - `Websocket.Functional()`, `.Reactive()` and
 `.Imperative()`. The handshake is an ordinary request and is bounded by the
 execution timeout like any other; everything after it belongs to the
 connection, which is why a socket may stay open far longer than a lambda is
-given to answer. `FrameType`, which the imperative flavour reads off every
-frame, is one of the names a lambda is given, so no import is needed.
+given to answer. GenHTTP keeps an idle socket alive (11.5): it pings a quiet
+one about every 45 seconds, which keeps proxies from closing it, and ends one
+whose client no longer answers - `OnClose` is called, or the imperative flavour
+reads a close frame, and `connection.Aborted` is cancelled, which what runs in
+the background waits with. The imperative flavour takes a client for gone only
+once writing to it fails, since it reads when it likes. Server-sent events
+(`EventSource.Create()`) are kept alive the same way, with an empty comment,
+and their `connection.Aborted` ends a generator waiting for the next event.
+`DisableKeepAlive()` leaves all of it to the lambda. `FrameType`, which the
+imperative flavour reads off every frame, is one of the names a lambda is
+given, so no import is needed.
 
 A lambda may offer tools to AI agents itself, over the Model Context Protocol:
 `Tools.Create()` with a class whose methods are marked `[Tool]`, added at a
@@ -2582,7 +2591,9 @@ A websocket's `DisableWriteSynchronization()` is refused too: since GenHTTP
 11.4 the writes to a socket are taken one at a time, and its end waits for a
 write in flight under the same lock before the engine hands its sink to the
 next connection - unsynchronized, a write that outlives its handler could
-reach somebody else's.
+reach somebody else's. So is the server's `Heartbeat` (GenHTTP 11.5): there is
+one for the process, which calls every subscriber in turn, so one that blocks
+would keep the connections of all others from being kept alive.
 Before any of
 that, the features of C# not available on this platform are refused for
 what they are (`Guard/FeatureGuard.cs`): directives, `dynamic`, unsafe code,
@@ -3106,6 +3117,17 @@ seldom has more than a few reads waiting; when many slow uploads use them up
 all the same, the engine waits for them to come back rather than dropping
 anybody. Kestrel and the internal engine slow the sender down and need none
 of this.
+
+A connection that waits two minutes for its client is closed by the engine
+(`ReadTimeoutMs`, on since GenHTTP 11.5; the platform keeps the engine's
+default): one kept open between requests, or an upload that stopped arriving.
+Bytes in either direction start the time again, and on HTTP/1.1 it does not run
+while the server works on an answer. Idle websockets and server-sent events are
+kept alive more often than that. On HTTP/2 the connection is read all the time,
+so a response that sends nothing for two minutes, on a connection whose client
+sends nothing either, is cut. A lambda has to answer long before that (its
+execution timeout), so this concerns what it streams afterwards: content of its
+own that falls silent, or an event source with `DisableKeepAlive()`.
 
 A workspace file sent as it is, to `…/files/:path/content`, is written to the
 disk as it arrives: 200 MB went through with the server growing by 160 MB,

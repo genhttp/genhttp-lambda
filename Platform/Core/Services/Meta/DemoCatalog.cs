@@ -58,7 +58,7 @@ public static class DemoCatalog
         new("demo-live", "Live updates with server-sent events",
             "Show things as they happen", "A page that updates by itself the moment something changes - votes, scores, a dashboard.",
             "A poll whose bars move for everybody the moment anybody votes, with a count of who is watching.",
-            "EventSource.Create() streaming to many browsers, objects sent as JSON messages and a named event beside them, a POST that counts a vote in the database (Entity Framework Core's ExecuteUpdate) and notifies every listener, keeping a stream alive with comments, and the browser's EventSource reconnecting on its own.",
+            "EventSource.Create() streaming to many browsers, objects sent as JSON messages and a named event beside them, a POST that counts a vote in the database (Entity Framework Core's ExecuteUpdate) and notifies every listener, a generator that waits with connection.Aborted and so ends with its browser, and the browser's EventSource reconnecting on its own.",
             "One-way live data: dashboards, feeds, progress, notifications, scoreboards. Simpler than a websocket when the browser only listens.",
             Database: true)
     ];

@@ -34,7 +34,7 @@ async function read(text: string, size = 1024): Promise<StreamedEvent[]> {
 }
 
 test('events are whole however the response was cut, within a character even', async () => {
-  const text = 'event: progress\ndata: {"reply":"Größe ✓"}\n\n: still here\n\nevent: progress\r\ndata: {"reply":"zwei"}\r\n\r\n';
+  const text = 'event: progress\ndata: {"reply":"Größe ✓"}\n\n:\n\nevent: progress\r\ndata: {"reply":"zwei"}\r\n\r\n';
   const expected = [{ event: 'progress', data: '{"reply":"Größe ✓"}' }, { event: 'progress', data: '{"reply":"zwei"}' }];
 
   for (const size of [1, 2, 3, 7, 1024]) {

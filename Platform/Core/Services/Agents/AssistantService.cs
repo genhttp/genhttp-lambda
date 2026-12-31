@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 
@@ -213,15 +212,13 @@ public sealed class AssistantService(AgentGate gate, AgentRunRecords records, Ag
         return await outcome.AssistantAsync(await records.GetAsync(current.Id) ?? current);
     }
 
-    public async IAsyncEnumerable<AssistantRun?> FollowAsync(string conversation, [EnumeratorCancellation] CancellationToken cancellation = default)
+    public async IAsyncEnumerable<AssistantRun> FollowAsync(string conversation, [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         Require();
 
         var id = (await RunsOfAsync(conversation, cancellation))[^1].Id;
 
         string? last = null;
-
-        var quiet = Stopwatch.StartNew();
 
         while (!cancellation.IsCancellationRequested)
         {
@@ -242,15 +239,7 @@ public sealed class AssistantService(AgentGate gate, AgentRunRecords records, Ag
             if (said != last)
             {
                 last = said;
-                quiet.Restart();
-
                 yield return shown;
-            }
-            else if (quiet.Elapsed > AgentSignals.Patience)
-            {
-                quiet.Restart();
-
-                yield return null;
             }
 
             if (current.State == AgentRunState.Ended)
