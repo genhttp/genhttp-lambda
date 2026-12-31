@@ -28,7 +28,11 @@ Read whole before changing a Dockerfile (`Hosts/*/Dockerfile`, `deploy/claude-co
   and `genhttp/lambda-agent` (amd64, arm64) to Docker Hub and all composable
   `GenHTTP.Lambda.*` NuGet packages (using NuGet Trusted Publishing via
   `NuGet/login@v1` under the `production` environment) on a `v*` tag or by hand
-  only. The agent's image is Claude Code's (`deploy/claude-code`;
+  only. **No image is built under emulation**: the agent's, whose steps run in
+  the image itself, is built on a runner of each architecture and tagged once
+  both are there - emulated, npm died of an illegal instruction in the release of
+  0.22.0 - and `build.yml` builds it the same way, so a release is not the first
+  to. The agent's image is Claude Code's (`deploy/claude-code`;
   `docker/claude-code` until 0.14, `docker/agent` until 0.13): another agent
   system gets a folder of its own, and another provider for Claude Code is
   configuration of this one, never an image. Image names are what installations

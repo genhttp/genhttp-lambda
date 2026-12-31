@@ -28,21 +28,13 @@ permissions:
 
 jobs:
 
-  images:
+  # the server: everything that runs while it is built runs on the machine that
+  # builds it, so one machine makes both architectures
+  server:
 
-    name: Images
+    name: Image (genhttp/lambda)
 
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        include:
-          - image: genhttp/lambda
-            context: .
-            file: Hosts/Community/Dockerfile
-          - image: genhttp/lambda-agent
-            context: deploy/claude-code
-            file: deploy/claude-code/Dockerfile
 
     steps:
 
@@ -59,9 +51,6 @@ jobs:
           echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$' || { echo "'$version' is no version"; exit 1; }
           echo "value=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Setup QEMU
-        uses: docker/setup-qemu-action@v3
-
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -74,24 +63,142 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.file }}
+          context: .
+          file: Hosts/Community/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           # the server reports it as its own version, and has the projects it exports
-          # reference the contracts published at it below; the agent's image has no use for either
+          # reference the contracts published at it below
           build-args: |
             VERSION=${{ steps.version.outputs.value }}
             CONTRACTS_PUBLISHED=true
           tags: |
-            ${{ matrix.image }}:${{ steps.version.outputs.value }}
-            ${{ matrix.image }}:latest
+            genhttp/lambda:${{ steps.version.outputs.value }}
+            genhttp/lambda:latest
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.version.outputs.value }}
             org.opencontainers.image.licenses=MIT
-          cache-from: type=gha,scope=release-${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=release-${{ matrix.image }}
+          cache-from: type=gha,scope=release-genhttp/lambda
+          cache-to: type=gha,mode=max,scope=release-genhttp/lambda
+
+  # the agent installs its CLI in the image it is for, so each architecture is
+  # built on a machine of its own: emulated, npm dies of an illegal instruction.
+  # Pushed without a tag, which the job below gives both at once
+  agent:
+
+    name: Image (genhttp/lambda-agent, ${{ matrix.arch }})
+
+    runs-on: ${{ matrix.runner }}
+
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # the tag without its v, or the version asked for
+      - name: Version
+        id: version
+        run: |
+          set -euo pipefail
+          version="${{ github.event.inputs.version }}"
+          if [ -z "$version" ]; then version="${GITHUB_REF_NAME#v}"; fi
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$' || { echo "'$version' is no version"; exit 1; }
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/claude-code
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=genhttp/lambda-agent,push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.version.outputs.value }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha,scope=release-genhttp/lambda-agent-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=release-genhttp/lambda-agent-${{ matrix.arch }}
+
+      - name: Note the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          mkdir -p digests
+          touch "digests/${DIGEST#sha256:}"
+
+      - name: Upload the digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  agent-tags:
+
+    name: Image (genhttp/lambda-agent)
+
+    needs: agent
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # the tag without its v, or the version asked for
+      - name: Version
+        id: version
+        run: |
+          set -euo pipefail
+          version="${{ github.event.inputs.version }}"
+          if [ -z "$version" ]; then version="${GITHUB_REF_NAME#v}"; fi
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$' || { echo "'$version' is no version"; exit 1; }
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Download the digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: agent-*
+          path: digests
+          merge-multiple: true
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tag both architectures as one image
+        working-directory: digests
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          test "$(ls | wc -l)" = 2 || { echo "expected an image for each of two architectures"; exit 1; }
+          docker buildx imagetools create -t "genhttp/lambda-agent:$VERSION" -t genhttp/lambda-agent:latest \
+            $(printf 'genhttp/lambda-agent@sha256:%s ' *)
+          docker buildx imagetools inspect "genhttp/lambda-agent:$VERSION"
 
   packages:
 
